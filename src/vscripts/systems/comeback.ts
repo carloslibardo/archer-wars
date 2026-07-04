@@ -36,9 +36,17 @@ export class Comeback {
 
         const bonuses = computeCatchupXpForAll(killsByPlayer);
         for (const [playerId, xp] of bonuses) {
-            const hero = PlayerResource.GetSelectedHeroEntity(playerId);
+            // Safe: `playerId` keys of `bonuses` are a subset of `killsByPlayer`'s
+            // keys, which were only populated above for ids that already passed
+            // `PlayerResource.IsValidPlayerID`. `computeCatchupXpForAll` stays
+            // framework-agnostic (plain `number` keys) so it's testable in
+            // isolation from the engine's `PlayerID` type.
+            const hero = PlayerResource.GetSelectedHeroEntity(playerId as PlayerID);
             if (hero && !hero.IsNull()) {
-                hero.AddExperience(xp, ModifyXpReason.UNSPECIFIED, false, false);
+                // applyBotDifficultyScaling=false (no bots in FFA); incrementTotal=true
+                // (catch-up XP should count toward total-earned-XP stats); cloneCount=0
+                // (no illusion/clone multiplier applies to a real hero).
+                hero.AddExperience(xp, ModifyXpReason.CATCH_UP, false, true, 0);
             }
         }
 
