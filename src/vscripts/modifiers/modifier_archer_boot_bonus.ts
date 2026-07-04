@@ -19,7 +19,7 @@ export class modifier_archer_boot_bonus extends BaseModifier {
         return this.GetAbility()?.GetSpecialValueFor("bonus_speed") ?? 0;
     }
 
-    GetModifierHealth_Bonus(): number {
+    GetModifierHealthBonus(): number {
         return this.GetAbility()?.GetSpecialValueFor("bonus_health") ?? 0;
     }
 

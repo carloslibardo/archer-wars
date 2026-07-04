@@ -22,7 +22,7 @@ export class modifier_lightning_arrow extends BaseModifier {
         return [ModifierFunction.PHYSICAL_ARMOR_BONUS];
     }
 
-    GetModifierPhysicalArmor_Bonus(): number {
+    GetModifierPhysicalArmorBonus(): number {
         return -this.armorReduction;
     }
 
