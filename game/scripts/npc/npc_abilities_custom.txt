@@ -1,0 +1,25 @@
+#base "heroes/meepo.kv"
+
+"DOTAAbilities"
+{
+	"archer_arrow"
+	{
+		"BaseClass"						"ability_lua"
+		"ScriptFile"					"abilities/archer_arrow"
+		"AbilityBehavior"				"DOTA_ABILITY_BEHAVIOR_POINT | DOTA_ABILITY_BEHAVIOR_IGNORE_BACKSWING"
+		"AbilityUnitTargetTeam"			"DOTA_UNIT_TARGET_TEAM_ENEMY"
+		"AbilityUnitTargetType"			"DOTA_UNIT_TARGET_HERO"
+		"AbilityTextureName"			"windrunner_powershot"
+		"AbilityCastRange"				"1500"
+		"AbilityCastPoint"				"0.2"
+		"AbilityCooldown"				"1.5"
+		"AbilityManaCost"				"0"
+		"MaxLevel"						"4"
+		"AbilityValues"
+		{
+			"damage"					"150 250 350 450"
+			"speed"						"1800"
+			"range"						"1500"
+		}
+	}
+}
