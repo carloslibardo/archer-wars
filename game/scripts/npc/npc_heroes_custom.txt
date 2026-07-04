@@ -1,0 +1,19 @@
+"DOTAHeroes"
+{
+	"npc_dota_hero_drow_ranger_custom"
+	{
+		"override_hero"			"npc_dota_hero_drow_ranger"
+		"Ability1"				"archer_arrow"
+		"Ability2"				""
+		"Ability3"				""
+		"Ability4"				""
+		"Ability5"				""
+		"Ability6"				""
+		"AttackDamageMin"		"1"
+		"AttackDamageMax"		"1"
+		"StatusHealth"			"600"
+		"StatusHealthRegen"		"2.0"
+		"MovementSpeed"			"330"
+		"AttributePrimary"		"DOTA_ATTRIBUTE_AGILITY"
+	}
+}
