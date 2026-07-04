@@ -1,31 +1,73 @@
 <root>
     <scripts>
-        <!-- Included JS script files go here -->
+        <!--
+            Plan 3 (Panorama UI): one script file per panel, all sharing this
+            single "Hud" CustomUIElement (see custom_ui_manifest.xml). Each
+            file wraps its logic in its own IIFE so top-level names never
+            collide across files loaded into the same JS global scope.
+        -->
         <include src="file://{resources}/scripts/custom_game/hud.js" />
+        <include src="file://{resources}/scripts/custom_game/killboard.js" />
+        <include src="file://{resources}/scripts/custom_game/localHud.js" />
+        <include src="file://{resources}/scripts/custom_game/shopPanel.js" />
+        <include src="file://{resources}/scripts/custom_game/heroPickHint.js" />
+        <include src="file://{resources}/scripts/custom_game/endScreen.js" />
     </scripts>
 
     <styles>
-        <!-- Included css style files go here -->
         <include src="s2r://panorama/styles/dotastyles.css" />
         <include src="file://{resources}/styles/custom_game/hud.css" />
+        <include src="file://{resources}/styles/custom_game/killboard.css" />
+        <include src="file://{resources}/styles/custom_game/localHud.css" />
+        <include src="file://{resources}/styles/custom_game/shopPanel.css" />
+        <include src="file://{resources}/styles/custom_game/heroPickHint.css" />
+        <include src="file://{resources}/styles/custom_game/endScreen.css" />
     </styles>
 
     <snippets>
-        <!-- Snippets go here -->
     </snippets>
 
     <Panel hittest="false" class="MainHud">
-        <Panel id="ExamplePanel">
+        <!-- Always-visible leaderboard: all players by kills, descending. -->
+        <Panel id="KillboardPanel" class="Killboard" hittest="false">
+            <Label id="KillboardTitle" class="Killboard__Title" text="KILLS TO WIN: 20" />
+            <Panel id="KillboardRows" class="Killboard__Rows" hittest="false" />
+        </Panel>
 
-            <Image id="BannerImage" src="file://{resources}/images/custom_game/tstl.png" />
+        <!-- Always-visible local-player strip: kills, archer, Locate cooldown. -->
+        <Panel id="LocalHudPanel" class="LocalHud" hittest="false">
+            <Panel class="LocalHud__Row">
+                <DOTAHeroImage id="LocalHudHeroImage" class="LocalHud__HeroImage" heroimagestyle="icon" />
+                <Panel class="LocalHud__Info">
+                    <Label id="LocalHudArcherName" class="LocalHud__ArcherName" text="Archer" />
+                    <Label id="LocalHudKills" class="LocalHud__Kills" text="0 / 20 kills" />
+                </Panel>
+            </Panel>
+            <Panel class="LocalHud__Row">
+                <Label class="LocalHud__LocateLabel" text="Locate" />
+                <ProgressBar id="LocalHudLocateBar" class="LocalHud__LocateBar" min="0" max="1" value="1" />
+                <Label id="LocalHudLocateTime" class="LocalHud__LocateTime" text="Ready" />
+            </Panel>
+        </Panel>
 
-            <Label class="ExampleTitle" text="TypeScript Dota Addon template" />
+        <!-- Always-visible shop reference panel: 19 items + in-zone status. -->
+        <Panel id="ShopPanel" class="ShopPanel" hittest="true">
+            <Label id="ShopPanelZoneStatus" class="ShopPanel__ZoneStatus" text="NOT IN SHOP ZONE" />
+            <Panel id="ShopPanelItems" class="ShopPanel__Items" />
+        </Panel>
 
-            <Label class="ExampleParagraph" text="This is an example text box! Close it to apply the 'panic' modifier to your hero. You can remove this panel in content/panorama/layout/custom_game/hud.xml" />
+        <!-- Hero-selection-only hint: the 4 playable archers + forced-swap toast. -->
+        <Panel id="HeroPickHintPanel" class="HeroPickHint" visible="false" hittest="false">
+            <Label class="HeroPickHint__Title" text="Playable archers: Assault  ·  Sniper  ·  Shadow  ·  Demolitionist" />
+            <Panel id="HeroPickHintToast" class="HeroPickHint__Toast" visible="false">
+                <Label id="HeroPickHintToastLabel" class="HeroPickHint__ToastLabel" />
+            </Panel>
+        </Panel>
 
-            <Button id="CloseButton" onactivate="OnCloseButtonClicked()">
-                <Label text="Close" />
-            </Button>
+        <!-- Hidden until GameRules reaches POST_GAME; full-screen winner banner. -->
+        <Panel id="EndScreenPanel" class="EndScreen" visible="false" hittest="true">
+            <Label id="EndScreenWinnerName" class="EndScreen__WinnerName" text="" />
+            <Label id="EndScreenWinnerKills" class="EndScreen__WinnerKills" text="" />
         </Panel>
     </Panel>
 </root>

@@ -1,0 +1,88 @@
+.ShopPanel {
+    width: 280px;
+    height: 360px;
+    horizontal-align: right;
+    vertical-align: bottom;
+    x: -16px;
+    y: -16px;
+    background-color: rgba(10, 10, 14, 0.78);
+    border: 1px solid rgba(201, 162, 90, 0.5);
+    border-radius: 4px;
+    padding: 8px;
+    flow-children: down;
+}
+
+.ShopPanel__ZoneStatus {
+    color: #ff8080;
+    font-size: 14px;
+    font-weight: bold;
+    horizontal-align: center;
+    margin-bottom: 6px;
+}
+
+.ShopPanel__ZoneStatus_Inside {
+    color: #7dff8a;
+}
+
+.ShopPanel__Items {
+    flow-children: down;
+    width: 100%;
+    height: fill-parent-flow(1);
+    overflow: squish scroll;
+}
+
+.ShopPanel__Row {
+    flow-children: right;
+    width: 100%;
+    height: 26px;
+    margin-bottom: 2px;
+    padding: 2px 4px;
+    background-color: rgba(255, 255, 255, 0.03);
+    border-radius: 2px;
+}
+
+.ShopPanel__RowImage {
+    width: 22px;
+    height: 22px;
+    margin-right: 6px;
+}
+
+.ShopPanel__RowName {
+    width: 130px;
+    color: #e6e6e6;
+    font-size: 12px;
+    text-overflow: ellipsis;
+}
+
+.ShopPanel__RowCost {
+    width: 50px;
+    color: #c9a25a;
+    font-size: 12px;
+}
+
+.ShopPanel__RowBuy {
+    width: 44px;
+    height: 20px;
+    background-color: rgba(201, 162, 90, 0.35);
+    border: 1px solid rgba(201, 162, 90, 0.6);
+    border-radius: 2px;
+    horizontal-align: right;
+}
+
+.ShopPanel__RowBuy:disabled {
+    background-color: rgba(120, 120, 120, 0.2);
+    border: 1px solid rgba(120, 120, 120, 0.4);
+    opacity: 0.5;
+}
+
+.ShopPanel__RowBuy:hover {
+    background-color: rgba(201, 162, 90, 0.55);
+}
+
+.ShopPanel__RowBuy Label {
+    horizontal-align: center;
+    vertical-align: center;
+    color: #10100c;
+    font-size: 11px;
+    font-weight: bold;
+}

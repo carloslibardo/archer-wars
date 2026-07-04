@@ -1,0 +1,58 @@
+.LocalHud {
+    width: 300px;
+    horizontal-align: center;
+    vertical-align: bottom;
+    y: -16px;
+    background-color: rgba(10, 10, 14, 0.72);
+    border: 1px solid rgba(201, 162, 90, 0.5);
+    border-radius: 4px;
+    padding: 8px;
+    flow-children: down;
+}
+
+.LocalHud__Row {
+    flow-children: right;
+    width: 100%;
+    height: 32px;
+    margin-bottom: 4px;
+}
+
+.LocalHud__HeroImage {
+    width: 32px;
+    height: 32px;
+    margin-right: 8px;
+}
+
+.LocalHud__Info {
+    flow-children: down;
+}
+
+.LocalHud__ArcherName {
+    color: #c9a25a;
+    font-size: 15px;
+    font-weight: bold;
+}
+
+.LocalHud__Kills {
+    color: #e6e6e6;
+    font-size: 13px;
+}
+
+.LocalHud__LocateLabel {
+    color: #e6e6e6;
+    font-size: 12px;
+    width: 60px;
+}
+
+.LocalHud__LocateBar {
+    width: 160px;
+    height: 12px;
+    margin-left: 4px;
+    margin-right: 6px;
+}
+
+.LocalHud__LocateTime {
+    color: #9ad1ff;
+    font-size: 12px;
+    width: 50px;
+}
