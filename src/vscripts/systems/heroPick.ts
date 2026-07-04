@@ -1,0 +1,39 @@
+/**
+ * Replaces the Plan 1 core loop's forced-single-hero flow with a 4-archer
+ * pick (design spec §1: "4 selectable archers"). `GameMode.ts` no longer
+ * calls `SetCustomGameForceHero`, so players reach the normal hero-selection
+ * screen; this system is the server-side safety net that ensures only the
+ * 4 custom archer heroes are actually playable, in case a player picks
+ * (or is given) anything else.
+ *
+ * NOTE: this only *enforces* the restriction after a hero spawns — actually
+ * *limiting what's shown* on the hero-selection grid is a Panorama/Custom
+ * Game Settings concern (design spec Phase 8) and isn't done here. Tracked
+ * in PLAN2-BUILD-TODO.md.
+ */
+export const ALLOWED_ARCHER_HEROES = [
+    "npc_dota_hero_windrunner_custom",
+    "npc_dota_hero_mirana_custom",
+    "npc_dota_hero_drow_ranger_custom",
+    "npc_dota_hero_clinkz_custom",
+] as const;
+
+export class HeroPick {
+    constructor(private readonly fallbackHero: string = ALLOWED_ARCHER_HEROES[0]) {
+        ListenToGameEvent("npc_spawned", event => this.onNpcSpawned(event), undefined);
+    }
+
+    private onNpcSpawned(event: NpcSpawnedEvent): void {
+        const unit = EntIndexToHScript(event.entindex) as CDOTA_BaseNPC | undefined;
+        if (!unit || !unit.IsRealHero()) return;
+
+        const unitName = unit.GetUnitName();
+        if ((ALLOWED_ARCHER_HEROES as readonly string[]).includes(unitName)) return;
+
+        const playerId = unit.GetPlayerOwnerID();
+        if (playerId === undefined || playerId === -1) return;
+
+        print(`HeroPick: disallowed hero '${unitName}' for player ${playerId}, forcing '${this.fallbackHero}'`);
+        PlayerResource.ReplaceHeroWith(playerId, this.fallbackHero, 0, 0);
+    }
+}
