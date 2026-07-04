@@ -13,5 +13,6 @@
         "luaTarget": "JIT",
         "sourceMapTraceback": true
     },
-    "include": ["**/*.ts", "../common/**/*.ts"]
+    "include": ["**/*.ts", "../common/**/*.ts"],
+    "exclude": ["**/__tests__/**"]
 }
