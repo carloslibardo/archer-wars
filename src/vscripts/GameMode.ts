@@ -1,7 +1,10 @@
 import { reloadable } from "./lib/tstl-utils";
 import { ScoreTracker } from "./lib/score";
+import { SHOP_ITEMS } from "./lib/itemCatalog";
 import { HeroPick } from "./systems/heroPick";
 import { ShopZone } from "./systems/shopZone";
+import { ShopPurchaseGuard } from "./systems/shopPurchaseGuard";
+import { ShopPurchase } from "./systems/shopPurchase";
 import { Comeback } from "./systems/comeback";
 import { handleDeathDrops } from "./systems/deathDrops";
 
@@ -55,6 +58,8 @@ export class GameMode {
     private score = new ScoreTracker(KILLS_TO_WIN);
     private comeback = new Comeback(this.score);
     private shopZone = new ShopZone();
+    private shopPurchaseGuard = new ShopPurchaseGuard(this.shopZone);
+    private shopPurchase = new ShopPurchase(this.shopZone);
 
     public static Precache(this: void, context: CScriptPrecacheContext) {
         PrecacheResource("particle", "particles/units/heroes/hero_windrunner/windrunner_spell_powershot.vpcf", context);
@@ -101,6 +106,22 @@ export class GameMode {
         // real compile — see PLAN2-BUILD-TODO.md.
         mode.SetLoseGoldOnDeath(false);
         ListenToGameEvent("entity_killed", event => this.onEntityKilled(event), undefined);
+        this.publishShopCatalog();
+    }
+
+    // Mirrors `lib/itemCatalog.ts#SHOP_ITEMS` into a net table once at game
+    // start so the Panorama shop panel (design spec Phase 8) has a single
+    // source of truth for names/costs instead of hand-duplicating the list.
+    private publishShopCatalog(): void {
+        for (const item of SHOP_ITEMS) {
+            CustomNetTables.SetTableValue("archer_wars_shop_catalog", item.internalName, {
+                displayName: item.displayName,
+                tab: item.tab,
+                cost: item.cost,
+                recipeCost: item.recipeCost,
+                notes: item.notes,
+            });
+        }
     }
 
     public OnStateChange(): void {

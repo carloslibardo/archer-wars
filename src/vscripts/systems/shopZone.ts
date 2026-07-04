@@ -1,9 +1,6 @@
-declare global {
-    interface CustomNetTableDeclarations {
-        archer_wars_shop: Record<string, { insideShopZone: boolean }>;
-    }
-}
-
+// `archer_wars_shop`'s shape is declared once in `src/common/netTables.d.ts`
+// (shared with the Panorama shop panel) rather than here.
+//
 // `@moddota/dota-lua-types` 4.38.2 exposes no `TriggerStartTouchEvent` /
 // `TriggerEndTouchEvent` types and ships no trigger-touch game events at all
 // — trigger-brush touch callbacks aren't a scriptable surface in this engine

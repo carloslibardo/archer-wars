@@ -2,4 +2,5 @@
 {
 	"1"		"archer_wars_score"
 	"2"		"archer_wars_shop"
+	"3"		"archer_wars_shop_catalog"
 }
