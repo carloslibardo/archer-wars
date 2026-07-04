@@ -1,17 +1,30 @@
-import { registerEntityFunction } from "../lib/dota_ts_adapter";
-
 declare global {
     interface CustomNetTableDeclarations {
         archer_wars_shop: Record<string, { insideShopZone: boolean }>;
     }
 }
 
+// `@moddota/dota-lua-types` 4.38.2 exposes no `TriggerStartTouchEvent` /
+// `TriggerEndTouchEvent` types and ships no trigger-touch game events at all
+// — trigger-brush touch callbacks aren't a scriptable surface in this engine
+// version. So instead of an entity-IO callback, this polls: every
+// `POLL_INTERVAL_SECONDS` it does a `FindUnitsInRadius` around the shop
+// point and diffs the result against the previous tick's in-zone set to
+// derive enter/leave, which is the same "resolved by polling" pattern
+// `systems/comeback.ts` already uses for its catch-up tick.
+//
+// `SHOP_ZONE_RADIUS` is a placeholder pending the actual trigger brush
+// dimensions from the Hammer map (design spec Phase 7) — see
+// PLAN2-BUILD-TODO.md.
+const POLL_INTERVAL_SECONDS = 0.25;
+const SHOP_ZONE_RADIUS = 300;
+
 /**
  * The center shop zone — design spec: "physical zone at map center, always
- * visible and exposed — deliberate ambush bait." This system only tracks
- * who's standing inside a trigger brush named `archer_wars_shop_zone` (to be
- * placed in the Hammer map, per the design spec's Phase 7) and exposes that
- * via a net table.
+ * visible and exposed — deliberate ambush bait." This system tracks who's
+ * standing within `SHOP_ZONE_RADIUS` of the entity named
+ * `archer_wars_shop_zone` (to be placed in the Hammer map, per the design
+ * spec's Phase 7) and exposes that via a net table.
  *
  * Scope note: this does NOT itself block item purchases outside the zone —
  * that enforcement belongs to the custom Panorama shop panel (design spec
@@ -23,36 +36,63 @@ declare global {
  */
 export class ShopZone {
     private insidePlayers = new Set<PlayerID>();
+    private timerName?: string;
 
     constructor(private readonly triggerName: string = "archer_wars_shop_zone") {
-        registerEntityFunction("ShopZone_OnStartTouch", (event: TriggerStartTouchEvent) => this.onStartTouch(event));
-        registerEntityFunction("ShopZone_OnEndTouch", (event: TriggerEndTouchEvent) => this.onEndTouch(event));
+        if (IsServer()) {
+            this.timerName = Timers.CreateTimer(POLL_INTERVAL_SECONDS, () => this.poll());
+        }
+    }
+
+    stop(): void {
+        if (this.timerName) Timers.RemoveTimer(this.timerName);
     }
 
     isPlayerInside(playerId: PlayerID): boolean {
         return this.insidePlayers.has(playerId);
     }
 
-    private onStartTouch(event: TriggerStartTouchEvent): void {
-        const unit = this.resolveHero(event);
-        if (!unit) return;
-        const playerId = unit.GetPlayerOwnerID();
-        this.insidePlayers.add(playerId);
-        this.syncNetTable(playerId, true);
+    private poll(): number {
+        const origin = this.resolveShopOrigin();
+        const nowInside = new Set<PlayerID>();
+
+        if (origin) {
+            // Reference team doesn't matter for filtering: BOTH combined with any
+            // single reference team returns friendly-to-it + enemy-to-it, which is
+            // every unit regardless of actual team — needed here since Archer Wars
+            // FFA puts every player on their own team (see GameMode.ts's FFA_TEAMS).
+            const units = FindUnitsInRadius(
+                DotaTeam.NEUTRALS,
+                origin,
+                undefined,
+                SHOP_ZONE_RADIUS,
+                UnitTargetTeam.BOTH,
+                UnitTargetType.HERO,
+                UnitTargetFlags.NONE,
+                FindOrder.ANY,
+                false,
+            );
+
+            for (const unit of units) {
+                if (!unit.IsRealHero()) continue;
+                nowInside.add(unit.GetPlayerOwnerID());
+            }
+        }
+
+        for (const playerId of nowInside) {
+            if (!this.insidePlayers.has(playerId)) this.syncNetTable(playerId, true);
+        }
+        for (const playerId of this.insidePlayers) {
+            if (!nowInside.has(playerId)) this.syncNetTable(playerId, false);
+        }
+
+        this.insidePlayers = nowInside;
+        return POLL_INTERVAL_SECONDS;
     }
 
-    private onEndTouch(event: TriggerEndTouchEvent): void {
-        const unit = this.resolveHero(event);
-        if (!unit) return;
-        const playerId = unit.GetPlayerOwnerID();
-        this.insidePlayers.delete(playerId);
-        this.syncNetTable(playerId, false);
-    }
-
-    private resolveHero(event: TriggerStartTouchEvent | TriggerEndTouchEvent): CDOTA_BaseNPC | undefined {
-        const unit = EntIndexToHScript(event.entindex_other) as CDOTA_BaseNPC | undefined;
-        if (!unit || !unit.IsRealHero()) return undefined;
-        return unit;
+    private resolveShopOrigin(): Vector | undefined {
+        const entity = Entities.FindByName(undefined, this.triggerName);
+        return entity?.GetAbsOrigin();
     }
 
     private syncNetTable(playerId: PlayerID, insideShopZone: boolean): void {
