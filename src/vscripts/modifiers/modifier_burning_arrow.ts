@@ -23,9 +23,12 @@ export class modifier_burning_arrow extends BaseModifier {
         const parent = this.GetParent();
         if (!parent || parent.IsNull() || !parent.IsAlive()) return;
 
+        const caster = this.GetCaster();
+        if (!caster) return;
+
         ApplyDamage({
             victim: parent,
-            attacker: this.GetCaster(),
+            attacker: caster,
             damage: this.damagePerTick,
             damage_type: DamageTypes.MAGICAL,
             ability: this.GetAbility(),
