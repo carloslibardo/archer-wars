@@ -21,84 +21,132 @@ ability/item/modifier/system file, and vitest passes **5 new test files**
 (`itemCatalog`, `shopEligibility`, `comebackXp`, `arrowHitCounters`,
 `explosiveCharges`) on top of the existing `score.test.ts` — 4 test files → 9.
 
-## 2. Highest-risk item: `ModifierFunction` / `GetModifier*` method name pairing
+## 2. Verified against `@moddota/dota-lua-types` 4.38.2
 
-Every stat-granting modifier (`modifier_archer_boot_bonus`,
-`modifier_blood_shield`, `modifier_burst`, `modifier_frost_arrow`,
-`modifier_lightning_arrow`) declares a `ModifierFunction` enum value in
-`DeclareFunctions()` and implements a matching `GetModifier<Name>()` method.
-Dota's engine calls that method by **exact string name** — there's no
-reflection tying the enum to the method, so a wrong name means the modifier
-silently does nothing (no compile error, no runtime error, just no effect).
+The engine API names/signatures below were cross-checked directly against
+the package's `.d.ts` sources (not just compiled — read line-by-line) while
+fixing the `tsc --noEmit` CI failures on this branch. Two real bugs were
+found and fixed in the process (see the `ModifierFunction` subsection); the
+column below is now a manual record for future changes to these files.
 
-This repo's own `modifier_panic.ts` confirms one real pairing:
-`ModifierFunction.MOVESPEED_ABSOLUTE` ↔ `GetModifierMoveSpeed_Absolute()`
-(underscore only before the final segment). All 5 new modifiers were written
-to match that exact convention:
+### `ModifierFunction` / `GetModifier*` method name pairing
 
-| ModifierFunction | Method name used |
-|---|---|
-| `MOVESPEED_BONUS_CONSTANT` | `GetModifierMoveSpeedBonus_Constant` |
-| `HEALTH_BONUS` | `GetModifierHealth_Bonus` |
-| `PHYSICAL_ARMOR_BONUS` | `GetModifierPhysicalArmor_Bonus` |
-| `MOVESPEED_BONUS_PERCENTAGE` | `GetModifierMoveSpeedBonus_Percentage` |
+Dota's engine calls `GetModifier<Name>()` by **exact string name** — there's
+no reflection tying the `DeclareFunctions()` enum entry to the method, so a
+wrong name means the modifier silently does nothing (no compile error, no
+runtime error, just no effect). **Two of the five pairings written from
+memory were wrong** and have been corrected:
 
-**Before trusting these work**, grep `node_modules/@moddota/dota-lua-types`
-for the real `ModifierFunction` enum and cross-check each method name against
-either the type declarations or a real Valve base-ability script that uses
-the same enum value. If tsc doesn't catch a mismatch (it likely won't — these
-methods aren't type-checked against the enum, they're just regular class
-methods), the only way to catch a wrong name is manual cross-reference or an
-in-game smoke test (cast the item/ability, confirm the stat actually changed).
+| ModifierFunction | Method name (verified real) | Status |
+|---|---|---|
+| `MOVESPEED_BONUS_CONSTANT` | `GetModifierMoveSpeedBonus_Constant` | already correct |
+| `HEALTH_BONUS` | `GetModifierHealthBonus` (no underscore before `Bonus`) | **was wrong** (`GetModifierHealth_Bonus`) — fixed in `modifier_archer_boot_bonus.ts` |
+| `PHYSICAL_ARMOR_BONUS` | `GetModifierPhysicalArmorBonus` (no underscore before `Bonus`) | **was wrong** (`GetModifierPhysicalArmor_Bonus`) — fixed in `modifier_blood_shield.ts` and `modifier_lightning_arrow.ts` |
+| `MOVESPEED_BONUS_PERCENTAGE` | `GetModifierMoveSpeedBonus_Percentage` | already correct |
+| `MOVESPEED_ABSOLUTE` (`modifier_panic.ts`, pre-existing) | `GetModifierMoveSpeed_Absolute` | already correct |
 
-## 3. Other unverified API names/signatures (grep confirmed no local check was possible)
+These aren't type-checked against the enum by `tsc` (they're just regular
+class methods) — the only way to catch a wrong name is manual cross-reference
+against the type package's `Method Name:` doc comments (see
+`ModifierFunction` in `enums-normalized.generated.d.ts`) or an in-game smoke
+test. Any *new* stat-granting modifier added later must get the same manual
+check — this class of bug will never surface as a build failure.
 
-Every one of these was chosen from memory of common ModDota/Source2 Dota
-patterns and is plausible, but **not** confirmed by an actual compile:
+### Other call sites confirmed to match their real signatures
 
-- `GameMode.ts`: `mode.SetLoseGoldOnDeath(false)` — verify this method exists
-  on the game-mode entity and does what the name implies (no gold lost on
-  hero death, matching the dossier).
-- `systems/heroPick.ts`: `NpcSpawnedEvent` type for the `"npc_spawned"` event
-  (guessed from the `EntityKilledEvent`/`"entity_killed"` naming pattern
-  already confirmed in `GameMode.ts`); `PlayerResource.ReplaceHeroWith(playerId,
-  heroName, gold, xp)` — confirm this is the correct way to force-swap a
-  player's hero after an invalid pick.
-- `systems/shopZone.ts`: `TriggerEndTouchEvent` (the *start*-touch sibling,
-  `TriggerStartTouchEvent`, is confirmed by `lib/dota_ts_adapter.ts`'s own
-  doc comment); the `event.entindex_other` field name on both touch events.
-  Also: the Hammer trigger brush that will eventually exist at the map center
-  (design spec Phase 7, not built yet) must have its Outputs wired to call
-  the exact global function names `ShopZone_OnStartTouch` /
-  `ShopZone_OnEndTouch` — these are registered via `registerEntityFunction`
-  in that file and are NOT auto-discovered by the engine.
-- `systems/comeback.ts`: `PlayerResource.IsValidPlayerID`,
-  `PlayerResource.GetSelectedHeroEntity`, `hero.AddExperience(xp, reason,
-  showLog, sendLog)`, and the `ModifyXpReason.UNSPECIFIED` enum member name.
-  Also deliberately hardcodes `MAX_PLAYER_SLOTS = 10` (matching the existing
-  10-team FFA in `GameMode.ts`) instead of an engine constant whose exact
-  name (`DOTA_MAX_PLAYERS`? `DOTA_MAX_TEAM_PLAYERS`?) wasn't confirmed.
-- `systems/deathDrops.ts`: `CreateItemOnPositionSync(location, item)`,
-  `unit.RemoveItem(item)`, `unit.FindItemInInventory(name)`.
-- `lib/arrowHitPipeline.ts`: `unit.FindItemInInventory(name)` (same as
-  above), `unit.Heal(amount, ability)`, `unit.SpendMana(amount, ability)`,
-  `unit.GiveMana(amount)`, and — importantly — that `CDOTA_Item_Lua` exposes
-  `GetSpecialValueFor(key)` the same way `CDOTA_Ability_Lua` does (items and
-  abilities share a base class in the real engine, so this is medium-high
-  confidence, but every `item_datadriven` item's actual gameplay effect
-  depends on this working).
-- `abilities/archer_locate.ts`: `FIND_UNITS_EVERYWHERE` constant,
-  `AddFOWViewer(team, location, radius, duration, bool)` signature — this is
-  the entire mechanism behind the "Locate" anti-hide ability, so if the
-  signature is wrong this ability does nothing in-game.
+- `GameMode.ts`: `mode.SetLoseGoldOnDeath(enabled: boolean): void` — confirmed.
+- `systems/heroPick.ts`: `NpcSpawnedEvent` (real event type for
+  `"npc_spawned"`, confirmed in `events.generated.d.ts`);
+  `PlayerResource.ReplaceHeroWith(playerId: PlayerID, heroClass: string, gold: number, xp: number)` — confirmed.
+- `systems/comeback.ts`: `PlayerResource.IsValidPlayerID(n): n is PlayerID`,
+  `PlayerResource.GetSelectedHeroEntity(playerId: PlayerID)` — confirmed;
+  `hero.AddExperience(xp, reason, applyBotDifficultyScaling, incrementTotal, cloneCount)`
+  actually takes **5** args, not 4 — fixed, and switched the reason from
+  `ModifyXpReason.UNSPECIFIED` to the more semantically correct
+  `ModifyXpReason.CATCH_UP` (a real enum member built for exactly this case).
+  `MAX_PLAYER_SLOTS = 10` staying a local literal (rather than an engine
+  constant) is confirmed to be the *right* call, not a gap: the package's
+  only relevant global is `DOTA_MAX_PLAYERS = 64` (the engine-wide cap across
+  all lobbies), which is not this FFA mode's actual 10-team slot count.
+- `systems/deathDrops.ts`: `CreateItemOnPositionSync(location: Vector, item: CDOTA_Item | undefined): CDOTA_Item_Physical`,
+  `unit.RemoveItem(item: CDOTA_Item): void`, `unit.FindItemInInventory(itemName: string): CDOTA_Item | undefined` — all confirmed.
+- `lib/arrowHitPipeline.ts`: `unit.Heal(amount, inflictor: CDOTABaseAbility | undefined)`,
+  `unit.SpendMana(manaSpent, ability: CDOTABaseAbility)`, `unit.GiveMana(mana)` — all confirmed.
+  `GetSpecialValueFor(name): number` is declared once, on `CDOTABaseAbility`,
+  and `CDOTA_Item extends CDOTABaseAbility` — confirmed items and abilities
+  do share it.
+- `abilities/archer_locate.ts`: `FIND_UNITS_EVERYWHERE = -1`,
+  `AddFOWViewer(teamId: DOTATeam_t, location: Vector, radius: number, duration: number, obstructedVision: boolean): ViewerID` — confirmed.
 - `abilities/archer_scout_bird.ts` / `items/item_archer_ward.ts`:
-  `CreateUnitByName(name, location, findClearSpace, hero, playerOwner, team)`
-  signature, `unit.SetDayTimeVisionRange`/`SetNightTimeVisionRange`,
-  `unit.ForceKill(bool)`. Also `npc_dota_thinker` as the `override_creature`
-  base for `npc_archer_scout_bird` in `npc_units_custom.txt` — confirm this
-  is a valid, spawnable invisible logic-unit base in this Dota version.
-- `items/item_swap_gem.ts` / `item_pull_gem.ts`: `this.GetCursorTarget()` for
-  unit-target items.
+  `CreateUnitByName(unitName, location, findClearSpace, npcOwner: CBaseEntity | undefined, entityOwner: CBaseEntity | undefined, team: DOTATeam_t): CDOTA_BaseNPC`,
+  `unit.SetDayTimeVisionRange(range)`/`SetNightTimeVisionRange(range)`,
+  `unit.ForceKill(reincarnate: boolean)` — all confirmed exact matches.
+- `items/item_swap_gem.ts` / `item_pull_gem.ts`:
+  `this.GetCursorTarget(): CDOTA_BaseNPC | undefined` — confirmed (both
+  call sites already nil-guard correctly).
+- `modifiers/modifier_burning_arrow.ts`: `this.GetCaster()` on a modifier
+  (`CDOTA_Buff`, which `BaseModifier` wraps) really does return
+  `CDOTA_BaseNPC | undefined` (a *different*, non-optional `GetCaster()`
+  exists on `CDOTABaseAbility` — easy to confuse the two). Added a
+  nil-guard rather than assuming it's always set.
+
+### `ModifierState.TRUE_SIGHT` does not exist — genuine engine gap, not a typo
+
+`modifier_eagle_eye.ts` used `ModifierState.TRUE_SIGHT`, which isn't a real
+member. Checked the full `ModifierState` enum in
+`enums-normalized.generated.d.ts`: it has `PROVIDES_VISION` (bonus vision)
+and `TRUESIGHT_IMMUNE` (immunity to *being* true-sighted), but **no member,
+and no `GetModifier*` hook anywhere in the package, that grants a unit the
+ability to see invisible units**. This isn't a per-unit Lua-scriptable state
+in this engine version at all (true sight in real Dota is normally an
+item/ability-level special flag resolved client/server-side outside the
+modifier system). Fixed to grant `PROVIDES_VISION` only — the
+true-sight-vs-invisibles half of "Eagle Eye" is a **runtime-only risk**
+(see §3): it may need a different implementation approach entirely (e.g. an
+ability-level KV flag) once this can be tested in-game.
+
+### `systems/shopZone.ts` — trigger-touch events don't exist, rewritten to poll
+
+Confirmed by grepping the whole type package: there is no
+`TriggerStartTouchEvent`/`TriggerEndTouchEvent` type and no trigger-touch
+game event of any name — trigger-brush touch callbacks are not a scriptable
+surface in this engine version at all (the only trace of them was
+`dota_ts_adapter.ts`'s own generic doc-comment example, not a real type).
+Rewritten to poll every 0.25s via `FindUnitsInRadius` around the entity named
+`archer_wars_shop_zone`'s origin, diffing the in-zone set tick-over-tick —
+the same approach `systems/comeback.ts` already uses for its catch-up tick.
+`SHOP_ZONE_RADIUS = 300` is a placeholder pending the actual trigger brush
+dimensions from the Hammer map (design spec Phase 7, still not built) — the
+Hammer map only needs to place an entity named `archer_wars_shop_zone`
+somewhere near the map center now; it no longer needs Outputs wired to any
+global function names.
+
+## 3. Runtime-only risks (cannot be resolved by reading the type package)
+
+Everything below is either KV/map-data (not covered by the TS type package
+at all) or genuinely needs a running game to observe — no amount of grepping
+`@moddota/dota-lua-types` resolves these:
+
+- **Eagle Eye's true-sight-vs-invisibles half** (see §2 above) — only the
+  bonus-vision half (`ModifierState.PROVIDES_VISION`) is implemented; there
+  is no Lua-scriptable per-unit true-sight grant in this engine version.
+  Needs an in-game test to confirm whether the "drops on death" + vision-only
+  version is an acceptable v1 scope cut, or whether a KV-level special
+  (checked directly on `npc_units_custom.txt`/`npc_abilities_custom.txt`,
+  outside this repo's TS surface) is needed to actually detect invisible
+  units/wards.
+- **`systems/shopZone.ts`'s new poll-based design** needs the Hammer map
+  (design spec Phase 7) to actually place an entity named
+  `archer_wars_shop_zone` before `Entities.FindByName` can resolve an origin
+  — until then `resolveShopOrigin()` returns `undefined` every tick and the
+  zone is inert (fails safe, not silently wrong, but worth confirming the
+  entity name matches whatever the Hammer map ends up using).
+  `SHOP_ZONE_RADIUS = 300` is a placeholder value, not derived from the
+  actual trigger brush dimensions.
+- `npc_dota_thinker` as the `override_creature` base for
+  `npc_archer_scout_bird` in `npc_units_custom.txt` — confirm this is a
+  valid, spawnable invisible logic-unit base in this Dota version (KV data,
+  not covered by the TS type package).
 - Particle file paths reused from stock heroes (e.g.
   `clinkz_burning_army_explode.vpcf`, `wisp_overcharge_end.vpcf`,
   `mirana_spell_arrow.vpcf`) are best-effort guesses at real asset paths —
