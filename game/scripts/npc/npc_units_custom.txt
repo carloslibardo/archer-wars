@@ -1,0 +1,19 @@
+// Custom non-hero units for Archer Wars.
+"DOTAUnits"
+{
+	// Scout Bird — spawned by `archer_scout_bird` (abilities/archer_scout_bird.ts).
+	// v1 is a stationary, cloaked vision-granting unit (no custom model/AI —
+	// see the ability file's DESIGN-FRESH note); based on the engine's generic
+	// invisible "thinker" unit rather than a visible ward model, since the bird
+	// is always invisible in-kit anyway.
+	"npc_archer_scout_bird"
+	{
+		"override_creature"			"npc_dota_thinker"
+		"Model"							""
+		"StatusHealth"					"1"
+		"MovementSpeed"					"0"
+		"CombatClassAttack"				"DOTA_COMBAT_CLASSATTACK_NONE"
+		"CombatClassDefend"				"DOTA_COMBAT_CLASSDEFEND_NONE"
+		"UnitBehavior"					"DOTA_UNIT_CAP_NO_ATTACK | DOTA_UNIT_CAP_NO_TARGET"
+	}
+}

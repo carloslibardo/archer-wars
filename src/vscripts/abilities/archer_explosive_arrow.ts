@@ -1,0 +1,51 @@
+import { BaseAbility, registerAbility } from "../lib/dota_ts_adapter";
+import { resolveArrowHit } from "../lib/arrowHitPipeline";
+import { explosiveChargeRegistry } from "../lib/explosiveChargeRegistrySingleton";
+
+/**
+ * Demolitionist's Explosive Arrow — dossier: "Ability1/2 = Explosive Arrow".
+ * Deals normal arrow damage on hit (through the shared item pipeline, same as
+ * every other basic arrow) and additionally plants a charge at the impact
+ * point, to be detonated later by `archer_detonate`.
+ */
+@registerAbility()
+export class archer_explosive_arrow extends BaseAbility {
+    OnSpellStart(): void {
+        const caster = this.GetCaster();
+        const origin = caster.GetAbsOrigin();
+        const target = this.GetCursorPosition();
+        const diff = (target - origin) as Vector;
+        diff.z = 0;
+        const dir = diff.Normalized();
+
+        ProjectileManager.CreateLinearProjectile({
+            Ability: this,
+            Source: caster,
+            EffectName: "particles/units/heroes/hero_clinkz/clinkz_arrow.vpcf",
+            vSpawnOrigin: (origin + dir * 60) as Vector,
+            fDistance: this.GetSpecialValueFor("range"),
+            fStartRadius: 65,
+            fEndRadius: 65,
+            vVelocity: (dir * this.GetSpecialValueFor("speed")) as Vector,
+            iUnitTargetTeam: UnitTargetTeam.ENEMY,
+            iUnitTargetType: UnitTargetType.HERO,
+            bProvidesVision: true,
+            iVisionRadius: 200,
+        });
+        caster.EmitSound("Hero_Clinkz.StrafeCast");
+    }
+
+    OnProjectileHit(target: CDOTA_BaseNPC | undefined, location: Vector): boolean {
+        const caster = this.GetCaster();
+        explosiveChargeRegistry.plant(caster.entindex(), { x: location.x, y: location.y, z: location.z });
+
+        if (!target) return true;
+        resolveArrowHit({
+            ability: this,
+            caster,
+            target,
+            baseDamage: this.GetSpecialValueFor("damage"),
+        });
+        return true;
+    }
+}

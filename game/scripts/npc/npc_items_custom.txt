@@ -1,0 +1,475 @@
+// The 19-item shop (dossier: "confirmed 19-item shop", cross-checked against
+// `src/vscripts/lib/itemCatalog.ts` + its vitest coverage). Sold only from the
+// center shop zone (`src/vscripts/systems/shopZone.ts`).
+//
+// Architecture note (DESIGN-FRESH, see PLAN2-BUILD-TODO.md): items whose
+// entire behavior is "read my own AbilityValues when an arrow hits" (crit,
+// lifesteal, mana siphon, dual arrows, astral compass, the 3 elemental bows,
+// reinforced bow) use `BaseClass "item_datadriven"` with NO TypeScript file —
+// their values are read directly off the found item instance by the
+// centralized `src/vscripts/lib/arrowHitPipeline.ts`. Items with genuine
+// active-cast or intrinsic-modifier behavior (gems, boots, ward, eagle eye)
+// use `item_lua` + a TS class under `src/vscripts/items/`.
+"DOTAAbilities"
+{
+	//=================================================================================================================
+	// Ward — consumables tab, 100g — "Placeable, gives sight, lasts 5 minutes"
+	//=================================================================================================================
+	"item_archer_ward"
+	{
+		"BaseClass"						"item_lua"
+		"ScriptFile"					"items/item_archer_ward"
+		"ID"							"20001"
+		"AbilityBehavior"				"DOTA_ABILITY_BEHAVIOR_POINT | DOTA_ABILITY_BEHAVIOR_IMMEDIATE"
+		"ItemCost"						"100"
+		"ItemShopTags"					"consumables"
+		"ItemQuality"					"component"
+		"AbilityCastPoint"				"0.2"
+		"AbilityCastRange"				"1000"
+		"AbilityValues"
+		{
+			"duration"					"300"
+			"vision_radius"				"800"
+		}
+	}
+
+	//=================================================================================================================
+	// Swap Gem — attributes tab, 300g — "swap location with targeted player"
+	//=================================================================================================================
+	"item_swap_gem"
+	{
+		"BaseClass"						"item_lua"
+		"ScriptFile"					"items/item_swap_gem"
+		"ID"							"20002"
+		"AbilityBehavior"				"DOTA_ABILITY_BEHAVIOR_UNIT_TARGET"
+		"AbilityUnitTargetTeam"			"DOTA_UNIT_TARGET_TEAM_BOTH"
+		"AbilityUnitTargetType"			"DOTA_UNIT_TARGET_HERO"
+		"ItemCost"						"300"
+		"ItemShopTags"					"attributes"
+		"ItemQuality"					"component"
+		"AbilityCastPoint"				"0.2"
+		"AbilityCastRange"				"900"
+	}
+
+	//=================================================================================================================
+	// Sacrificial Gem — attributes tab, 300g — "Blood Shield"
+	//=================================================================================================================
+	"item_sacrificial_gem"
+	{
+		"BaseClass"						"item_lua"
+		"ScriptFile"					"items/item_sacrificial_gem"
+		"ID"							"20003"
+		"AbilityBehavior"				"DOTA_ABILITY_BEHAVIOR_NO_TARGET | DOTA_ABILITY_BEHAVIOR_IMMEDIATE"
+		"ItemCost"						"300"
+		"ItemShopTags"					"attributes"
+		"ItemQuality"					"component"
+		"AbilityCastPoint"				"0"
+		"AbilityValues"
+		{
+			"hp_cost_pct"				"20"
+			"bonus_armor"				"15"
+			"duration"					"6"
+		}
+	}
+
+	//=================================================================================================================
+	// Burst Gem — attributes tab, 300g — "Burst"
+	//=================================================================================================================
+	"item_burst_gem"
+	{
+		"BaseClass"						"item_lua"
+		"ScriptFile"					"items/item_burst_gem"
+		"ID"							"20004"
+		"AbilityBehavior"				"DOTA_ABILITY_BEHAVIOR_NO_TARGET | DOTA_ABILITY_BEHAVIOR_IMMEDIATE"
+		"ItemCost"						"300"
+		"ItemShopTags"					"attributes"
+		"ItemQuality"					"component"
+		"AbilityCastPoint"				"0"
+		"AbilityValues"
+		{
+			"bonus_speed_pct"			"40"
+			"duration"					"4"
+		}
+	}
+
+	//=================================================================================================================
+	// Pull Gem — attributes tab, 300g — "pull targeted player toward you"
+	//=================================================================================================================
+	"item_pull_gem"
+	{
+		"BaseClass"						"item_lua"
+		"ScriptFile"					"items/item_pull_gem"
+		"ID"							"20005"
+		"AbilityBehavior"				"DOTA_ABILITY_BEHAVIOR_UNIT_TARGET"
+		"AbilityUnitTargetTeam"			"DOTA_UNIT_TARGET_TEAM_ENEMY"
+		"AbilityUnitTargetType"			"DOTA_UNIT_TARGET_HERO"
+		"ItemCost"						"300"
+		"ItemShopTags"					"attributes"
+		"ItemQuality"					"component"
+		"AbilityCastPoint"				"0.2"
+		"AbilityCastRange"				"900"
+		"AbilityValues"
+		{
+			"pull_duration"				"1.0"
+		}
+	}
+
+	//=================================================================================================================
+	// Vision Gem — attributes tab, 300g — "Improved Sight"
+	//=================================================================================================================
+	"item_vision_gem"
+	{
+		"BaseClass"						"item_lua"
+		"ScriptFile"					"items/item_vision_gem"
+		"ID"							"20006"
+		"AbilityBehavior"				"DOTA_ABILITY_BEHAVIOR_NO_TARGET | DOTA_ABILITY_BEHAVIOR_IMMEDIATE"
+		"ItemCost"						"300"
+		"ItemShopTags"					"attributes"
+		"ItemQuality"					"component"
+		"AbilityCastPoint"				"0"
+		"AbilityValues"
+		{
+			"vision_bonus"				"400"
+			"duration"					"30"
+		}
+	}
+
+	//=================================================================================================================
+	// Reinforced Bow — weapons_armor tab, 750g — flat arrow damage bonus
+	//=================================================================================================================
+	"item_reinforced_bow"
+	{
+		"BaseClass"						"item_datadriven"
+		"ID"							"20007"
+		"ItemCost"						"750"
+		"ItemShopTags"					"weapons_armor"
+		"ItemQuality"					"artifact"
+		"AbilityValues"
+		{
+			"bonus_damage"				"40"
+		}
+	}
+
+	//=================================================================================================================
+	// Lifesteal Mask — weapons_armor tab, 700g — 10% lifesteal on arrow hits
+	//=================================================================================================================
+	"item_lifesteal_mask"
+	{
+		"BaseClass"						"item_datadriven"
+		"ID"							"20008"
+		"ItemCost"						"700"
+		"ItemShopTags"					"weapons_armor"
+		"ItemQuality"					"artifact"
+		"AbilityValues"
+		{
+			"lifesteal_pct"				"10"
+		}
+	}
+
+	//=================================================================================================================
+	// Marksman's Luck — weapons_armor tab, 3 tiers (600/1200/1800g) — stacking crit
+	//=================================================================================================================
+	"item_marksmans_luck"
+	{
+		"BaseClass"						"item_datadriven"
+		"ID"							"20009"
+		"ItemCost"						"600"
+		"ItemShopTags"					"weapons_armor"
+		"ItemQuality"					"artifact"
+		"AbilityValues"
+		{
+			"crit_chance"				"15"
+			"crit_multiplier"			"1.5"
+		}
+	}
+	"item_recipe_marksmans_luck_2"
+	{
+		"BaseClass"						"item_datadriven"
+		"ID"							"20010"
+		"ItemCost"						"600"
+		"ItemRecipe"					"1"
+		"ItemRequirements"
+		{
+			"01"						"item_marksmans_luck;item_recipe_marksmans_luck_2"
+		}
+		"ItemResult"					"item_marksmans_luck_2"
+		"ItemShopTags"					"weapons_armor"
+	}
+	"item_marksmans_luck_2"
+	{
+		"BaseClass"						"item_datadriven"
+		"ID"							"20011"
+		"ItemCost"						"1200"
+		"ItemShopTags"					"weapons_armor"
+		"ItemQuality"					"artifact"
+		"AbilityValues"
+		{
+			"crit_chance"				"22"
+			"crit_multiplier"			"1.8"
+		}
+	}
+	"item_recipe_marksmans_luck_3"
+	{
+		"BaseClass"						"item_datadriven"
+		"ID"							"20012"
+		"ItemCost"						"600"
+		"ItemRecipe"					"1"
+		"ItemRequirements"
+		{
+			"01"						"item_marksmans_luck_2;item_recipe_marksmans_luck_3"
+		}
+		"ItemResult"					"item_marksmans_luck_3"
+		"ItemShopTags"					"weapons_armor"
+	}
+	"item_marksmans_luck_3"
+	{
+		"BaseClass"						"item_datadriven"
+		"ID"							"20013"
+		"ItemCost"						"1800"
+		"ItemShopTags"					"weapons_armor"
+		"ItemQuality"					"artifact"
+		"AbilityValues"
+		{
+			"crit_chance"				"30"
+			"crit_multiplier"			"2.2"
+		}
+	}
+
+	//=================================================================================================================
+	// Dual Arrows — weapons_armor tab, 300g — "Double Shot", every 4th arrow
+	//=================================================================================================================
+	"item_dual_arrows"
+	{
+		"BaseClass"						"item_datadriven"
+		"ID"							"20014"
+		"ItemCost"						"300"
+		"ItemShopTags"					"weapons_armor"
+		"ItemQuality"					"artifact"
+		"AbilityValues"
+		{
+			"hits_needed"				"4"
+			"followup_damage_pct"		"50"
+		}
+	}
+
+	//=================================================================================================================
+	// Mana Siphon — weapons_armor tab, 300g
+	//=================================================================================================================
+	"item_mana_siphon"
+	{
+		"BaseClass"						"item_datadriven"
+		"ID"							"20015"
+		"ItemCost"						"300"
+		"ItemShopTags"					"weapons_armor"
+		"ItemQuality"					"artifact"
+		"AbilityValues"
+		{
+			"steal_chance"				"35"
+			"mana_stolen"				"50"
+		}
+	}
+
+	//=================================================================================================================
+	// Astral Compass — weapons_armor tab, 300g — "Starfall", every 3rd hit
+	//=================================================================================================================
+	"item_astral_compass"
+	{
+		"BaseClass"						"item_datadriven"
+		"ID"							"20016"
+		"ItemCost"						"300"
+		"ItemShopTags"					"weapons_armor"
+		"ItemQuality"					"artifact"
+		"AbilityValues"
+		{
+			"hits_needed"				"3"
+			"star_damage"				"60"
+			"mana_restored"				"30"
+		}
+	}
+
+	//=================================================================================================================
+	// Elven Boots — misc tab, 300g — "+ movement speed (component)"
+	//=================================================================================================================
+	"item_elven_boots"
+	{
+		"BaseClass"						"item_lua"
+		"ScriptFile"					"items/item_elven_boots"
+		"ID"							"20017"
+		"ItemCost"						"300"
+		"ItemShopTags"					"misc"
+		"ItemQuality"					"component"
+		"AbilityValues"
+		{
+			"bonus_speed"				"30"
+			"bonus_health"				"0"
+		}
+	}
+
+	//=================================================================================================================
+	// Eagle Eye — misc tab, 150g — true sight vs invisible units; drops on death
+	//=================================================================================================================
+	"item_eagle_eye"
+	{
+		"BaseClass"						"item_lua"
+		"ScriptFile"					"items/item_eagle_eye"
+		"ID"							"20018"
+		"ItemCost"						"150"
+		"ItemShopTags"					"misc"
+		"ItemQuality"					"component"
+	}
+
+	//=================================================================================================================
+	// Welling Boots ("wov") — basics tab, recipe 300g -> item 600g
+	//=================================================================================================================
+	"item_recipe_welling_boots"
+	{
+		"BaseClass"						"item_datadriven"
+		"ID"							"20019"
+		"ItemCost"						"300"
+		"ItemRecipe"					"1"
+		"ItemRequirements"
+		{
+			"01"						"item_elven_boots;item_recipe_welling_boots"
+		}
+		"ItemResult"					"item_welling_boots"
+		"ItemShopTags"					"basics"
+	}
+	"item_welling_boots"
+	{
+		"BaseClass"						"item_lua"
+		"ScriptFile"					"items/item_welling_boots"
+		"ID"							"20020"
+		"ItemCost"						"600"
+		"ItemShopTags"					"basics"
+		"ItemQuality"					"rare"
+		"AbilityValues"
+		{
+			"bonus_speed"				"45"
+			"bonus_health"				"200"
+		}
+	}
+
+	//=================================================================================================================
+	// Enchanted Boots — basics tab, recipe 500g -> item 800g
+	//=================================================================================================================
+	"item_recipe_enchanted_boots"
+	{
+		"BaseClass"						"item_datadriven"
+		"ID"							"20021"
+		"ItemCost"						"500"
+		"ItemRecipe"					"1"
+		"ItemRequirements"
+		{
+			"01"						"item_elven_boots;item_recipe_enchanted_boots"
+		}
+		"ItemResult"					"item_enchanted_boots"
+		"ItemShopTags"					"basics"
+	}
+	"item_enchanted_boots"
+	{
+		"BaseClass"						"item_lua"
+		"ScriptFile"					"items/item_enchanted_boots"
+		"ID"							"20022"
+		"ItemCost"						"800"
+		"ItemShopTags"					"basics"
+		"ItemQuality"					"rare"
+		"AbilityValues"
+		{
+			"bonus_speed"				"60"
+			"bonus_health"				"0"
+		}
+	}
+
+	//=================================================================================================================
+	// Phoenix Shortbow (fire arrows) — artifacts tab, recipe 250g -> item 1000g
+	//=================================================================================================================
+	"item_recipe_phoenix_shortbow"
+	{
+		"BaseClass"						"item_datadriven"
+		"ID"							"20023"
+		"ItemCost"						"250"
+		"ItemRecipe"					"1"
+		"ItemRequirements"
+		{
+			"01"						"item_reinforced_bow;item_recipe_phoenix_shortbow"
+		}
+		"ItemResult"					"item_phoenix_shortbow"
+		"ItemShopTags"					"artifacts"
+	}
+	"item_phoenix_shortbow"
+	{
+		"BaseClass"						"item_datadriven"
+		"ID"							"20024"
+		"ItemCost"						"1000"
+		"ItemShopTags"					"artifacts"
+		"ItemQuality"					"artifact"
+		"AbilityValues"
+		{
+			"proc_chance"				"18"
+			"burn_duration"				"4"
+			"burn_damage_per_tick"		"12"
+		}
+	}
+
+	//=================================================================================================================
+	// Jotnar's Warbow (frost arrows) — artifacts tab, recipe 250g -> item 1000g
+	//=================================================================================================================
+	"item_recipe_jotnar_warbow"
+	{
+		"BaseClass"						"item_datadriven"
+		"ID"							"20025"
+		"ItemCost"						"250"
+		"ItemRecipe"					"1"
+		"ItemRequirements"
+		{
+			"01"						"item_reinforced_bow;item_recipe_jotnar_warbow"
+		}
+		"ItemResult"					"item_jotnar_warbow"
+		"ItemShopTags"					"artifacts"
+	}
+	"item_jotnar_warbow"
+	{
+		"BaseClass"						"item_datadriven"
+		"ID"							"20026"
+		"ItemCost"						"1000"
+		"ItemShopTags"					"artifacts"
+		"ItemQuality"					"artifact"
+		"AbilityValues"
+		{
+			"proc_chance"				"15"
+			"slow_pct"					"50"
+			"slow_duration"				"1.5"
+		}
+	}
+
+	//=================================================================================================================
+	// Raiju's Longbow (lightning arrows) — artifacts tab, recipe 250g -> item 1000g
+	//=================================================================================================================
+	"item_recipe_raiju_longbow"
+	{
+		"BaseClass"						"item_datadriven"
+		"ID"							"20027"
+		"ItemCost"						"250"
+		"ItemRecipe"					"1"
+		"ItemRequirements"
+		{
+			"01"						"item_reinforced_bow;item_recipe_raiju_longbow"
+		}
+		"ItemResult"					"item_raiju_longbow"
+		"ItemShopTags"					"artifacts"
+	}
+	"item_raiju_longbow"
+	{
+		"BaseClass"						"item_datadriven"
+		"ID"							"20028"
+		"ItemCost"						"1000"
+		"ItemShopTags"					"artifacts"
+		"ItemQuality"					"artifact"
+		"AbilityValues"
+		{
+			"proc_chance"				"15"
+			"armor_reduction"			"4"
+			"debuff_duration"			"3"
+		}
+	}
+}

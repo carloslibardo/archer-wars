@@ -1,19 +1,103 @@
+// 4-archer roster (design spec §1 / dossier "final/shipped roster — 4
+// archers"). All 4 share identical base stats: 480 HP, 100 mana, 290 MS,
+// 5 HP regen, 10 mana regen, ~0 right-click damage (skillshot-only).
+//
+// Ability slot layout (DESIGN-FRESH consolidation — see
+// PLAN2-BUILD-TODO.md for the full rationale reconciling the dossier's
+// per-archer unique-slot table with the design spec's shared progression):
+//   Ability1 (Q) — base arrow, shared
+//   Ability2 (W) — archer-specific signature arrow
+//   Ability3 (E) — Locate, shared
+//   Ability4 (D) — Fade, shared
+//   Ability5 (F) — Scout Bird (Assault/Sniper/Shadow) or Detonate (Demolitionist)
+//   Ability6 (R) — Holy Arrow/Comet (Assault/Sniper/Demolitionist) or Grapple Volley (Shadow)
 "DOTAHeroes"
 {
+	//=================================================================================================================
+	// Assault — dossier: base hero model override npc_dota_hero_windrunner
+	//=================================================================================================================
+	"npc_dota_hero_windrunner_custom"
+	{
+		"override_hero"			"npc_dota_hero_windrunner"
+		"Ability1"				"archer_arrow"
+		"Ability2"				"archer_spread_shot"
+		"Ability3"				"archer_locate"
+		"Ability4"				"archer_fade"
+		"Ability5"				"archer_scout_bird"
+		"Ability6"				"archer_holy_arrow"
+		"AttackDamageMin"		"1"
+		"AttackDamageMax"		"1"
+		"StatusHealth"			"480"
+		"StatusHealthRegen"		"5.0"
+		"StatusMana"			"100"
+		"StatusManaRegen"		"10.0"
+		"MovementSpeed"			"290"
+		"AttributePrimary"		"DOTA_ATTRIBUTE_AGILITY"
+	}
+
+	//=================================================================================================================
+	// Sniper — dossier: base hero model override npc_dota_hero_mirana
+	//=================================================================================================================
+	"npc_dota_hero_mirana_custom"
+	{
+		"override_hero"			"npc_dota_hero_mirana"
+		"Ability1"				"archer_arrow"
+		"Ability2"				"archer_sniper_shot"
+		"Ability3"				"archer_locate"
+		"Ability4"				"archer_fade"
+		"Ability5"				"archer_scout_bird"
+		"Ability6"				"archer_holy_arrow"
+		"AttackDamageMin"		"1"
+		"AttackDamageMax"		"1"
+		"StatusHealth"			"480"
+		"StatusHealthRegen"		"5.0"
+		"StatusMana"			"100"
+		"StatusManaRegen"		"10.0"
+		"MovementSpeed"			"290"
+		"AttributePrimary"		"DOTA_ATTRIBUTE_AGILITY"
+	}
+
+	//=================================================================================================================
+	// Shadow — dossier: base hero model override npc_dota_hero_drow_ranger
+	//=================================================================================================================
 	"npc_dota_hero_drow_ranger_custom"
 	{
 		"override_hero"			"npc_dota_hero_drow_ranger"
 		"Ability1"				"archer_arrow"
-		"Ability2"				""
-		"Ability3"				""
-		"Ability4"				""
-		"Ability5"				""
-		"Ability6"				""
+		"Ability2"				"archer_hook"
+		"Ability3"				"archer_locate"
+		"Ability4"				"archer_fade"
+		"Ability5"				"archer_scout_bird"
+		"Ability6"				"archer_grapple_volley"
 		"AttackDamageMin"		"1"
 		"AttackDamageMax"		"1"
-		"StatusHealth"			"600"
-		"StatusHealthRegen"		"2.0"
-		"MovementSpeed"			"330"
+		"StatusHealth"			"480"
+		"StatusHealthRegen"		"5.0"
+		"StatusMana"			"100"
+		"StatusManaRegen"		"10.0"
+		"MovementSpeed"			"290"
+		"AttributePrimary"		"DOTA_ATTRIBUTE_AGILITY"
+	}
+
+	//=================================================================================================================
+	// Demolitionist — dossier: base hero model override npc_dota_hero_clinkz
+	//=================================================================================================================
+	"npc_dota_hero_clinkz_custom"
+	{
+		"override_hero"			"npc_dota_hero_clinkz"
+		"Ability1"				"archer_arrow"
+		"Ability2"				"archer_explosive_arrow"
+		"Ability3"				"archer_locate"
+		"Ability4"				"archer_fade"
+		"Ability5"				"archer_detonate"
+		"Ability6"				"archer_holy_arrow"
+		"AttackDamageMin"		"1"
+		"AttackDamageMax"		"1"
+		"StatusHealth"			"480"
+		"StatusHealthRegen"		"5.0"
+		"StatusMana"			"100"
+		"StatusManaRegen"		"10.0"
+		"MovementSpeed"			"290"
 		"AttributePrimary"		"DOTA_ATTRIBUTE_AGILITY"
 	}
 }
