@@ -2,6 +2,9 @@
 
 "DOTAAbilities"
 {
+	//=================================================================================================================
+	// Shared kit: base arrow (Q, all 4 archers)
+	//=================================================================================================================
 	"archer_arrow"
 	{
 		"BaseClass"						"ability_lua"
@@ -20,6 +23,228 @@
 			"damage"					"150 250 350 450"
 			"speed"						"1800"
 			"range"						"1500"
+		}
+	}
+
+	//=================================================================================================================
+	// Assault's signature arrow (W) — dossier: "Spread Shot (3-arrow frontal cone)"
+	//=================================================================================================================
+	"archer_spread_shot"
+	{
+		"BaseClass"						"ability_lua"
+		"ScriptFile"					"abilities/archer_spread_shot"
+		"AbilityBehavior"				"DOTA_ABILITY_BEHAVIOR_POINT | DOTA_ABILITY_BEHAVIOR_IGNORE_BACKSWING"
+		"AbilityUnitTargetTeam"			"DOTA_UNIT_TARGET_TEAM_ENEMY"
+		"AbilityUnitTargetType"			"DOTA_UNIT_TARGET_HERO"
+		"AbilityTextureName"			"windrunner_powershot"
+		"AbilityCastRange"				"1200"
+		"AbilityCastPoint"				"0.3"
+		"AbilityCooldown"				"8"
+		"AbilityManaCost"				"75 85 95 105"
+		"MaxLevel"						"4"
+		"AbilityValues"
+		{
+			"damage"					"150 220 290 350"
+			"speed"						"1600"
+			"range"						"1200"
+		}
+	}
+
+	//=================================================================================================================
+	// Sniper's signature arrow (W) — dossier: "Sniper Arrow (long range...)"
+	//=================================================================================================================
+	"archer_sniper_shot"
+	{
+		"BaseClass"						"ability_lua"
+		"ScriptFile"					"abilities/archer_sniper_shot"
+		"AbilityBehavior"				"DOTA_ABILITY_BEHAVIOR_POINT | DOTA_ABILITY_BEHAVIOR_IGNORE_BACKSWING"
+		"AbilityUnitTargetTeam"			"DOTA_UNIT_TARGET_TEAM_ENEMY"
+		"AbilityUnitTargetType"			"DOTA_UNIT_TARGET_HERO"
+		"AbilityTextureName"			"mirana_arrow"
+		"AbilityCastRange"				"2400"
+		"AbilityCastPoint"				"0.4"
+		"AbilityCooldown"				"10"
+		"AbilityManaCost"				"110 120 130 140"
+		"MaxLevel"						"4"
+		"AbilityValues"
+		{
+			"damage"					"200 300 400 500"
+			"speed"						"2200"
+			"range"						"2400"
+		}
+	}
+
+	//=================================================================================================================
+	// Shadow's signature arrow (W) — DESIGN-FRESH point-target grapple (see abilities/archer_hook.ts)
+	//=================================================================================================================
+	"archer_hook"
+	{
+		"BaseClass"						"ability_lua"
+		"ScriptFile"					"abilities/archer_hook"
+		"AbilityBehavior"				"DOTA_ABILITY_BEHAVIOR_POINT | DOTA_ABILITY_BEHAVIOR_IGNORE_BACKSWING"
+		"AbilityUnitTargetTeam"			"DOTA_UNIT_TARGET_TEAM_ENEMY"
+		"AbilityUnitTargetType"			"DOTA_UNIT_TARGET_HERO"
+		"AbilityTextureName"			"pudge_meat_hook"
+		"AbilityCastRange"				"1200"
+		"AbilityCastPoint"				"0.3"
+		"AbilityCooldown"				"12"
+		"AbilityManaCost"				"100 110 120 130"
+		"MaxLevel"						"4"
+		"AbilityValues"
+		{
+			"speed"						"1400"
+			"range"						"1200"
+			"pull_duration"				"0.8 0.9 1.0 1.1"
+		}
+	}
+
+	//=================================================================================================================
+	// Demolitionist's signature arrow (W) — dossier: "Explosive Arrow"
+	//=================================================================================================================
+	"archer_explosive_arrow"
+	{
+		"BaseClass"						"ability_lua"
+		"ScriptFile"					"abilities/archer_explosive_arrow"
+		"AbilityBehavior"				"DOTA_ABILITY_BEHAVIOR_POINT | DOTA_ABILITY_BEHAVIOR_IGNORE_BACKSWING"
+		"AbilityUnitTargetTeam"			"DOTA_UNIT_TARGET_TEAM_ENEMY"
+		"AbilityUnitTargetType"			"DOTA_UNIT_TARGET_HERO"
+		"AbilityTextureName"			"clinkz_strafe"
+		"AbilityCastRange"				"1400"
+		"AbilityCastPoint"				"0.25"
+		"AbilityCooldown"				"3"
+		"AbilityManaCost"				"20"
+		"MaxLevel"						"4"
+		"AbilityValues"
+		{
+			"damage"					"140 210 280 350"
+			"speed"						"1700"
+			"range"						"1400"
+		}
+	}
+
+	//=================================================================================================================
+	// Shared kit: Locate (E, all 4 archers) — anti-hide radar pulse
+	//=================================================================================================================
+	"archer_locate"
+	{
+		"BaseClass"						"ability_lua"
+		"ScriptFile"					"abilities/archer_locate"
+		"AbilityBehavior"				"DOTA_ABILITY_BEHAVIOR_NO_TARGET | DOTA_ABILITY_BEHAVIOR_IMMEDIATE"
+		"AbilityTextureName"			"bounty_hunter_track"
+		"AbilityCastPoint"				"0"
+		"AbilityCooldown"				"10"
+		"AbilityManaCost"				"100"
+		"MaxLevel"						"1"
+		"AbilityValues"
+		{
+			"reveal_radius"				"250"
+			"reveal_duration"			"1.5"
+		}
+	}
+
+	//=================================================================================================================
+	// Shared kit: Fade (D, all 4 archers) — brief dodge/invisibility
+	//=================================================================================================================
+	"archer_fade"
+	{
+		"BaseClass"						"ability_lua"
+		"ScriptFile"					"abilities/archer_fade"
+		"AbilityBehavior"				"DOTA_ABILITY_BEHAVIOR_NO_TARGET | DOTA_ABILITY_BEHAVIOR_IMMEDIATE"
+		"AbilityTextureName"			"bounty_hunter_wind_walk"
+		"AbilityCastPoint"				"0"
+		"AbilityCooldown"				"15"
+		"AbilityManaCost"				"50"
+		"MaxLevel"						"1"
+		"AbilityValues"
+		{
+			"duration"					"0.75"
+		}
+	}
+
+	//=================================================================================================================
+	// Shared kit: Scout Bird (F) — Assault/Sniper/Shadow only, see archer_scout_bird.ts
+	//=================================================================================================================
+	"archer_scout_bird"
+	{
+		"BaseClass"						"ability_lua"
+		"ScriptFile"					"abilities/archer_scout_bird"
+		"AbilityBehavior"				"DOTA_ABILITY_BEHAVIOR_POINT | DOTA_ABILITY_BEHAVIOR_IMMEDIATE"
+		"AbilityTextureName"			"skywrath_mage_arcane_bolt"
+		"AbilityCastRange"				"1600"
+		"AbilityCastPoint"				"0"
+		"AbilityCooldown"				"45"
+		"AbilityManaCost"				"75"
+		"MaxLevel"						"1"
+		"AbilityValues"
+		{
+			"duration"					"20"
+			"vision_radius"				"900"
+		}
+	}
+
+	//=================================================================================================================
+	// Demolitionist's Detonate (F, replaces Scout Bird) — dossier: "detonates all previously-fired arrows"
+	//=================================================================================================================
+	"archer_detonate"
+	{
+		"BaseClass"						"ability_lua"
+		"ScriptFile"					"abilities/archer_detonate"
+		"AbilityBehavior"				"DOTA_ABILITY_BEHAVIOR_NO_TARGET | DOTA_ABILITY_BEHAVIOR_IMMEDIATE"
+		"AbilityTextureName"			"clinkz_death_pact"
+		"AbilityCastPoint"				"0"
+		"AbilityCooldown"				"20"
+		"AbilityManaCost"				"110"
+		"MaxLevel"						"1"
+		"AbilityValues"
+		{
+			"radius"					"300"
+			"damage"					"120"
+		}
+	}
+
+	//=================================================================================================================
+	// Ultimate (R) — Assault/Sniper/Demolitionist — dossier: "Holy Arrow / COMET ARROW"
+	//=================================================================================================================
+	"archer_holy_arrow"
+	{
+		"BaseClass"						"ability_lua"
+		"ScriptFile"					"abilities/archer_holy_arrow"
+		"AbilityBehavior"				"DOTA_ABILITY_BEHAVIOR_POINT | DOTA_ABILITY_BEHAVIOR_IMMEDIATE"
+		"AbilityTextureName"			"witch_doctor_maledict"
+		"AbilityCastRange"				"2000 3000"
+		"AbilityCastPoint"				"0.3"
+		"AbilityCooldown"				"60"
+		"AbilityManaCost"				"200 300"
+		"MaxLevel"						"2"
+		"AbilityValues"
+		{
+			"damage"					"750 1250"
+			"radius"					"300"
+			"impact_delay"				"1.2"
+		}
+	}
+
+	//=================================================================================================================
+	// Ultimate (R) — Shadow only — DESIGN-FRESH, see archer_grapple_volley.ts
+	//=================================================================================================================
+	"archer_grapple_volley"
+	{
+		"BaseClass"						"ability_lua"
+		"ScriptFile"					"abilities/archer_grapple_volley"
+		"AbilityBehavior"				"DOTA_ABILITY_BEHAVIOR_POINT | DOTA_ABILITY_BEHAVIOR_IMMEDIATE"
+		"AbilityUnitTargetTeam"			"DOTA_UNIT_TARGET_TEAM_ENEMY"
+		"AbilityUnitTargetType"			"DOTA_UNIT_TARGET_HERO"
+		"AbilityTextureName"			"pudge_meat_hook"
+		"AbilityCastRange"				"1200"
+		"AbilityCastPoint"				"0.3"
+		"AbilityCooldown"				"70"
+		"AbilityManaCost"				"175"
+		"MaxLevel"						"1"
+		"AbilityValues"
+		{
+			"speed"						"1500"
+			"range"						"1200"
+			"pull_duration"				"1.4"
 		}
 	}
 }

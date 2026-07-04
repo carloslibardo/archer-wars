@@ -1,6 +1,40 @@
 import { reloadable } from "./lib/tstl-utils";
 import { ScoreTracker } from "./lib/score";
+import { HeroPick } from "./systems/heroPick";
+import { ShopZone } from "./systems/shopZone";
+import { Comeback } from "./systems/comeback";
+import { handleDeathDrops } from "./systems/deathDrops";
+
+// Abilities (imported for side-effect registration — TSTL only emits files
+// that are transitively reachable from the entry point).
 import "./abilities/archer_arrow";
+import "./abilities/archer_locate";
+import "./abilities/archer_fade";
+import "./abilities/archer_spread_shot";
+import "./abilities/archer_sniper_shot";
+import "./abilities/archer_hook";
+import "./abilities/archer_explosive_arrow";
+import "./abilities/archer_detonate";
+import "./abilities/archer_scout_bird";
+import "./abilities/archer_holy_arrow";
+import "./abilities/archer_grapple_volley";
+
+// Items
+import "./items/item_archer_ward";
+import "./items/item_swap_gem";
+import "./items/item_sacrificial_gem";
+import "./items/item_burst_gem";
+import "./items/item_pull_gem";
+import "./items/item_vision_gem";
+import "./items/item_elven_boots";
+import "./items/item_welling_boots";
+import "./items/item_enchanted_boots";
+import "./items/item_eagle_eye";
+
+// Modifiers not already pulled in transitively by an ability/item above.
+import "./modifiers/modifier_burning_arrow";
+import "./modifiers/modifier_frost_arrow";
+import "./modifiers/modifier_lightning_arrow";
 
 declare global {
     interface CDOTAGameRules {
@@ -9,7 +43,6 @@ declare global {
 }
 
 const KILLS_TO_WIN = 20;
-const FORCED_HERO = "npc_dota_hero_drow_ranger_custom";
 const RESPAWN_SECONDS = 3;
 const FFA_TEAMS = [
     DotaTeam.GOODGUYS, DotaTeam.BADGUYS,
@@ -20,9 +53,16 @@ const FFA_TEAMS = [
 @reloadable
 export class GameMode {
     private score = new ScoreTracker(KILLS_TO_WIN);
+    private comeback = new Comeback(this.score);
+    private shopZone = new ShopZone();
 
     public static Precache(this: void, context: CScriptPrecacheContext) {
         PrecacheResource("particle", "particles/units/heroes/hero_windrunner/windrunner_spell_powershot.vpcf", context);
+        PrecacheResource("particle", "particles/units/heroes/hero_mirana/mirana_spell_arrow.vpcf", context);
+        PrecacheResource("particle", "particles/units/heroes/hero_drow/drow_frost_arrow.vpcf", context);
+        PrecacheResource("particle", "particles/units/heroes/hero_clinkz/clinkz_arrow.vpcf", context);
+        PrecacheResource("particle", "particles/units/heroes/hero_clinkz/clinkz_burning_army_explode.vpcf", context);
+        PrecacheResource("particle", "particles/units/heroes/hero_wisp/wisp_overcharge_end.vpcf", context);
     }
 
     public static Activate(this: void) {
@@ -35,23 +75,31 @@ export class GameMode {
 
         // Register event listeners for dota engine events
         ListenToGameEvent("game_rules_state_change", () => this.OnStateChange(), undefined);
+
+        // 4-archer pick (design spec §1) replaces the Plan 1 forced-single-hero flow.
+        new HeroPick();
     }
 
     private configure(): void {
         for (const team of FFA_TEAMS) {
             GameRules.SetCustomGameTeamMaxPlayers(team, 1); // 10 teams x 1 = FFA
         }
-        GameRules.SetHeroSelectionTime(10);
+        GameRules.SetHeroSelectionTime(20); // player now picks among 4 archers, not auto-assigned
         GameRules.SetStrategyTime(0);
         GameRules.SetShowcaseTime(0);
         GameRules.SetPreGameTime(5);
-        GameRules.SetGoldTickTime(999); // no passive gold in core loop
+        GameRules.SetGoldTickTime(999); // no passive gold — comeback XP is granted separately (systems/comeback.ts)
         const mode = GameRules.GetGameModeEntity();
-        mode.SetCustomGameForceHero(FORCED_HERO);
         mode.SetFixedRespawnTime(RESPAWN_SECONDS);
         mode.SetAnnouncerDisabled(true);
         mode.SetBuybackEnabled(false);
         mode.SetDaynightCycleDisabled(true);
+        // dossier: "no gold lost on death" — GetGoldTickTime(999) above already
+        // suppresses passive gold ticks; SetLoseGoldOnDeath is the other half
+        // (Dota's default death-gold-loss uses a percentage of current gold,
+        // vs. XP, which we don't want here). Name/signature unverified by a
+        // real compile — see PLAN2-BUILD-TODO.md.
+        mode.SetLoseGoldOnDeath(false);
         ListenToGameEvent("entity_killed", event => this.onEntityKilled(event), undefined);
     }
 
@@ -75,6 +123,7 @@ export class GameMode {
 
     private StartGame(): void {
         print("Game starting!");
+        this.comeback.start();
     }
 
     // Called on script_reload
@@ -85,6 +134,9 @@ export class GameMode {
     private onEntityKilled(event: EntityKilledEvent): void {
         const killed = EntIndexToHScript(event.entindex_killed) as CDOTA_BaseNPC | undefined;
         if (!killed || !killed.IsRealHero()) return;
+
+        handleDeathDrops(killed);
+
         const attacker = EntIndexToHScript(event.entindex_attacker) as CDOTA_BaseNPC | undefined;
         const owner = attacker?.GetPlayerOwnerID();
         if (owner === undefined || owner === -1 || owner === killed.GetPlayerOwnerID()) return; // no self-kill credit
