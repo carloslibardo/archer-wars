@@ -35,5 +35,13 @@ export class HeroPick {
 
         print(`HeroPick: disallowed hero '${unitName}' for player ${playerId}, forcing '${this.fallbackHero}'`);
         PlayerResource.ReplaceHeroWith(playerId, this.fallbackHero, 0, 0);
+
+        const player = PlayerResource.GetPlayer(playerId);
+        if (player) {
+            CustomGameEventManager.Send_ServerToPlayer(player, "archer_wars_hero_pick_denied", {
+                disallowedHero: unitName,
+                fallbackHero: this.fallbackHero,
+            });
+        }
     }
 }
