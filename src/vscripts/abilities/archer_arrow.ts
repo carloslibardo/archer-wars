@@ -1,4 +1,5 @@
 import { BaseAbility, registerAbility } from "../lib/dota_ts_adapter";
+import { resolveArrowHit } from "../lib/arrowHitPipeline";
 
 @registerAbility()
 export class archer_arrow extends BaseAbility {
@@ -28,12 +29,11 @@ export class archer_arrow extends BaseAbility {
 
     OnProjectileHit(target: CDOTA_BaseNPC | undefined, _location: Vector): boolean {
         if (!target) return true; // max distance reached
-        ApplyDamage({
-            victim: target,
-            attacker: this.GetCaster(),
-            damage: this.GetSpecialValueFor("damage"),
-            damage_type: DamageTypes.PURE,
+        resolveArrowHit({
             ability: this,
+            caster: this.GetCaster(),
+            target,
+            baseDamage: this.GetSpecialValueFor("damage"),
         });
         return true; // first hero hit consumes the arrow
     }
