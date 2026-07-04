@@ -20,7 +20,7 @@ Sources: Fandom wiki (dota2customgame.fandom.com/wiki/Archer_Wars), Wayback snap
 
 - **Mode:** Free-for-all, 10 players, first to 20 kills wins. A second, smaller 5-player map exists for parity ("multiple maps" — a "forest oasis" variant and a "5 player map" are referenced in comments).
 - **Combat:** Skillshot linear-projectile arrows only; no right-click auto-attack damage. Fast, instakill-leaning time-to-kill.
-- **Archer classes:** 5 selectable archers. The original had "a handful"; a "sniper archer" is confirmed via comments. Exact roster is a **data gap** (see §2). The WC3 predecessor "Archer Wars: Legacy" (by cleeezzz) had 6 classes and serves as reference.
+- **Archer classes:** **4 selectable archers** — corrected from the leaked Jun-2015 source mirror (`rmwxiong/Dota-2-Archer-Wars`), which supersedes the earlier "5" estimate: **Assault** (Windrunner), **Sniper** (Mirana), **Shadow** (Drow Ranger), **Demolitionist** (Clinkz). All 480 hp / 100 mana / 290 ms, right-click ≈0 dmg (skillshot-only). Shared kit: Fade (dodge), Locate (reveal-all radar pulse), Holy Arrow/Comet (all but Shadow). The WC3 predecessor "Archer Wars: Legacy" (by cleeezzz) had 6 richer classes and serves as lineage reference. Final post-2016 roster count is DESIGN-FRESH (source is only a 4-month snapshot).
 - **Ability progression:** base arrow (Q) → learnable/upgradable second arrow type → cloaked scout bird (map vision tool) → flaming boulder (powerful ult).
 - **Innate radar:** every ~10 s cooldown, briefly (~1–2 s) reveals the location of all players. Anti-hide-and-seek mechanic.
 - **Economy:** gold from kills; **no gold loss on death**; passive catch-up XP for trailing players (comeback design).
