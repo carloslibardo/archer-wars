@@ -1,0 +1,69 @@
+import { BaseModifierMotionHorizontal, registerModifier } from "../lib/dota_ts_adapter";
+
+/**
+ * Shared horizontal-motion "grapple pull" — moves the modifier's parent unit
+ * toward a fixed anchor point over `duration`. Used by:
+ *  - Shadow's `archer_hook` (dossier: point-target grapple/pull, a from-scratch
+ *    reimplementation of the *behavior* described for the leaked Hook ability —
+ *    no assets/code from the original reused, see dossier line 30/138).
+ *  - Shadow's ultimate `archer_grapple_volley` (DESIGN-FRESH — dossier flags
+ *    Shadow's kit as having no traceable WC3 ultimate ancestor, item 9).
+ *  - The `item_pull_gem` active ("pull targeted player toward you").
+ *
+ * Parametrized entirely through modifier creation params so one motion
+ * controller class can serve all three call sites.
+ */
+@registerModifier()
+export class modifier_grapple_pull extends BaseModifierMotionHorizontal {
+    private anchorX = 0;
+    private anchorY = 0;
+    private anchorZ = 0;
+    private endTime = 0;
+
+    OnCreated(params: { anchorX: number; anchorY: number; anchorZ: number; duration: number }): void {
+        this.anchorX = params.anchorX;
+        this.anchorY = params.anchorY;
+        this.anchorZ = params.anchorZ;
+        this.endTime = GameRules.GetGameTime() + params.duration;
+    }
+
+    IsHidden(): boolean {
+        return false;
+    }
+
+    IsPurgable(): boolean {
+        return true;
+    }
+
+    CheckState(): Partial<Record<ModifierState, boolean>> {
+        return {
+            [ModifierState.ROOTED]: true,
+        };
+    }
+
+    UpdateHorizontalMotion(me: CDOTA_BaseNPC, _interval: number): void {
+        if (!IsServer()) return;
+
+        const now = GameRules.GetGameTime();
+        if (now >= this.endTime) {
+            this.Destroy();
+            return;
+        }
+
+        const origin = me.GetAbsOrigin();
+        const anchor = Vector(this.anchorX, this.anchorY, this.anchorZ);
+        const toAnchor = (anchor - origin) as Vector;
+        toAnchor.z = 0;
+
+        if (toAnchor.Length() < 40) {
+            this.Destroy();
+            return;
+        }
+
+        const dir = toAnchor.Normalized();
+        const speed = 900;
+        const next = (origin + dir * speed * _interval) as Vector;
+        next.z = origin.z;
+        me.SetAbsOrigin(next);
+    }
+}
