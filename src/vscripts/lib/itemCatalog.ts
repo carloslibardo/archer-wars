@@ -54,3 +54,32 @@ export const CUT_ITEMS = ["item_health_amulet", "item_mana_talisman", "item_sudu
 export function findShopItem(internalName: string): ShopItem | undefined {
     return SHOP_ITEMS.find(i => i.internalName === internalName);
 }
+
+/**
+ * Resolves a just-purchased internal item name (as reported by the engine's
+ * `dota_item_purchased` game event) back to its shop-catalog entry, and the
+ * gold amount that particular purchase actually cost — handling recipe
+ * pieces, not just final items.
+ *
+ * Recipe KV entries follow the `item_recipe_<suffix>` naming convention seen
+ * throughout `game/scripts/npc/npc_items_custom.txt` (e.g.
+ * `item_recipe_welling_boots` builds `item_welling_boots`), so a recipe
+ * purchase is resolved by re-deriving the final item's name and using its
+ * `recipeCost`. Used by `systems/shopPurchaseGuard.ts` (design spec Phase 8
+ * gap: "Shop-zone purchase enforcement").
+ */
+export function resolvePurchasedShopItem(purchasedInternalName: string): { item: ShopItem; cost: number } | undefined {
+    const direct = findShopItem(purchasedInternalName);
+    if (direct) return { item: direct, cost: direct.cost };
+
+    const RECIPE_PREFIX = "item_recipe_";
+    if (purchasedInternalName.startsWith(RECIPE_PREFIX)) {
+        const finalItemName = "item_" + purchasedInternalName.slice(RECIPE_PREFIX.length);
+        const recipeTarget = findShopItem(finalItemName);
+        if (recipeTarget?.recipeCost !== undefined) {
+            return { item: recipeTarget, cost: recipeTarget.recipeCost };
+        }
+    }
+
+    return undefined;
+}

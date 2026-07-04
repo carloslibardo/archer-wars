@@ -14,7 +14,17 @@
 // To declare an event for use, add it to this table with the type of its data
 interface CustomGameEventDeclarations {
     example_event: ExampleEventData,
-    ui_panel_closed: UIPanelClosedEventData
+    ui_panel_closed: UIPanelClosedEventData,
+    // Server -> the one affected player, fired by `systems/heroPick.ts` when a
+    // disallowed hero pick got force-swapped to an archer. Consumed by
+    // `panorama/heroPickHint.ts` to show a toast (see design spec Phase 8 /
+    // PLAN2-BUILD-TODO.md's "hero-pick restriction is enforcement-only" gap).
+    archer_wars_hero_pick_denied: ArcherWarsHeroPickDeniedEventData,
+    // Client (panorama/shopPanel.ts) -> server, when the local player clicks a
+    // "Buy" button on the custom shop panel. `PlayerID` is auto-merged in by
+    // the engine (see CCustomGameEventManager.RegisterListener), so it isn't
+    // part of this data shape.
+    archer_wars_shop_buy_request: ArcherWarsShopBuyRequestEventData,
 }
 
 // Define the type of data sent by the example_event event
@@ -27,3 +37,15 @@ interface ExampleEventData {
 
 // This event has no data
 interface UIPanelClosedEventData {}
+
+interface ArcherWarsHeroPickDeniedEventData {
+    /** Internal unit name of the hero that was disallowed, e.g. "npc_dota_hero_axe". */
+    disallowedHero: string;
+    /** Internal unit name of the archer the player was switched to. */
+    fallbackHero: string;
+}
+
+interface ArcherWarsShopBuyRequestEventData {
+    /** Internal item name, must be a key of `lib/itemCatalog.ts#SHOP_ITEMS`. */
+    itemName: string;
+}
