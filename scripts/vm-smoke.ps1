@@ -71,6 +71,9 @@ if (Test-Path $log) {
   "--- E2E MARKERS ---" | Add-Content $result
   ($lines | Select-String -Pattern "\[E2E\]" | ForEach-Object { $_.Line }) | Add-Content $result
 
+  "--- PROGRESSION ---" | Add-Content $result
+  ($lines | Select-String -Pattern "\[PROG\]" | ForEach-Object { $_.Line }) | Add-Content $result
+
   "--- CLASS SELECT ---" | Add-Content $result
   ($lines | Select-String -Pattern "ClassSelect:" | ForEach-Object { $_.Line }) | Add-Content $result
 
