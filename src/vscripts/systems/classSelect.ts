@@ -42,7 +42,15 @@ export class ClassSelect {
         this.locked.add(playerId);
 
         const current = PlayerResource.GetSelectedHeroEntity(playerId);
-        if (!current || current.GetUnitName() !== heroName) {
+        if (!current) {
+            // Late joiners have NO hero to replace: the instant grid skip
+            // (SetCustomGameForceHero + 0s selection) closes hero assignment
+            // before bot fill (`dota_bot_populate` at GAME_IN_PROGRESS) seats
+            // its bots, and ReplaceHeroWith on a heroless player is a silent
+            // no-op (run 6: 9 locks, 0 heroes, "driving 0 archer(s)").
+            const owner = PlayerResource.GetPlayer(playerId);
+            if (owner) CreateHeroForPlayer(heroName, owner);
+        } else if (current.GetUnitName() !== heroName) {
             const gold = PlayerResource.GetGold(playerId);
             PlayerResource.ReplaceHeroWith(playerId, heroName, gold, 0);
         }
