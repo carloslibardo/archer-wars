@@ -105,3 +105,33 @@ export function segmentCrossesWater(a: Vec2, b: Vec2): boolean {
   }
   return false;
 }
+
+const ARROW_CLEARANCE = 100; // arrows fly ~100u above ground; a wall taller than this blocks
+
+/** First uphill cliff/rim the arrow path hits, as distance along dir; else null. */
+export function arrowCliffImpact(origin: Vec2, dir: Vec2, range: number): number | null {
+  const launchZ = heightAt(origin);
+  const steps = Math.max(8, Math.floor(range / 50));
+  for (let i = 1; i <= steps; i++) {
+    const dist = (range * i) / steps;
+    const p: Vec2 = [origin[0] + dir[0] * dist, origin[1] + dir[1] * dist];
+    const z = zoneAt(p);
+    if ((z === "cliff" || z === "rim") && heightAt(p) > launchZ + ARROW_CLEARANCE) {
+      return dist;
+    }
+  }
+  return null;
+}
+
+/** Launch-time terrain effects: clamp range at a cliff, slow speed over water. */
+export function terrainLaunchAdjust(params: {
+  origin: Vec2; dir: Vec2; range: number; speed: number;
+}): { speed: number; distance: number } {
+  const { origin, dir, range, speed } = params;
+  const cliff = arrowCliffImpact(origin, dir, range);
+  const distance = cliff ?? range;
+  const end: Vec2 = [origin[0] + dir[0] * distance, origin[1] + dir[1] * distance];
+  const wet = segmentCrossesWater(origin, end);
+  const adjSpeed = wet ? speed * (ARENA.projectile.waterSpeedPct / 100) : speed;
+  return { speed: adjSpeed, distance };
+}

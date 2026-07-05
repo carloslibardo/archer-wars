@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { ARENA, distFromCenter, angleOf, isOnRamp, zoneAt, heightAt } from "../arenaManifest";
 import { currentVectorAt, segmentCrossesWater } from "../arenaManifest";
+import { arrowCliffImpact, terrainLaunchAdjust } from "../arenaManifest";
 
 describe("arena geometry", () => {
   it("classifies concentric zones by radius", () => {
@@ -63,5 +64,32 @@ describe("river flow", () => {
   it("detects a shot that crosses the moat", () => {
     expect(segmentCrossesWater([0, 0], [1500, 0])).toBe(false);     // plateau→cliff, no water
     expect(segmentCrossesWater(atOff(3000), [0, 0])).toBe(true);    // off-ramp spawn→center crosses moat
+  });
+});
+
+describe("arrow vs terrain", () => {
+  // Angle 0 is ramp 0's center (dry); use an off-ramp angle for in-water probes.
+  const off = (2 * Math.PI) / ARENA.ramps.count / 2;
+  const atOff = (r: number): [number, number] => [r * Math.cos(off), r * Math.sin(off)];
+
+  it("blocks a field→plateau shot at the cliff, not a plateau→plateau shot", () => {
+    // from the inner field ring toward center: hits the plateau cliff (uphill)
+    const hit = arrowCliffImpact([1750, 0], [-1, 0], 800);
+    expect(hit).not.toBeNull();
+    expect(hit!).toBeLessThan(800);
+    // from on the plateau shooting across it: same elevation, no block
+    expect(arrowCliffImpact([0, 0], [1, 0], 1000)).toBeNull();
+  });
+
+  it("terrainLaunchAdjust clamps distance at a cliff and slows over water", () => {
+    const over = terrainLaunchAdjust({ origin: [3000, 0], dir: [-1, 0], range: 5000, speed: 1000 });
+    expect(over.distance).toBeLessThan(5000);                       // stopped at the plateau cliff
+    // a purely-in-water shot (off-ramp) is slowed but hits no uphill wall
+    const start = atOff(2400);
+    const wet = terrainLaunchAdjust({ origin: start, dir: [0, -1], range: 200, speed: 1000 });
+    expect(wet.speed).toBeCloseTo(1000 * ARENA.projectile.waterSpeedPct / 100);
+    // a dry same-elevation shot is untouched
+    const dry = terrainLaunchAdjust({ origin: [0, 0], dir: [1, 0], range: 500, speed: 1000 });
+    expect(dry).toEqual({ speed: 1000, distance: 500 });
   });
 });
