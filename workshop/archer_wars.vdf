@@ -1,0 +1,23 @@
+// SteamCMD Workshop item descriptor for Archer Wars.
+//
+// Used by:  steamcmd +login <user> +workshop_build_item <abs-path>/archer_wars.vdf +quit
+// Driven by: scripts/publish.ps1 (fills placeholders at run time).
+//
+// "publishedfileid" 0  => create a NEW item on first upload. Replace with the
+// real ID returned by the GUI first-publish (see docs/PUBLISHING.md) so later
+// runs UPDATE the existing item instead of creating duplicates.
+//
+// "contentfolder" must be the ABSOLUTE path to the cooked addon content that the
+// Workshop Tools produced. publish.ps1 substitutes it — do not hard-code a
+// machine-specific path here.
+"workshopitem"
+{
+	"appid"           "570"
+	"publishedfileid" "0"
+	"contentfolder"   "__CONTENT_FOLDER__"
+	"previewfile"     "__PREVIEW_FILE__"
+	"visibility"      "2"   // 0=public 1=friends 2=hidden(private) 3=unlisted — start hidden, flip after a live check
+	"title"           "Archer Wars"
+	"description"     "Skillshot-only 10-player FFA archer arena. 4 archer classes, 20 kills to win. Remake of the classic Dota 2 custom game."
+	"changenote"      "__CHANGENOTE__"
+}

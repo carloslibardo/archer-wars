@@ -10,7 +10,8 @@
         "dev": "run-p dev:*",
         "dev:panorama": "tsc --project src/panorama/tsconfig.json --watch",
         "dev:vscripts": "tstl --project src/vscripts/tsconfig.json --watch",
-        "test": "vitest run"
+        "test": "vitest run",
+  "publish:workshop": "pwsh scripts/publish.ps1"
     },
     "devDependencies": {
         "@moddota/dota-lua-types": "^4.34.1",
