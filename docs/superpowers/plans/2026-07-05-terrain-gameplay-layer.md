@@ -70,11 +70,14 @@ import { ARENA, distFromCenter, angleOf, isOnRamp, zoneAt, heightAt } from "../a
 
 describe("arena geometry", () => {
   it("classifies concentric zones by radius", () => {
+    // angle 0 is ramp 0's center (dry); probe water bands at an off-ramp angle
+    const off = (2 * Math.PI) / ARENA.ramps.count / 2;
+    const atOff = (r: number): [number, number] => [r * Math.cos(off), r * Math.sin(off)];
     expect(zoneAt([0, 0])).toBe("plateau");          // center
     expect(zoneAt([1500, 0])).toBe("cliff");         // 1400..1600
     expect(zoneAt([1750, 0])).toBe("field");         // inner field ring 1600..1900
-    expect(zoneAt([2100, 0])).toBe("deep");          // 1900..2250
-    expect(zoneAt([2400, 0])).toBe("shallow");       // 2250..2500
+    expect(zoneAt(atOff(2100))).toBe("deep");        // 1900..2250
+    expect(zoneAt(atOff(2400))).toBe("shallow");     // 2250..2500
     expect(zoneAt([3000, 0])).toBe("field");         // spawn ring, outer field
     expect(zoneAt([3400, 0])).toBe("rim");           // 3200..3600
   });
@@ -148,10 +151,10 @@ export function angleOf(p: Vec2): number {
   return a < 0 ? a + 2 * Math.PI : a;
 }
 
-/** True inside a ramp arc, but only across the moat+cliff band it bridges. */
+/** True inside a ramp arc, but only across the moat band it bridges. */
 export function isOnRamp(p: Vec2): boolean {
   const r = distFromCenter(p);
-  if (r < ARENA.plateau.radius || r > ARENA.moat.outer) return false;
+  if (r < ARENA.moat.inner || r > ARENA.moat.outer) return false;
   const halfAng = ARENA.ramps.width / 2 / Math.max(r, 1);
   const seg = (2 * Math.PI) / ARENA.ramps.count;
   const a = angleOf(p);
@@ -183,12 +186,7 @@ function lerp(a: number, b: number, t: number): number {
 
 export function heightAt(p: Vec2): number {
   const r = distFromCenter(p);
-  if (isOnRamp(p)) {
-    // slope from plateau height (inner) down to field height (outer) across the band
-    const t = (r - ARENA.plateau.radius) / (ARENA.moat.outer - ARENA.plateau.radius);
-    return lerp(ARENA.plateau.z, ARENA.field.z, t);
-  }
-  const z = zoneAt(p);
+  const z = zoneAt(p); // ramp points resolve to "field" → flat field height (analytic; the generator adds the real slope)
   switch (z) {
     case "plateau": return ARENA.plateau.z;
     case "cliff": {
@@ -235,18 +233,23 @@ git commit -m "feat(terrain): arena manifest — concentric zone + height geomet
 import { currentVectorAt, segmentCrossesWater } from "../arenaManifest";
 
 describe("river flow", () => {
-  it("pushes tangentially (clockwise) only in water", () => {
-    expect(currentVectorAt([1750, 0])).toEqual([0, 0]);         // field: no flow
-    const [vx, vy] = currentVectorAt([2400, 0]);                // shallow at +x
-    expect(vy).toBeCloseTo(-ARENA.river.currentSpeed);          // cw tangent points -y at +x
-    expect(vx).toBeCloseTo(0);
-    const mag = Math.hypot(...currentVectorAt([2100, 0]));      // deep
-    expect(mag).toBeCloseTo(ARENA.river.currentSpeed);
+  // Angle 0 sits on ramp 0's center (dry). Probe water at an off-ramp angle.
+  const off = (2 * Math.PI) / ARENA.ramps.count / 2;
+  const atOff = (r: number): [number, number] => [r * Math.cos(off), r * Math.sin(off)];
+
+  it("pushes tangentially (clockwise) at current speed, only in water", () => {
+    expect(currentVectorAt([1750, 0])).toEqual([0, 0]);              // inner field ring: no flow
+    const shallow = atOff(2400);
+    const cur = currentVectorAt(shallow);
+    expect(Math.hypot(...cur)).toBeCloseTo(ARENA.river.currentSpeed);           // full current speed
+    expect(cur[0] * shallow[0] + cur[1] * shallow[1]).toBeCloseTo(0);           // tangential
+    expect(shallow[0] * cur[1] - shallow[1] * cur[0]).toBeLessThan(0);          // clockwise
+    expect(Math.hypot(...currentVectorAt(atOff(2100)))).toBeCloseTo(ARENA.river.currentSpeed); // deep
   });
 
   it("detects a shot that crosses the moat", () => {
-    expect(segmentCrossesWater([0, 0], [1500, 0])).toBe(false); // plateau→cliff, no water
-    expect(segmentCrossesWater([3000, 0], [0, 0])).toBe(true);  // spawn→center crosses moat
+    expect(segmentCrossesWater([0, 0], [1500, 0])).toBe(false);     // plateau→cliff, no water
+    expect(segmentCrossesWater(atOff(3000), [0, 0])).toBe(true);    // off-ramp spawn→center crosses moat
   });
 });
 ```
@@ -317,8 +320,12 @@ git commit -m "feat(terrain): river current vector + water-crossing helpers"
 import { arrowCliffImpact, terrainLaunchAdjust } from "../arenaManifest";
 
 describe("arrow vs terrain", () => {
+  // Angle 0 is ramp 0's center (dry); use an off-ramp angle for in-water probes.
+  const off = (2 * Math.PI) / ARENA.ramps.count / 2;
+  const atOff = (r: number): [number, number] => [r * Math.cos(off), r * Math.sin(off)];
+
   it("blocks a field→plateau shot at the cliff, not a plateau→plateau shot", () => {
-    // from outer field toward center: hits the plateau cliff (uphill)
+    // from the inner field ring toward center: hits the plateau cliff (uphill)
     const hit = arrowCliffImpact([1750, 0], [-1, 0], 800);
     expect(hit).not.toBeNull();
     expect(hit!).toBeLessThan(800);
@@ -328,9 +335,10 @@ describe("arrow vs terrain", () => {
 
   it("terrainLaunchAdjust clamps distance at a cliff and slows over water", () => {
     const over = terrainLaunchAdjust({ origin: [3000, 0], dir: [-1, 0], range: 5000, speed: 1000 });
-    expect(over.distance).toBeLessThan(5000);                       // stopped at rim/cliff
-    // a purely-in-water shot that hits no uphill wall is slowed but not clamped short
-    const wet = terrainLaunchAdjust({ origin: [2400, 100], dir: [0, -1], range: 200, speed: 1000 });
+    expect(over.distance).toBeLessThan(5000);                       // stopped at the plateau cliff
+    // a purely-in-water shot (off-ramp) is slowed but hits no uphill wall
+    const start = atOff(2400);
+    const wet = terrainLaunchAdjust({ origin: start, dir: [0, -1], range: 200, speed: 1000 });
     expect(wet.speed).toBeCloseTo(1000 * ARENA.projectile.waterSpeedPct / 100);
     // a dry same-elevation shot is untouched
     const dry = terrainLaunchAdjust({ origin: [0, 0], dir: [1, 0], range: 500, speed: 1000 });
