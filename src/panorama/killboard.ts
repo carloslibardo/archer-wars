@@ -20,7 +20,7 @@
         return ids;
     }
 
-    // Internal hero unit name (e.g. "npc_dota_hero_windrunner_custom") for the
+    // Internal hero unit name (e.g. "npc_dota_hero_windrunner") for the
     // HeroImage's `heroname` attribute — avoids depending on the engine's
     // auto-assigned numeric HeroID, which this addon never pins explicitly.
     function heroInternalName(playerId: number): string | undefined {
@@ -56,6 +56,16 @@
             const heroName = heroInternalName(playerId);
             if (heroName) heroImage.heroname = heroName;
 
+            // Cross-match tier chip (W/B/S/G/D) from the progression profile.
+            // Absent entry = backend down or bot — show no badge (fail-open).
+            const progressEntry = CustomNetTables.GetTableValue("archer_wars_progress", String(playerId));
+            if (progressEntry) {
+                const badge = $.CreatePanel("Label", row, "KillboardTier" + playerId);
+                badge.AddClass("Killboard__TierBadge");
+                badge.AddClass("Killboard__TierBadge_" + progressEntry.tier);
+                (badge as LabelPanel).text = progressEntry.tier.substring(0, 1); // W/B/S/G/D chip
+            }
+
             const nameLabel = $.CreatePanel("Label", row, "KillboardName" + playerId);
             nameLabel.AddClass("Killboard__RowName");
             nameLabel.text = Players.GetPlayerName(playerId as PlayerID);
@@ -77,6 +87,10 @@
         killsByPlayer[Number(key)] = value.kills;
         render();
     });
+
+    // Progression profiles arrive asynchronously (backend HTTP round-trip at
+    // match start) — repaint so tier badges appear once they land.
+    CustomNetTables.SubscribeNetTableListener("archer_wars_progress", () => render());
 
     // Net-table pushes cover kill-count changes; this slower poll additionally
     // refreshes hero icons/names (a player can pick or respawn without any

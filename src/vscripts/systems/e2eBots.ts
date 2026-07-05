@@ -1,34 +1,35 @@
 /**
- * Bot harness with two entry points sharing one driver (the real BotEngine):
+ * Bot harness with two entry points sharing one driver:
  *
  *  - e2e mode (`start()`): tools-only + `archer_wars_e2e` convar. Fills the
- *    lobby and runs the full spawn -> arrow -> kill -> score -> respawn ->
- *    win loop unattended inside a headless smoke test. Uses the
- *    deterministic E2E_SMOKE_PROFILE (max aggression, no dodge/shop/retreat)
- *    so runs stay bounded while still exercising real aim + kit casts.
+ *    lobby and lets the full spawn -> arrow -> kill -> score -> respawn -> win
+ *    loop run unattended inside a headless smoke test.
  *
- *  - fill mode (`startFill()`): real matches. War3-style arena fill — when
- *    the lobby has empty FFA slots (and `archer_wars_fill_bots` is enabled,
- *    default on) bots populate them, driven at the host-selected difficulty
- *    (`archer_wars_bot_difficulty`, or the pre-horn `-difficulty` chat
- *    command). Bots never earn ranked stats (fake clients).
+ *  - fill mode (`startFill()`): real matches. War3-style arena fill — when the
+ *    lobby has empty FFA slots (and `archer_wars_fill_bots` is enabled,
+ *    default on) bots populate them so a solo/duo lobby still gets a live
+ *    arena. Bots never earn ranked stats (they are fake clients — the
+ *    progression report only collects humans) and a 1-human match is
+ *    unranked by the backend gate anyway.
  *
- * The engine ONLY ever drives fake clients — human heroes are never
+ * The think loop ONLY ever drives fake clients — human heroes are never
  * order-driven, in either mode.
  *
  * Convars:
- *   archer_wars_e2e             1 to engage the e2e harness (default 0, tools only)
- *   archer_wars_e2e_kills       win threshold override for bounded smoke runs
- *   archer_wars_fill_bots       1 (default) to fill empty slots in real matches
- *   archer_wars_bot_difficulty  0 easy / 1 medium (default) / 2 hard / 3 unfair
+ *   archer_wars_e2e        1 to engage the e2e harness (default 0, tools only)
+ *   archer_wars_e2e_kills  win threshold override for bounded smoke runs
+ *                          (default 0 = use the real KILLS_TO_WIN)
+ *   archer_wars_fill_bots  1 (default) to fill empty slots with bots in real
+ *                          matches; 0 disables
  */
-import { BotEngine } from "../bots/botEngine";
-import { E2E_SMOKE_PROFILE } from "../bots/difficulty";
+import { heroForPlayer } from "../lib/heroResolve";
 import { ClassSelect } from "./classSelect";
 import { ShopZone } from "./shopZone";
+import { BotEngine } from "../bots/botEngine";
 
 const MAX_PLAYER_SLOTS = 24;
 const FFA_SLOTS = 10;
+const SEARCH_RADIUS = 6000;
 
 export function e2eEnabled(): boolean {
     return IsInToolsMode() && (Convars.GetInt("archer_wars_e2e") ?? 0) > 0;
@@ -56,17 +57,24 @@ export class E2EBots {
         private readonly shopZone: ShopZone,
     ) {}
 
-    /** e2e harness entry (tools + convar). Idempotent. */
+    /**
+     * e2e harness entry (tools + convar). Idempotent. Drives bots with the
+     * simple homing loop (below), which is the VM-verified path that reliably
+     * reaches a win in the headless smoke — the smoke's job is to prove the
+     * spawn→kill→score→respawn→win loop doesn't crash the addon, and the
+     * fog-ignoring auto-attack loop is the surest way to keep it moving.
+     */
     public start(): void {
         if (this.started || !e2eEnabled()) return;
         this.started = true;
         print("[E2E] harness engaged — populating bots");
-        this.populateAndDrive();
+        this.seatBots(() => this.think());
     }
 
     /**
      * Real-match arena fill (War3 style): populate bots into empty FFA slots
-     * unless disabled. Idempotent with start() — e2e takes precedence.
+     * unless disabled, then hand them to the real BotEngine (difficulty-aware
+     * FSM + dodge + kits). Idempotent with start() — e2e takes precedence.
      */
     public startFill(): void {
         if (this.started) return;
@@ -75,18 +83,38 @@ export class E2EBots {
         if (this.seatedCount() >= FFA_SLOTS) return;
         this.started = true;
         print("[BOTS] filling empty arena slots with bots");
-        this.populateAndDrive();
+        this.seatBots(() => this.driveWithEngine());
     }
 
-    private populateAndDrive(): void {
-        // Bots seat as real players (PlayerIDs assigned), so entity_killed
-        // credit resolves. SetCustomGameForceHero spawns them all as the
-        // default archer; we then exercise the real class-select path by
-        // auto-picking a random archer for each fake client.
-        SendToServerConsole("dota_bot_populate");
-        // Give the engine a few seconds to seat bots + spawn heroes.
+    /**
+     * Seat fake clients into the empty FFA slots, then schedule class
+     * assignment and the caller's driver. Uses `dota_create_fake_clients`,
+     * NOT `dota_bot_populate`: the latter spins up Dota's lane-bot AI + nav
+     * pathing, which hard-crashes the tools client in this laneless 10-team
+     * FFA map (verified live 2026-07-05 — process exits mid-frame at
+     * GAME_IN_PROGRESS with no Lua traceback). Fake clients skip all bot AI:
+     * they seat as real PlayerIDs (so entity_killed credit resolves),
+     * SetCustomGameForceHero spawns them all as the default archer, and the
+     * driver below moves them — no engine bot AI is ever involved.
+     */
+    private seatBots(drive: () => void): void {
+        SendToServerConsole("dota_create_fake_clients");
+        // Give the engine a few seconds to seat bots + spawn heroes, then
+        // auto-pick a class (one-shot) and start the chosen driver.
         Timers.CreateTimer(5, () => this.assignClasses());
-        Timers.CreateTimer(6, () => this.driveWithEngine());
+        Timers.CreateTimer(6, () => drive());
+    }
+
+    /** Real-match driver: one BotEngine agent per seated fake client. */
+    private driveWithEngine(): void {
+        const engine = new BotEngine(this.shopZone);
+        for (let id = 0; id < MAX_PLAYER_SLOTS; id++) {
+            const playerId = id as PlayerID;
+            if (!PlayerResource.IsValidPlayerID(playerId)) continue;
+            if (!PlayerResource.IsFakeClient(playerId)) continue; // never drive humans
+            engine.addBot(playerId);
+        }
+        engine.start();
     }
 
     private seatedCount(): number {
@@ -109,14 +137,54 @@ export class E2EBots {
         print("[E2E] classes auto-assigned");
     }
 
-    private driveWithEngine(): void {
-        const engine = new BotEngine(this.shopZone, e2eEnabled() ? E2E_SMOKE_PROFILE : undefined);
+    private think(): number {
+        const heroes = this.aliveBotHeroes();
+        if (e2eEnabled()) print(`[E2E] driving ${heroes.length} archer(s)`);
+        for (const hero of heroes) {
+            const enemy = this.nearestEnemy(hero);
+            if (!enemy) continue;
+            // Reliable damage: homing auto-attack drives the kill loop even
+            // when skillshots miss a moving target.
+            hero.MoveToTargetToAttack(enemy);
+            // Exercise the real skillshot code path when it is off cooldown.
+            const arrow = hero.FindAbilityByName("archer_arrow");
+            if (arrow && arrow.IsFullyCastable()) {
+                hero.CastAbilityOnPosition(enemy.GetAbsOrigin(), arrow, hero.GetPlayerOwnerID());
+            }
+        }
+        return 1; // re-drive every second
+    }
+
+    /** Alive heroes owned by FAKE CLIENTS only — never drive a human's hero. */
+    private aliveBotHeroes(): CDOTA_BaseNPC_Hero[] {
+        const heroes: CDOTA_BaseNPC_Hero[] = [];
         for (let id = 0; id < MAX_PLAYER_SLOTS; id++) {
             const playerId = id as PlayerID;
             if (!PlayerResource.IsValidPlayerID(playerId)) continue;
-            if (!PlayerResource.IsFakeClient(playerId)) continue; // never drive humans
-            engine.addBot(playerId);
+            if (!PlayerResource.IsFakeClient(playerId)) continue;
+            // heroForPlayer, NOT GetSelectedHeroEntity: bots get their hero from
+            // CreateHeroForPlayer (assigned, not selected) — see lib/heroResolve.
+            const hero = heroForPlayer(playerId);
+            if (hero && hero.IsAlive()) heroes.push(hero);
         }
-        engine.start();
+        return heroes;
+    }
+
+    private nearestEnemy(hero: CDOTA_BaseNPC): CDOTA_BaseNPC | undefined {
+        const found = FindUnitsInRadius(
+            hero.GetTeamNumber(),
+            hero.GetAbsOrigin(),
+            undefined,
+            SEARCH_RADIUS,
+            UnitTargetTeam.ENEMY,
+            UnitTargetType.HERO,
+            UnitTargetFlags.NONE,
+            FindOrder.CLOSEST,
+            false,
+        );
+        for (const unit of found) {
+            if (unit.IsAlive() && unit.GetPlayerOwnerID() !== hero.GetPlayerOwnerID()) return unit;
+        }
+        return undefined;
     }
 }

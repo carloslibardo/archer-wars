@@ -1,7 +1,7 @@
 import { BaseAbility, registerAbility } from "../lib/dota_ts_adapter";
 import { resolveArrowHit } from "../lib/arrowHitPipeline";
-import { trackArrowLaunch } from "../bots/threatRegistrySingleton";
 import { arrowSpeedBuff } from "../lib/arrowSpeedBuff";
+import { trackArrowLaunch } from "../bots/threatRegistrySingleton";
 
 /**
  * Sniper's signature arrow — dossier: "Sniper Arrow (long range, 'enchanted

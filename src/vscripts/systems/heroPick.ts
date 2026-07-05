@@ -11,11 +11,23 @@
  * Game Settings concern (design spec Phase 8) and isn't done here. Tracked
  * in PLAN2-BUILD-TODO.md.
  */
+// Each class overrides a BASE hero in place (see npc_heroes_custom.txt) — the
+// hero name IS the base name, because override_hero `_custom` names do not
+// register as spawnable units (fail ReplaceHeroWith with "unit is invalid").
 export const ALLOWED_ARCHER_HEROES = [
-    "npc_dota_hero_windrunner_custom",
-    "npc_dota_hero_mirana_custom",
-    "npc_dota_hero_drow_ranger_custom",
-    "npc_dota_hero_clinkz_custom",
+    "npc_dota_hero_windrunner", // Assault (default forced hero)
+    "npc_dota_hero_mirana", // Sniper
+    "npc_dota_hero_drow_ranger", // Shadow
+    "npc_dota_hero_clinkz", // Demolitionist
+] as const;
+
+/** Tier-locked classes (design spec §3) — allowed to EXIST as heroes; pick
+ * gating happens in ClassSelect via Progression. HeroPick's post-spawn net
+ * must not force-swap them away. Each is a distinct base hero. */
+export const TIER_LOCKED_HERO_LIST = [
+    "npc_dota_hero_hoodwink", // Ranger (Bronze)
+    "npc_dota_hero_medusa", // Trapper (Gold)
+    "npc_dota_hero_sniper", // Deadeye (Diamond)
 ] as const;
 
 export class HeroPick {
@@ -28,13 +40,24 @@ export class HeroPick {
         if (!unit || !unit.IsRealHero()) return;
 
         const unitName = unit.GetUnitName();
-        if ((ALLOWED_ARCHER_HEROES as readonly string[]).includes(unitName)) return;
+        if (
+            (ALLOWED_ARCHER_HEROES as readonly string[]).includes(unitName) ||
+            (TIER_LOCKED_HERO_LIST as readonly string[]).includes(unitName)
+        ) return;
 
         const playerId = unit.GetPlayerOwnerID();
         if (playerId === undefined || playerId === -1) return;
 
         print(`HeroPick: disallowed hero '${unitName}' for player ${playerId}, forcing '${this.fallbackHero}'`);
-        PlayerResource.ReplaceHeroWith(playerId, this.fallbackHero, 0, 0);
+        // Custom heroes must be runtime-precached per player before the swap —
+        // ReplaceHeroWith on an un-precached custom hero fails with
+        // "unit ... is invalid" (map-load PrecacheUnitByNameSync is not
+        // sufficient; verified live in smokes 8-9, 2026-07-05).
+        const fallbackHero = this.fallbackHero;
+        PrecacheUnitByNameAsync(fallbackHero, () => {
+            print(`HeroPick: precached '${fallbackHero}', replacing for player ${playerId}`);
+            PlayerResource.ReplaceHeroWith(playerId, fallbackHero, 0, 0);
+        }, playerId);
 
         const player = PlayerResource.GetPlayer(playerId);
         if (player) {

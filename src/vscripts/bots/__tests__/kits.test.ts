@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { AbilityState, KitContext, adviseKit } from "../kits/kitAdvisor";
 
-const ASSAULT = "npc_dota_hero_windrunner_custom";
-const SNIPER = "npc_dota_hero_mirana_custom";
-const SHADOW = "npc_dota_hero_drow_ranger_custom";
-const DEMO = "npc_dota_hero_clinkz_custom";
+const ASSAULT = "npc_dota_hero_windrunner";
+const SNIPER = "npc_dota_hero_mirana";
+const SHADOW = "npc_dota_hero_drow_ranger";
+const DEMO = "npc_dota_hero_clinkz";
 
 function allCastable(...names: string[]): AbilityState[] {
   return names.map(name => ({ name, castable: true }));

@@ -1,3 +1,4 @@
+import { heroForPlayer } from "../lib/heroResolve";
 import { canPurchase } from "../lib/shopEligibility";
 import { explosiveChargeRegistry } from "../lib/explosiveChargeRegistrySingleton";
 import { ShopZone } from "../systems/shopZone";
@@ -21,7 +22,7 @@ type BotState = "hunt" | "engage" | "retreat" | "shop";
 
 const ENGAGE_BAND = 900;
 const SNIPER_BAND = 1400;
-const SNIPER_HERO = "npc_dota_hero_mirana_custom";
+const SNIPER_HERO = "npc_dota_hero_mirana"; // Sniper class overrides base mirana in place
 const DODGE_LOCK_SECONDS = 0.4;
 const WAYPOINT_REACHED = 200;
 const WAYPOINT_TIMEOUT_SECONDS = 5;
@@ -63,7 +64,7 @@ export class BotAgent {
     }
 
     think(): void {
-        const hero = PlayerResource.GetSelectedHeroEntity(this.playerId);
+        const hero = heroForPlayer(this.playerId); // bots: assigned, not selected
         if (!hero || hero.IsNull()) return; // respawn pending or class swap in flight
         if (!hero.IsAlive()) {
             // Dead bots tick only the SHOP brain (design spec §Error handling):

@@ -14,22 +14,80 @@
     // Card panel id -> internal custom-hero unit name
     // (mirrors `systems/heroPick.ts#ALLOWED_ARCHER_HEROES`).
     const CARDS: { [panelId: string]: string } = {
-        ClassCardAssault: "npc_dota_hero_windrunner_custom",
-        ClassCardSniper: "npc_dota_hero_mirana_custom",
-        ClassCardShadow: "npc_dota_hero_drow_ranger_custom",
-        ClassCardDemolitionist: "npc_dota_hero_clinkz_custom",
+        ClassCardAssault: "npc_dota_hero_windrunner",
+        ClassCardSniper: "npc_dota_hero_mirana",
+        ClassCardShadow: "npc_dota_hero_drow_ranger",
+        ClassCardDemolitionist: "npc_dota_hero_clinkz",
     };
 
     for (const panelId of Object.keys(CARDS)) {
         const card = $("#" + panelId);
         if (!card) continue;
         card.SetPanelEvent("onactivate", () => {
+            $.Msg(`[CS] click ${panelId} locked=${locked}`);
             if (locked) return;
             GameEvents.SendCustomGameEventToServer("archer_wars_class_select", {
                 heroName: CARDS[panelId],
             });
+            $.Msg(`[CS] sent archer_wars_class_select ${CARDS[panelId]}`);
         });
+        $.Msg(`[CS] wired ${panelId}`);
     }
+
+    // Debug (click-bug evidence, 2026-07-05): if a click lands in the WORLD
+    // instead of a card, this callback fires — discriminates "panel not hit"
+    // from "input never reached Panorama". Returning false leaves the click
+    // unconsumed. Remove with the heartbeat once the click path is proven.
+    GameUI.SetMouseCallback((event, button) => {
+        if (event === "pressed") $.Msg(`[CS] world-mouse pressed button=${button} state=${Game.GetState()}`);
+        return false;
+    });
+
+    // Tier-locked cards: heroName + panel-id of the progress label.
+    const TIER_CARDS: { [panelId: string]: { heroName: string; atKills: number; progressLabelId: string } } = {
+        ClassCardRanger: { heroName: "npc_dota_hero_hoodwink", atKills: 25, progressLabelId: "ClassCardRangerProgress" },
+        ClassCardTrapper: { heroName: "npc_dota_hero_medusa", atKills: 200, progressLabelId: "ClassCardTrapperProgress" },
+        ClassCardDeadeye: { heroName: "npc_dota_hero_sniper", atKills: 500, progressLabelId: "ClassCardDeadeyeProgress" },
+    };
+
+    function myProgress(): { lifetimeKills: number; unlocks: Record<string, 1> } | undefined {
+        const entry = CustomNetTables.GetTableValue("archer_wars_progress", String(Players.GetLocalPlayer()));
+        if (!entry) return undefined;
+        return { lifetimeKills: entry.lifetimeKills, unlocks: entry.unlocks || {} };
+    }
+
+    function refreshTierCards(): void {
+        const progress = myProgress();
+        for (const panelId of Object.keys(TIER_CARDS)) {
+            const card = $("#" + panelId);
+            if (!card) continue;
+            const meta = TIER_CARDS[panelId];
+            const unlocked = !!(progress && progress.unlocks[meta.heroName]);
+            card.SetHasClass("ClassSelect__Card_Locked", !unlocked);
+            const label = $("#" + meta.progressLabelId) as LabelPanel | null;
+            if (label) {
+                label.text = unlocked ? "" : `Your lifetime kills: ${progress ? progress.lifetimeKills : 0} / ${meta.atKills}`;
+            }
+        }
+    }
+
+    for (const panelId of Object.keys(TIER_CARDS)) {
+        const card = $("#" + panelId);
+        if (!card) continue;
+        card.SetPanelEvent("onactivate", () => {
+            $.Msg(`[CS] click ${panelId} locked=${locked}`);
+            if (locked) return;
+            const meta = TIER_CARDS[panelId];
+            const progress = myProgress();
+            if (!progress || !progress.unlocks[meta.heroName]) return; // locked: click is inert (server would deny anyway)
+            GameEvents.SendCustomGameEventToServer("archer_wars_class_select", { heroName: meta.heroName });
+            $.Msg(`[CS] sent archer_wars_class_select ${meta.heroName}`);
+        });
+        $.Msg(`[CS] wired ${panelId}`);
+    }
+
+    CustomNetTables.SubscribeNetTableListener("archer_wars_progress", () => refreshTierCards());
+    refreshTierCards();
 
     function lockIn(): void {
         locked = true;

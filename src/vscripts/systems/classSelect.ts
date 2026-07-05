@@ -1,4 +1,6 @@
 import { ALLOWED_ARCHER_HEROES } from "./heroPick";
+import { TIER_LOCKED_HEROES } from "../common/progression";
+import type { Progression } from "./progression";
 
 /**
  * War3-legacy class selection (original Archer Wars flow): the Dota
@@ -17,7 +19,7 @@ import { ALLOWED_ARCHER_HEROES } from "./heroPick";
 export class ClassSelect {
     private readonly locked = new Set<PlayerID>();
 
-    constructor() {
+    constructor(private readonly progression: Progression) {
         CustomGameEventManager.RegisterListener("archer_wars_class_select", (_userId, event) =>
             this.onSelect(event.PlayerID, event.heroName),
         );
@@ -26,15 +28,42 @@ export class ClassSelect {
     public onSelect(playerId: PlayerID, heroName: string): void {
         if (playerId === undefined || playerId === -1) return;
         if (this.locked.has(playerId)) return;
-        if (!(ALLOWED_ARCHER_HEROES as readonly string[]).includes(heroName)) return;
+
+        const isBase = (ALLOWED_ARCHER_HEROES as readonly string[]).includes(heroName);
+        const isTierLocked = TIER_LOCKED_HEROES[heroName] !== undefined;
+        if (!isBase && !isTierLocked) return; // not an archer at all
+        // Server-side tier enforcement — a forged client event cannot pick a
+        // class the profile hasn't unlocked (design spec §2).
+        if (isTierLocked && !this.progression.isUnlockedFor(playerId, heroName)) {
+            print(`ClassSelect: player ${playerId} DENIED locked class '${heroName}'`);
+            return;
+        }
 
         this.locked.add(playerId);
 
-        const current = PlayerResource.GetSelectedHeroEntity(playerId);
-        if (!current || current.GetUnitName() !== heroName) {
-            const gold = PlayerResource.GetGold(playerId);
-            PlayerResource.ReplaceHeroWith(playerId, heroName, gold, 0);
-        }
+        // Custom heroes must be runtime-precached per player before spawning —
+        // ReplaceHeroWith/CreateHeroForPlayer on an un-precached custom hero
+        // fail with "unit ... is invalid" (map-load PrecacheUnitByNameSync is
+        // not sufficient; verified live in smokes 8-9, 2026-07-05).
+        PrecacheUnitByNameAsync(heroName, () => {
+            const current = PlayerResource.GetSelectedHeroEntity(playerId);
+            if (!current) {
+                // Late joiners have NO hero to replace: the instant grid skip
+                // (SetCustomGameForceHero + 0s selection) closes hero assignment
+                // before bot fill (`dota_bot_populate` at GAME_IN_PROGRESS) seats
+                // its bots, and ReplaceHeroWith on a heroless player is a silent
+                // no-op (run 6: 9 locks, 0 heroes, "driving 0 archer(s)").
+                const owner = PlayerResource.GetPlayer(playerId);
+                if (owner) {
+                    print(`ClassSelect: spawning '${heroName}' for heroless player ${playerId}`);
+                    CreateHeroForPlayer(heroName, owner);
+                }
+            } else if (current.GetUnitName() !== heroName) {
+                const gold = PlayerResource.GetGold(playerId);
+                print(`ClassSelect: replacing hero with '${heroName}' for player ${playerId}`);
+                PlayerResource.ReplaceHeroWith(playerId, heroName, gold, 0);
+            }
+        }, playerId);
         print(`ClassSelect: player ${playerId} locked class '${heroName}'`);
 
         // Durable state for the overlay — survives the client loading after

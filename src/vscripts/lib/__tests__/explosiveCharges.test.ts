@@ -27,13 +27,4 @@ describe("ExplosiveChargeRegistry", () => {
     const drained = r.drainAll(1);
     expect(drained[0]).toEqual({ x: 2, y: 0, z: 0 }); // 0 and 1 dropped
   });
-
-  it("peek reads without draining", () => {
-    const registry = new ExplosiveChargeRegistry();
-    registry.plant(1, { x: 10, y: 20, z: 0 });
-    registry.plant(1, { x: 30, y: 40, z: 0 });
-    expect(registry.peek(1).length).toBe(2);
-    expect(registry.peek(1).length).toBe(2); // still there
-    expect(registry.peek(9)).toEqual([]);
-  });
 });

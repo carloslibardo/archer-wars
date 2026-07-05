@@ -1,6 +1,6 @@
-/* War3-legacy class-select overlay: full-screen dim + 4 clickable archer
-   cards, centered. Shown from PRE_GAME until the local player locks a class
-   (panorama/classSelect.ts). */
+/* War3-legacy class-select overlay: full-screen dim + 7 clickable archer
+   cards (4 base + 3 tier-locked), centered. Shown from PRE_GAME until the
+   local player locks a class (panorama/classSelect.ts). */
 
 .ClassSelect {
     width: 100%;
@@ -33,8 +33,10 @@
     flow-children: right;
 }
 
+/* 170px keeps 7 cards + margins (7 x 194px = 1358px) inside the 1920px
+   design width with room to spare; 230px would run 1778px edge-to-edge. */
 .ClassSelect__Card {
-    width: 230px;
+    width: 170px;
     height: 340px;
     margin: 0px 12px;
     padding: 14px;
@@ -53,8 +55,8 @@
 }
 
 .ClassSelect__Portrait {
-    width: 200px;
-    height: 112px;
+    width: 142px;
+    height: 80px;
     horizontal-align: center;
     border-radius: 4px;
 }
@@ -71,9 +73,9 @@
 .ClassSelect__Blurb {
     horizontal-align: center;
     margin-top: 10px;
-    width: 200px;
+    width: 142px;
     color: #b9b2a3;
-    font-size: 15px;
+    font-size: 13px;
     text-align: center;
     text-shadow: 0px 1px 1px black;
 }
@@ -84,4 +86,43 @@
     color: #8f8878;
     font-size: 16px;
     text-shadow: 0px 1px 1px black;
+}
+
+/* Tier-locked cards (panorama/classSelect.ts#refreshTierCards): desaturated
+   until the archer_wars_progress net table says the class is unlocked. */
+.ClassSelect__Card_Locked {
+    saturation: 0.25;
+    brightness: 0.55;
+}
+
+.ClassSelect__Card_Locked:hover {
+    /* No hover pop/highlight on locked cards — clicks are inert anyway. */
+    transform: scaleX(1) scaleY(1);
+    border: 2px solid rgba(120, 110, 90, 0.55);
+    background-color: rgba(26, 26, 34, 0.95);
+}
+
+.ClassSelect__LockOverlay {
+    width: 100%;
+    flow-children: down;
+    horizontal-align: center;
+    margin-top: 6px;
+    visibility: collapse;
+}
+
+.ClassSelect__Card_Locked .ClassSelect__LockOverlay {
+    visibility: visible;
+}
+
+.ClassSelect__LockText {
+    horizontal-align: center;
+    color: #e8c15a;
+    font-size: 14px;
+    font-weight: bold;
+}
+
+.ClassSelect__LockProgress {
+    horizontal-align: center;
+    color: #cccccc;
+    font-size: 13px;
 }

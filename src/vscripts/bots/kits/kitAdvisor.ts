@@ -47,11 +47,14 @@ export function isCastable(abilities: AbilityState[], name: string): boolean {
 const HOLY_ARROW_FINISH_HP = 0.35;
 const HOLY_ARROW_MAX_RANGE = 1800;
 
+// Keyed by the BASE hero name: each archer class overrides a base hero in
+// place (OAA pattern, see systems/heroPick.ts), so GetUnitName() returns the
+// base name — the old `_custom` override names never register as spawnable.
 const KIT_BY_HERO: Record<string, ClassAdvisor> = {
-    npc_dota_hero_windrunner_custom: adviseAssault,
-    npc_dota_hero_mirana_custom: adviseSniper,
-    npc_dota_hero_drow_ranger_custom: adviseShadow,
-    npc_dota_hero_clinkz_custom: adviseDemolitionist,
+    npc_dota_hero_windrunner: adviseAssault, // Assault
+    npc_dota_hero_mirana: adviseSniper, // Sniper
+    npc_dota_hero_drow_ranger: adviseShadow, // Shadow
+    npc_dota_hero_clinkz: adviseDemolitionist, // Demolitionist
 };
 
 export function adviseKit(heroUnitName: string, ctx: KitContext, abilities: AbilityState[]): CastPlan | undefined {

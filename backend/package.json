@@ -1,0 +1,17 @@
+{
+    "name": "archer-wars-stats",
+    "private": true,
+    "scripts": {
+        "dev": "convex dev",
+        "deploy": "convex deploy",
+        "test": "vitest run"
+    },
+    "dependencies": {
+        "convex": "^1.17.0"
+    },
+    "devDependencies": {
+        "@types/node": "^26.1.0",
+        "typescript": "5.5.2",
+        "vitest": "^2.0.0"
+    }
+}

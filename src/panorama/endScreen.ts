@@ -31,10 +31,33 @@
             winnerKillsLabel.text = "";
         }
 
+        // Cross-match progression delta for the LOCAL player (absent when the
+        // match was unranked or the backend was down — show nothing then).
+        const localId = Players.GetLocalPlayer();
+        const delta = CustomNetTables.GetTableValue("archer_wars_progress_result", String(localId));
+        if (delta && delta.killsDelta > 0 && !$("#EndScreenProgress")) {
+            const line = $.CreatePanel("Label", panel!, "EndScreenProgress");
+            line.AddClass("EndScreen__Progress");
+            const toNext =
+                delta.nextTierName !== ""
+                    ? ` — ${delta.lifetimeKills}/${delta.nextTierAt} to ${delta.nextTierName}`
+                    : "";
+            (line as LabelPanel).text =
+                `+${delta.killsDelta} lifetime kills (${delta.tier}${delta.tierUp === 1 ? " — TIER UP!" : ""})${toNext}`;
+        }
+
         panel!.visible = true;
     }
 
     GameEvents.Subscribe("dota_game_state_change", event => {
         if (event.new_state === DOTA_GameState.DOTA_GAMERULES_STATE_POST_GAME) showEndScreen();
+    });
+
+    // The result net table is written asynchronously after POST_GAME (HTTP
+    // round-trip) — re-show so a late write still lands on the end screen.
+    CustomNetTables.SubscribeNetTableListener("archer_wars_progress_result", () => {
+        if (Game.GetState() === DOTA_GameState.DOTA_GAMERULES_STATE_POST_GAME && !$("#EndScreenProgress")) {
+            showEndScreen();
+        }
     });
 })();

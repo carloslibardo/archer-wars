@@ -1,3 +1,4 @@
+import { heroForPlayer } from "../lib/heroResolve";
 import { ThreatRecord, ThreatRegistry } from "./arrowTracker";
 import { perceivedThreats } from "./dodge";
 import { Vec2, dist, scale, sub, vec } from "./vec";
@@ -58,7 +59,7 @@ export class Perception {
         for (let id = 0; id < MAX_PLAYER_SLOTS; id++) {
             const playerId = id as PlayerID;
             if (!PlayerResource.IsValidPlayerID(playerId)) continue;
-            const hero = PlayerResource.GetSelectedHeroEntity(playerId);
+            const hero = heroForPlayer(playerId); // bots: assigned, not selected
             if (!hero || hero.IsNull() || !hero.IsAlive()) {
                 this.tracks.delete(playerId);
                 continue;
@@ -85,7 +86,7 @@ export class Perception {
         for (let id = 0; id < MAX_PLAYER_SLOTS; id++) {
             const enemyId = id as PlayerID;
             if (enemyId === playerId || !PlayerResource.IsValidPlayerID(enemyId)) continue;
-            const enemy = PlayerResource.GetSelectedHeroEntity(enemyId);
+            const enemy = heroForPlayer(enemyId); // bots: assigned, not selected
             if (!enemy || enemy.IsNull() || !enemy.IsAlive()) continue;
             if (!hero.CanEntityBeSeenByMyTeam(enemy)) continue; // real fog — no wallhacks
             const track = this.tracks.get(enemyId);

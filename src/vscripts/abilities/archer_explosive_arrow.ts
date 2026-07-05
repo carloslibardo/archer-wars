@@ -1,8 +1,8 @@
 import { BaseAbility, registerAbility } from "../lib/dota_ts_adapter";
 import { resolveArrowHit } from "../lib/arrowHitPipeline";
 import { arrowSpeedBuff } from "../lib/arrowSpeedBuff";
-import { explosiveChargeRegistry } from "../lib/explosiveChargeRegistrySingleton";
 import { trackArrowLaunch } from "../bots/threatRegistrySingleton";
+import { explosiveChargeRegistry } from "../lib/explosiveChargeRegistrySingleton";
 
 /**
  * Demolitionist's Explosive Arrow — dossier: "Ability1/2 = Explosive Arrow".

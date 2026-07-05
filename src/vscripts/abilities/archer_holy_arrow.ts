@@ -28,6 +28,7 @@ export class archer_holy_arrow extends BaseAbility {
         );
         ParticleManager.SetParticleControl(fx, 0, point);
         caster.EmitSound("Hero_WitchDoctor.MaledictImpact");
+        // Register the delayed impact zone so bots can flee its radius before it lands.
         threatRegistry.track({
             kind: "zone",
             abilityName: "archer_holy_arrow",

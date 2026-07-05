@@ -43,10 +43,58 @@ New-Item -ItemType Directory -Force -Path $shots | Out-Null
 Remove-Item "$shots\*.png" -Force -ErrorAction SilentlyContinue
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
+
+# Real-mouse click injection (class-card click-bug evidence, 2026-07-05):
+# clicks are swept across the card rows of the class-select overlay so at
+# least one lands on a card. Console log then discriminates: "[CS] click"
+# means the card got the hit; "[CS] world-mouse" means the click fell through
+# to the game world; neither means input never reached the game window.
+Add-Type @"
+using System;
+using System.Runtime.InteropServices;
+public static class AWMouse {
+  [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+  [DllImport("user32.dll")] public static extern void mouse_event(uint f, uint dx, uint dy, uint data, UIntPtr extra);
+  [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
+  [DllImport("user32.dll")] public static extern IntPtr FindWindowW(string cls, string title);
+  [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hWnd, out RECT r);
+  public struct RECT { public int Left, Top, Right, Bottom; }
+}
+"@
+function Invoke-ClickSweep {
+  param([string]$Tag)
+  $hwnd = [AWMouse]::FindWindowW("SDL_app", $null)
+  $r = New-Object AWMouse+RECT
+  if ($hwnd -ne [IntPtr]::Zero -and [AWMouse]::GetWindowRect($hwnd, [ref]$r) -and ($r.Right - $r.Left) -gt 100) {
+    [AWMouse]::SetForegroundWindow($hwnd) | Out-Null
+    $ox = $r.Left; $oy = $r.Top; $w = $r.Right - $r.Left; $h = $r.Bottom - $r.Top
+  } else {
+    $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+    $ox = 0; $oy = 0; $w = $b.Width; $h = $b.Height
+  }
+  "clicksweep $Tag window ox=$ox oy=$oy w=$w h=$h hwnd=$hwnd" | Add-Content $result
+  Start-Sleep -Milliseconds 500
+  foreach ($fy in @(0.34, 0.55)) {
+    foreach ($fx in @(0.15, 0.29, 0.43, 0.57, 0.71, 0.85)) {
+      $x = $ox + [int]($w * $fx); $y = $oy + [int]($h * $fy)
+      [AWMouse]::SetCursorPos($x, $y) | Out-Null
+      Start-Sleep -Milliseconds 250
+      [AWMouse]::mouse_event(0x0002, 0, 0, 0, [UIntPtr]::Zero)  # LEFTDOWN
+      Start-Sleep -Milliseconds 60
+      [AWMouse]::mouse_event(0x0004, 0, 0, 0, [UIntPtr]::Zero)  # LEFTUP
+      "clicksweep $Tag clicked $x,$y (fx=$fx fy=$fy)" | Add-Content $result
+      Start-Sleep -Milliseconds 700
+    }
+  }
+}
+
 $elapsed = 0
 while ($elapsed -lt $LoadSeconds) {
   Start-Sleep -Seconds 20
   $elapsed += 20
+  # Two sweeps once the match is live (overlay shows from PRE_GAME): one
+  # early, one later in case the first ran before the HUD finished loading.
+  if ($elapsed -eq 140 -or $elapsed -eq 220) { Invoke-ClickSweep -Tag "t$elapsed" }
   try {
     $bounds = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
     $bmp = New-Object System.Drawing.Bitmap $bounds.Width, $bounds.Height
@@ -71,8 +119,15 @@ if (Test-Path $log) {
   "--- E2E MARKERS ---" | Add-Content $result
   ($lines | Select-String -Pattern "\[E2E\]" | ForEach-Object { $_.Line }) | Add-Content $result
 
+  "--- PROGRESSION ---" | Add-Content $result
+  ($lines | Select-String -Pattern "\[PROG\]" | ForEach-Object { $_.Line }) | Add-Content $result
+
   "--- CLASS SELECT ---" | Add-Content $result
   ($lines | Select-String -Pattern "ClassSelect:" | ForEach-Object { $_.Line }) | Add-Content $result
+
+  "--- CS PANORAMA (wired/click/world-mouse + last heartbeats) ---" | Add-Content $result
+  ($lines | Select-String -Pattern "\[CS\] (wired|click|sent|world-mouse)" | ForEach-Object { $_.Line }) | Add-Content $result
+  ($lines | Select-String -Pattern "\[CS\] localId" | ForEach-Object { $_.Line } | Select-Object -Last 5) | Add-Content $result
 
   "--- GAMERULES STATE ---" | Add-Content $result
   ($lines | Select-String -Pattern "entering state 'DOTA_GAMERULES" | ForEach-Object { $_.Line }) | Add-Content $result

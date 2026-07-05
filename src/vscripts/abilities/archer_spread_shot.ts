@@ -1,7 +1,7 @@
 import { BaseAbility, registerAbility } from "../lib/dota_ts_adapter";
 import { resolveArrowHit } from "../lib/arrowHitPipeline";
-import { trackArrowLaunch } from "../bots/threatRegistrySingleton";
 import { arrowSpeedBuff } from "../lib/arrowSpeedBuff";
+import { trackArrowLaunch } from "../bots/threatRegistrySingleton";
 
 /**
  * Assault's Spread Shot — dossier: "3-arrow frontal cone" (Ability3 in the

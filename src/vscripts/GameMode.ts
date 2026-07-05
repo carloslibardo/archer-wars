@@ -1,8 +1,9 @@
 import { reloadable } from "./lib/tstl-utils";
 import { ScoreTracker } from "./lib/score";
 import { SHOP_ITEMS } from "./lib/itemCatalog";
-import { HeroPick } from "./systems/heroPick";
+import { HeroPick, ALLOWED_ARCHER_HEROES, TIER_LOCKED_HERO_LIST } from "./systems/heroPick";
 import { ClassSelect } from "./systems/classSelect";
+import { Progression } from "./systems/progression";
 import { ShopZone } from "./systems/shopZone";
 import { ShopPurchaseGuard } from "./systems/shopPurchaseGuard";
 import { ShopPurchase } from "./systems/shopPurchase";
@@ -25,6 +26,12 @@ import "./abilities/archer_detonate";
 import "./abilities/archer_scout_bird";
 import "./abilities/archer_holy_arrow";
 import "./abilities/archer_grapple_volley";
+// Tier-class variants MUST be imported here, after their base abilities —
+// importing them from inside a base ability module creates a Lua require
+// cycle ("loop or previous error loading module"), which kills the whole
+// addon_game_mode load (stock team-select lobby, no game mode). Seen live
+// in smoke 7, 2026-07-05.
+import "./abilities/variants";
 
 // Items
 import "./items/item_archer_ward";
@@ -84,7 +91,9 @@ export class GameMode {
     private shopZone = new ShopZone();
     private shopPurchaseGuard = new ShopPurchaseGuard(this.shopZone);
     private shopPurchase = new ShopPurchase(this.shopZone);
-    private classSelect = new ClassSelect();
+    // field order matters: score exists before progression, progression before classSelect
+    private progression = new Progression(this.score);
+    private classSelect = new ClassSelect(this.progression);
     private autoLevel = new AutoLevel();
     private e2eBots = new E2EBots(this.classSelect, this.shopZone);
 
@@ -99,6 +108,17 @@ export class GameMode {
         PrecacheResource("particle", "particles/units/heroes/hero_mirana/mirana_spell_arrow.vpcf", context);
         PrecacheResource("particle", "particles/units/heroes/hero_drow/drow_frost_arrow.vpcf", context);
         PrecacheResource("particle", "particles/units/heroes/hero_lina/lina_spell_light_strike_array.vpcf", context);
+
+        // Custom heroes are never the map's forced hero, so the engine won't
+        // precache them on its own — an un-precached hero makes
+        // ReplaceHeroWith/CreateHeroForPlayer fail with "unit ... is invalid"
+        // (smoke 8, 2026-07-05: 11 class locks, 0 heroes spawned).
+        for (const hero of ALLOWED_ARCHER_HEROES) {
+            PrecacheUnitByNameSync(hero, context);
+        }
+        for (const hero of TIER_LOCKED_HERO_LIST) {
+            PrecacheUnitByNameSync(hero, context);
+        }
     }
 
     public static Activate(this: void) {
@@ -123,8 +143,8 @@ export class GameMode {
         // in-game via `this.classSelect` (War3-legacy flow, see configure()).
         new HeroPick();
 
-        // Host's pre-horn "-difficulty <tier>" chat command (bots read the
-        // convar when the engine seats them at GAME_IN_PROGRESS).
+        // Host pre-horn "-difficulty easy|medium|hard|unfair" all-chat command
+        // sets the bot difficulty convar the BotEngine reads when it seats bots.
         new DifficultyChat();
     }
 
@@ -146,13 +166,14 @@ export class GameMode {
         // Skip the stock hero grid entirely — everyone spawns as the default
         // archer and re-classes in-game through ClassSelect.
         //
-        // IMPORTANT: this must be a BASE hero name. Passing a custom-named
-        // hero ("npc_dota_hero_windrunner_custom") silently fails to resolve:
-        // the grid then appears anyway (unclickable, 30s vestigial timer) and
-        // the engine random-assigns a stock hero at timeout (seen live on
-        // 2026-07-05: Carlos got Invoker). Forcing the base windrunner skips
-        // the grid instantly; the HeroPick post-spawn net immediately swaps
-        // the spawned base hero onto the default archer.
+        // IMPORTANT: this must be a BASE hero name. A custom-named hero
+        // ("npc_dota_hero_windrunner_custom") silently fails to resolve: the
+        // grid appears anyway (unclickable, 30s vestigial timer) and the engine
+        // random-assigns a stock hero at timeout (seen live 2026-07-05: Carlos
+        // got Invoker). Every class now OVERRIDES a base hero in place
+        // (npc_heroes_custom.txt), so base windrunner IS the Assault archer —
+        // forcing it skips the grid AND lands the player on a real archer with
+        // no post-spawn swap. ClassSelect re-classes to other base heroes later.
         mode.SetCustomGameForceHero("npc_dota_hero_windrunner");
         mode.SetFixedRespawnTime(RESPAWN_SECONDS);
         mode.SetAnnouncerDisabled(true);
@@ -204,8 +225,12 @@ export class GameMode {
         // Once the match is live: e2e harness in headless smokes, otherwise
         // War3-style bot fill for real lobbies with empty slots.
         if (state === GameState.GAME_IN_PROGRESS) {
+            this.progression.fetchProfiles();
             this.e2eBots.start();
             this.e2eBots.startFill();
+        }
+        if (state === GameState.POST_GAME) {
+            this.progression.reportMatch();
         }
     }
 
