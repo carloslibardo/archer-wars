@@ -38,25 +38,29 @@
             <Panel id="KillboardRows" class="Killboard__Rows" hittest="false" />
         </Panel>
 
-        <!-- Always-visible local-player strip: kills, archer, Locate cooldown. -->
+        <!-- Always-visible local-player strip: kills, archer, Locate cooldown.
+             hittest=false ALL THE WAY DOWN — children default to hittest=true
+             and swallowed mouse hover for anything underneath (blocked ability
+             tooltips when this sat on the native HUD, 2026-07-05 playtest). -->
         <Panel id="LocalHudPanel" class="LocalHud" hittest="false">
-            <Panel class="LocalHud__Row">
-                <DOTAHeroImage id="LocalHudHeroImage" class="LocalHud__HeroImage" heroimagestyle="icon" />
-                <Panel class="LocalHud__Info">
-                    <Label id="LocalHudArcherName" class="LocalHud__ArcherName" text="Archer" />
-                    <Label id="LocalHudKills" class="LocalHud__Kills" text="0 / 20 kills" />
+            <Panel class="LocalHud__Row" hittest="false">
+                <DOTAHeroImage id="LocalHudHeroImage" class="LocalHud__HeroImage" heroimagestyle="icon" hittest="false" />
+                <Panel class="LocalHud__Info" hittest="false">
+                    <Label id="LocalHudArcherName" class="LocalHud__ArcherName" text="Archer" hittest="false" />
+                    <Label id="LocalHudKills" class="LocalHud__Kills" text="0 / 20 kills" hittest="false" />
                 </Panel>
             </Panel>
-            <Panel class="LocalHud__Row">
-                <Label class="LocalHud__LocateLabel" text="Locate" />
-                <ProgressBar id="LocalHudLocateBar" class="LocalHud__LocateBar" min="0" max="1" value="1" />
-                <Label id="LocalHudLocateTime" class="LocalHud__LocateTime" text="Ready" />
+            <Panel class="LocalHud__Row" hittest="false">
+                <Label class="LocalHud__LocateLabel" text="Locate" hittest="false" />
+                <ProgressBar id="LocalHudLocateBar" class="LocalHud__LocateBar" min="0" max="1" value="1" hittest="false" />
+                <Label id="LocalHudLocateTime" class="LocalHud__LocateTime" text="Ready" hittest="false" />
             </Panel>
         </Panel>
 
         <!-- Always-visible shop reference panel: 19 items + in-zone status. -->
         <Panel id="ShopPanel" class="ShopPanel" hittest="true">
             <Label id="ShopPanelZoneStatus" class="ShopPanel__ZoneStatus" text="NOT IN SHOP ZONE" />
+            <Label class="ShopPanel__ZoneHint" text="Shop = the gold ring at map center" hittest="false" />
             <Panel id="ShopPanelItems" class="ShopPanel__Items" />
         </Panel>
 

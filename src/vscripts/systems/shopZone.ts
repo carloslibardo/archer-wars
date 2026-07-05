@@ -42,6 +42,7 @@ export class ShopZone {
     private insidePlayers = new Set<PlayerID>();
     private timerName?: string;
     private warnedMissingEntity = false;
+    private markerParticle?: ParticleID;
 
     constructor(
         private readonly triggerName: string = "archer_wars_shop_zone",
@@ -62,6 +63,7 @@ export class ShopZone {
 
     private poll(): number {
         const origin = this.resolveShopOrigin();
+        if (origin) this.ensureMarker(origin);
         const nowInside = new Set<PlayerID>();
 
         if (origin) {
@@ -96,6 +98,24 @@ export class ShopZone {
 
         this.insidePlayers = nowInside;
         return POLL_INTERVAL_SECONDS;
+    }
+
+    /**
+     * Persistent gold ground ring at the zone edge so players can SEE where
+     * the shop is (2026-07-05 playtest: nothing marked it — "cannot see where
+     * the shop is"). range_display takes the radius on CP1.x. Created once,
+     * lazily from poll(), because the origin may come from the Hammer entity
+     * which need not exist at construction time.
+     */
+    private ensureMarker(origin: Vector): void {
+        if (this.markerParticle !== undefined) return;
+        this.markerParticle = ParticleManager.CreateParticle(
+            "particles/ui_mouseactions/range_display.vpcf",
+            ParticleAttachment.CUSTOMORIGIN,
+            undefined,
+        );
+        ParticleManager.SetParticleControl(this.markerParticle, 0, origin);
+        ParticleManager.SetParticleControl(this.markerParticle, 1, Vector(this.radius, 0, 0));
     }
 
     private resolveShopOrigin(): Vector | undefined {

@@ -20,6 +20,13 @@
     margin-bottom: 6px;
 }
 
+.ShopPanel__ZoneHint {
+    color: #c9a25a;
+    font-size: 12px;
+    horizontal-align: center;
+    margin-bottom: 6px;
+}
+
 .ShopPanel__ZoneStatus_Inside {
     color: #7dff8a;
 }

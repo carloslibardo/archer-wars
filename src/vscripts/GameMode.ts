@@ -13,6 +13,7 @@ import { handleDeathDrops } from "./systems/deathDrops";
 import { E2EBots, e2eEnabled, e2eKillTarget } from "./systems/e2eBots";
 import { DifficultyChat } from "./systems/difficultyChat";
 import { BotSelect } from "./systems/botSelect";
+import { SpawnPositions } from "./systems/spawnPositions";
 import { TerrainZones } from "./systems/terrainZones";
 
 // Abilities (imported for side-effect registration — TSTL only emits files
@@ -114,6 +115,8 @@ export class GameMode {
         PrecacheResource("particle", "particles/units/heroes/hero_mirana/mirana_spell_arrow.vpcf", context);
         PrecacheResource("particle", "particles/units/heroes/hero_drow/drow_frost_arrow.vpcf", context);
         PrecacheResource("particle", "particles/units/heroes/hero_lina/lina_spell_light_strike_array.vpcf", context);
+        // Shop-zone ground ring marker (systems/shopZone.ts#ensureMarker).
+        PrecacheResource("particle", "particles/ui_mouseactions/range_display.vpcf", context);
 
         // Custom heroes are never the map's forced hero, so the engine won't
         // precache them on its own — an un-precached hero makes
@@ -149,6 +152,12 @@ export class GameMode {
         // no matter how a hero appeared. The actual class choice happens
         // in-game via `this.classSelect` (War3-legacy flow, see configure()).
         new HeroPick();
+
+        // Fixed per-team spawn slots on the arena ring. Without this, the 8
+        // custom FFA teams have no Hammer spawn points and every hero on them
+        // spawns at world origin — the shop zone (2026-07-05 playtest: all 9
+        // bots piled at map center for the whole match).
+        new SpawnPositions(FFA_TEAMS);
 
         // Host pre-horn "-difficulty easy|medium|hard|unfair" all-chat command
         // sets the bot difficulty convar the BotEngine reads when it seats bots.

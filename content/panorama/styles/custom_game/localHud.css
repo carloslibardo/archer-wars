@@ -1,8 +1,12 @@
 .LocalHud {
     width: 300px;
-    horizontal-align: center;
-    vertical-align: bottom;
-    y: -16px;
+    /* Top-left corner: bottom-center sat directly on the native ability bar
+       and blocked skill hover/tooltips (2026-07-05 playtest). Top-right is
+       the killboard; bottom-left is the native minimap. */
+    horizontal-align: left;
+    vertical-align: top;
+    x: 16px;
+    y: 16px;
     background-color: rgba(10, 10, 14, 0.72);
     border: 1px solid rgba(201, 162, 90, 0.5);
     border-radius: 4px;

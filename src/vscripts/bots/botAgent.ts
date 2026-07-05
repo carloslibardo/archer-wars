@@ -63,6 +63,18 @@ export class BotAgent {
         this.params = params;
     }
 
+    /**
+     * Getting hit reveals the attacker's direction even through fog — the
+     * War3-honest response to being sniped from outside vision. Feeds the
+     * same last-sighting memory hunt() already chases, so a full-HP bot that
+     * takes an arrow turns toward the shooter instead of ignoring it until
+     * the retreat threshold (seen live 2026-07-05: bots idle under long-range
+     * fire until ~30% HP, then only ran).
+     */
+    onDamaged(attackerPos: Vec2): void {
+        this.lastSeenEnemyPos = attackerPos;
+    }
+
     think(): void {
         const hero = heroForPlayer(this.playerId); // bots: assigned, not selected
         if (!hero || hero.IsNull()) return; // respawn pending or class swap in flight

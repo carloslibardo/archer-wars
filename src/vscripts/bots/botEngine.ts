@@ -54,10 +54,26 @@ export class BotEngine {
             this.perception.updateTracks();
             return BASE_THINK_INTERVAL;
         });
+        // Being hit reveals the attacker's direction (BotAgent.onDamaged) —
+        // without this, a bot sniped from beyond its vision never reacts
+        // until its retreat threshold.
+        ListenToGameEvent("entity_hurt", event => this.onEntityHurt(event), undefined);
         for (const [playerId, entry] of this.agents) {
             this.startAgentTimer(playerId, entry);
         }
         print(`[BOTS] engine started: ${this.agents.size} agent(s)`);
+    }
+
+    private onEntityHurt(event: EntityHurtEvent): void {
+        const victim = EntIndexToHScript(event.entindex_killed) as CDOTA_BaseNPC | undefined;
+        if (!victim || !victim.IsRealHero()) return;
+        const entry = this.agents.get(victim.GetPlayerOwnerID());
+        if (!entry) return; // humans / undriven players
+        const attacker = EntIndexToHScript(event.entindex_attacker) as CDOTA_BaseNPC | undefined;
+        if (!attacker || attacker.IsNull() || !attacker.IsRealHero()) return;
+        if (attacker.GetTeamNumber() === victim.GetTeamNumber()) return;
+        const pos = attacker.GetAbsOrigin();
+        entry.agent.onDamaged({ x: pos.x, y: pos.y });
     }
 
     private startAgentTimer(playerId: PlayerID, entry: AgentEntry): void {
