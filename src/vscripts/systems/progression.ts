@@ -1,4 +1,4 @@
-import { TIER_LOCKED_HEROES, nextTierProgress, tierForKills } from "../../common/progression";
+import { TIER_LOCKED_HEROES, nextTierProgress, tierForKills } from "../common/progression";
 import { postJson } from "../lib/httpJson";
 import { ScoreTracker } from "../lib/score";
 import { e2eEnabled } from "./e2eBots";

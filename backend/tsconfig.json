@@ -7,5 +7,5 @@
         "skipLibCheck": true,
         "noEmit": true
     },
-    "include": ["convex/**/*.ts", "../src/common/progression.ts"]
+    "include": ["convex/**/*.ts", "../src/vscripts/common/progression.ts"]
 }

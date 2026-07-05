@@ -1,5 +1,5 @@
 import { ALLOWED_ARCHER_HEROES } from "./heroPick";
-import { TIER_LOCKED_HEROES } from "../../common/progression";
+import { TIER_LOCKED_HEROES } from "../common/progression";
 import type { Progression } from "./progression";
 
 /**

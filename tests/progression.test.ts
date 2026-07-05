@@ -7,7 +7,7 @@ import {
     unlockedClassesFor,
     nextTierProgress,
     scoreFor,
-} from "../src/common/progression";
+} from "../src/vscripts/common/progression";
 
 describe("tierForKills", () => {
     it("maps thresholds exactly", () => {

@@ -7,5 +7,5 @@
  *
  * Empty STATS_BASE_URL disables all progression HTTP (fail-open to base game).
  */
-export const STATS_BASE_URL = "https://frugal-anteater-674.convex.site";
-export const STATS_SHARED_SECRET = "REVOKED_ROTATED_SECRET";
+export const STATS_BASE_URL: string = "https://frugal-anteater-674.convex.site";
+export const STATS_SHARED_SECRET: string = "REVOKED_ROTATED_SECRET";

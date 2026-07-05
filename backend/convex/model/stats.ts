@@ -7,7 +7,7 @@ import {
     tierForKills,
     unlockedClassesFor,
     type TierName,
-} from "../../../src/common/progression";
+} from "../../../src/vscripts/common/progression";
 
 export interface ReportedPlayer {
     steamId: string;
