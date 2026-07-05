@@ -66,8 +66,9 @@ def make_spawn(dm, x, y, z, index):
     ent["nodeID"] = 10000 + index
     ent["referenceID"] = datamodel.UInt64(0)
     ent["origin"] = datamodel.Vector3([x, y, z])
-    # datamodel.py has no QAngle type; its kv2 "angle" class is Angle.
-    ent["angles"] = datamodel.Angle([0, (index * 36) % 360, 0])
+    # Source-2 vmap kv2 only accepts "qangle" for entity angles; plain
+    # "angle" makes dmxconvert parse it as an element type and abort.
+    ent["angles"] = datamodel.QAngle([0, (index * 36) % 360, 0])
     ent["scales"] = datamodel.Vector3([1, 1, 1])
     props = dm.add_element(f"aw_spawn_props_{index}", "EditGameClassProps", id=uuid.uuid4())
     props["classname"] = "info_player_start_dota"
