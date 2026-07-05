@@ -70,8 +70,21 @@
     // seen in the headless smoke) and the subscribe listener can miss a write
     // that lands before this HUD finishes loading. Re-evaluating on a light
     // 0.25s schedule closes both races; it stops itself once the pick locks.
+    let pollTick = 0;
     function poll(): void {
         updateVisibility();
+        // Diagnostic heartbeat (~2s): every input to the visibility decision,
+        // so a headless smoke log shows exactly why the overlay is shown/hidden.
+        if (pollTick % 8 === 0) {
+            const localId = Players.GetLocalPlayer();
+            const entry = CustomNetTables.GetTableValue("archer_wars_class", String(localId));
+            $.Msg(
+                `[CS] localId=${localId} valid=${Players.IsValidPlayerID(localId)} ` +
+                    `state=${Game.GetState()} entry=${entry ? entry.heroName : "none"} ` +
+                    `locked=${locked} visible=${panel!.visible}`,
+            );
+        }
+        pollTick++;
         if (!locked) $.Schedule(0.25, poll);
     }
     poll();
