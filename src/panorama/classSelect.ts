@@ -51,9 +51,14 @@
 
     function updateVisibility(): void {
         checkLockedTable();
+        // Spectators (unseated clients — e.g. the headless smoke's local
+        // client after bots fill every slot) have no class to pick.
+        const localId = Players.GetLocalPlayer();
+        const isSeatedPlayer = localId !== -1 && Players.IsValidPlayerID(localId);
         const state = Game.GetState();
         panel!.visible =
             !locked &&
+            isSeatedPlayer &&
             state >= DOTA_GameState.DOTA_GAMERULES_STATE_PRE_GAME &&
             state < DOTA_GameState.DOTA_GAMERULES_STATE_POST_GAME;
     }
