@@ -2,13 +2,9 @@
 // <key>	<value>
 // Hero		currently on/off, will be # of instances (-1 = infinite)
 //
-// CustomHeroList enables the BASE heroes that our custom archers override
-// via override_hero. It must list the BASE names (npc_dota_hero_windrunner),
-// NOT the custom names (npc_dota_hero_windrunner_custom) -- a custom name is
-// not a real base hero, so listing it makes the engine reject the list and
-// the override heroes never register as spawnable units ("unit ... is
-// invalid"). Matches the working Elfansoer/dota-2-lua-abilities pattern.
-// One distinct base per archer (no shared override target).
+// The 7 archers ARE these base heroes, overridden in place in
+// npc_heroes_custom.txt (OAA pattern). CustomHeroList enables them for the
+// game. One distinct base per archer.
 "CustomHeroList"
 {
 	"npc_dota_hero_windrunner"		"1"	// Assault

@@ -10,10 +10,10 @@
     // these plain Panorama script files have no module system to import a
     // value from another file — see the Plan 3 doc for why.
     const ARCHER_DISPLAY_NAMES: { [internalName: string]: string } = {
-        npc_dota_hero_windrunner_custom: "Assault",
-        npc_dota_hero_mirana_custom: "Sniper",
-        npc_dota_hero_drow_ranger_custom: "Shadow",
-        npc_dota_hero_clinkz_custom: "Demolitionist",
+        npc_dota_hero_windrunner: "Assault",
+        npc_dota_hero_mirana: "Sniper",
+        npc_dota_hero_drow_ranger: "Shadow",
+        npc_dota_hero_clinkz: "Demolitionist",
     };
 
     const heroImage = $("#LocalHudHeroImage") as HeroImage;

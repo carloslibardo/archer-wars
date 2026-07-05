@@ -88,10 +88,12 @@ export class GameMode {
         PrecacheResource("particle", "particles/units/heroes/hero_drow/drow_frost_arrow.vpcf", context);
         PrecacheResource("particle", "particles/units/heroes/hero_lina/lina_spell_light_strike_array.vpcf", context);
 
-        // Custom heroes are never the map's forced hero, so the engine won't
-        // precache them on its own — an un-precached hero makes
-        // ReplaceHeroWith/CreateHeroForPlayer fail with "unit ... is invalid"
-        // (smoke 8, 2026-07-05: 11 class locks, 0 heroes spawned).
+        // Precache every archer base hero up front so the in-game class swap
+        // (ReplaceHeroWith / CreateHeroForPlayer) can spawn any of them
+        // instantly. The archers ARE these base heroes, overridden in place in
+        // npc_heroes_custom.txt (OAA pattern) — override_hero + _custom-suffixed
+        // heroes never registered as spawnable units here ("unit ... is
+        // invalid", smokes 6-11).
         for (const hero of ALLOWED_ARCHER_HEROES) {
             PrecacheUnitByNameSync(hero, context);
         }
@@ -138,15 +140,11 @@ export class GameMode {
         GameRules.SetGoldTickTime(999); // no passive gold — comeback XP is granted separately (systems/comeback.ts)
         const mode = GameRules.GetGameModeEntity();
         // Skip the stock hero grid entirely — everyone spawns as the default
-        // archer and re-classes in-game through ClassSelect.
-        //
-        // IMPORTANT: this must be a BASE hero name. Passing a custom-named
-        // hero ("npc_dota_hero_windrunner_custom") silently fails to resolve:
-        // the grid then appears anyway (unclickable, 30s vestigial timer) and
-        // the engine random-assigns a stock hero at timeout (seen live on
-        // 2026-07-05: Carlos got Invoker). Forcing the base windrunner skips
-        // the grid instantly; the HeroPick post-spawn net immediately swaps
-        // the spawned base hero onto the default archer.
+        // archer (Assault = Windrunner, overridden in place with the archer
+        // loadout) and re-classes in-game through ClassSelect. A missing/grid
+        // hero-selection makes the engine random-assign a stock hero at timeout
+        // (seen live 2026-07-05: Carlos got Invoker); forcing Windrunner skips
+        // the grid instantly.
         mode.SetCustomGameForceHero("npc_dota_hero_windrunner");
         mode.SetFixedRespawnTime(RESPAWN_SECONDS);
         mode.SetAnnouncerDisabled(true);

@@ -14,10 +14,10 @@
     // Card panel id -> internal custom-hero unit name
     // (mirrors `systems/heroPick.ts#ALLOWED_ARCHER_HEROES`).
     const CARDS: { [panelId: string]: string } = {
-        ClassCardAssault: "npc_dota_hero_windrunner_custom",
-        ClassCardSniper: "npc_dota_hero_mirana_custom",
-        ClassCardShadow: "npc_dota_hero_drow_ranger_custom",
-        ClassCardDemolitionist: "npc_dota_hero_clinkz_custom",
+        ClassCardAssault: "npc_dota_hero_windrunner",
+        ClassCardSniper: "npc_dota_hero_mirana",
+        ClassCardShadow: "npc_dota_hero_drow_ranger",
+        ClassCardDemolitionist: "npc_dota_hero_clinkz",
     };
 
     for (const panelId of Object.keys(CARDS)) {
@@ -45,9 +45,9 @@
 
     // Tier-locked cards: heroName + panel-id of the progress label.
     const TIER_CARDS: { [panelId: string]: { heroName: string; atKills: number; progressLabelId: string } } = {
-        ClassCardRanger: { heroName: "npc_dota_hero_ranger_custom", atKills: 25, progressLabelId: "ClassCardRangerProgress" },
-        ClassCardTrapper: { heroName: "npc_dota_hero_trapper_custom", atKills: 200, progressLabelId: "ClassCardTrapperProgress" },
-        ClassCardDeadeye: { heroName: "npc_dota_hero_deadeye_custom", atKills: 500, progressLabelId: "ClassCardDeadeyeProgress" },
+        ClassCardRanger: { heroName: "npc_dota_hero_hoodwink", atKills: 25, progressLabelId: "ClassCardRangerProgress" },
+        ClassCardTrapper: { heroName: "npc_dota_hero_medusa", atKills: 200, progressLabelId: "ClassCardTrapperProgress" },
+        ClassCardDeadeye: { heroName: "npc_dota_hero_sniper", atKills: 500, progressLabelId: "ClassCardDeadeyeProgress" },
     };
 
     function myProgress(): { lifetimeKills: number; unlocks: Record<string, 1> } | undefined {

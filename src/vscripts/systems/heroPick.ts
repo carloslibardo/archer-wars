@@ -12,19 +12,19 @@
  * in PLAN2-BUILD-TODO.md.
  */
 export const ALLOWED_ARCHER_HEROES = [
-    "npc_dota_hero_windrunner_custom",
-    "npc_dota_hero_mirana_custom",
-    "npc_dota_hero_drow_ranger_custom",
-    "npc_dota_hero_clinkz_custom",
+    "npc_dota_hero_windrunner",
+    "npc_dota_hero_mirana",
+    "npc_dota_hero_drow_ranger",
+    "npc_dota_hero_clinkz",
 ] as const;
 
 /** Tier-locked classes (design spec §3) — allowed to EXIST as heroes; pick
  * gating happens in ClassSelect via Progression. HeroPick's post-spawn net
  * must not force-swap them away. */
 export const TIER_LOCKED_HERO_LIST = [
-    "npc_dota_hero_ranger_custom",
-    "npc_dota_hero_trapper_custom",
-    "npc_dota_hero_deadeye_custom",
+    "npc_dota_hero_hoodwink",
+    "npc_dota_hero_medusa",
+    "npc_dota_hero_sniper",
 ] as const;
 
 export class HeroPick {

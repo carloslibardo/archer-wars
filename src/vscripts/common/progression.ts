@@ -30,9 +30,9 @@ export const TIERS: readonly Tier[] = [
  * intentionally NOT listed here.
  */
 export const TIER_LOCKED_HEROES: Readonly<Record<string, TierName>> = {
-    npc_dota_hero_ranger_custom: "Bronze",
-    npc_dota_hero_trapper_custom: "Gold",
-    npc_dota_hero_deadeye_custom: "Diamond",
+    npc_dota_hero_hoodwink: "Bronze",
+    npc_dota_hero_medusa: "Gold",
+    npc_dota_hero_sniper: "Diamond",
 };
 
 export function tierForKills(lifetimeKills: number): TierName {

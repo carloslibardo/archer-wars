@@ -20,7 +20,7 @@
         return ids;
     }
 
-    // Internal hero unit name (e.g. "npc_dota_hero_windrunner_custom") for the
+    // Internal hero unit name (e.g. "npc_dota_hero_windrunner") for the
     // HeroImage's `heroname` attribute — avoids depending on the engine's
     // auto-assigned numeric HeroID, which this addon never pins explicitly.
     function heroInternalName(playerId: number): string | undefined {
