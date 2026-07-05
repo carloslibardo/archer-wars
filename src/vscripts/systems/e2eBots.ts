@@ -47,9 +47,11 @@ export class E2EBots {
         // auto-picking a random archer for each seated player.
         SendToServerConsole("dota_bot_populate");
         // Give the engine a few seconds to seat bots + spawn heroes.
+        // NOTE: the callback must RETURN think()'s value (1) — that's what
+        // reschedules the timer. Swallowing it runs the drive loop once only.
         Timers.CreateTimer(5, () => {
             this.assignClasses();
-            this.think();
+            return this.think();
         });
     }
 
