@@ -21,7 +21,7 @@ export class archer_explosive_arrow extends BaseAbility {
         ProjectileManager.CreateLinearProjectile({
             Ability: this,
             Source: caster,
-            EffectName: "particles/units/heroes/hero_clinkz/clinkz_arrow.vpcf",
+            EffectName: "particles/units/heroes/hero_mirana/mirana_spell_arrow.vpcf",
             vSpawnOrigin: (origin + dir * 60) as Vector,
             fDistance: this.GetSpecialValueFor("range"),
             fStartRadius: 65,

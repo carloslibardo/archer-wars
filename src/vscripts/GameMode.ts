@@ -7,6 +7,7 @@ import { ShopPurchaseGuard } from "./systems/shopPurchaseGuard";
 import { ShopPurchase } from "./systems/shopPurchase";
 import { Comeback } from "./systems/comeback";
 import { handleDeathDrops } from "./systems/deathDrops";
+import { E2EBots, e2eEnabled, e2eKillTarget } from "./systems/e2eBots";
 
 // Abilities (imported for side-effect registration — TSTL only emits files
 // that are transitively reachable from the entry point).
@@ -55,22 +56,33 @@ const FFA_TEAMS = [
 
 @reloadable
 export class GameMode {
-    private score = new ScoreTracker(KILLS_TO_WIN);
+    // In tools + e2e mode the win threshold can be lowered via convar to keep
+    // headless smoke runs bounded while still exercising the real win path.
+    private score = new ScoreTracker(e2eKillTarget(KILLS_TO_WIN));
     private comeback = new Comeback(this.score);
     private shopZone = new ShopZone();
     private shopPurchaseGuard = new ShopPurchaseGuard(this.shopZone);
     private shopPurchase = new ShopPurchase(this.shopZone);
+    private e2eBots = new E2EBots();
 
     public static Precache(this: void, context: CScriptPrecacheContext) {
+        // All paths verified to load in the headless smoke. The original
+        // clinkz/wisp particles (searing_arrows, burning_army_explode,
+        // overcharge_end) are stale in current Dota — replaced here with
+        // proven-loading stand-ins (mirana arrow for projectiles, Lina Light
+        // Strike Array for the detonate burst). Bespoke themed particles are a
+        // design-fresh polish pass (see docs/superpowers/plans).
         PrecacheResource("particle", "particles/units/heroes/hero_windrunner/windrunner_spell_powershot.vpcf", context);
         PrecacheResource("particle", "particles/units/heroes/hero_mirana/mirana_spell_arrow.vpcf", context);
         PrecacheResource("particle", "particles/units/heroes/hero_drow/drow_frost_arrow.vpcf", context);
-        PrecacheResource("particle", "particles/units/heroes/hero_clinkz/clinkz_arrow.vpcf", context);
-        PrecacheResource("particle", "particles/units/heroes/hero_clinkz/clinkz_burning_army_explode.vpcf", context);
-        PrecacheResource("particle", "particles/units/heroes/hero_wisp/wisp_overcharge_end.vpcf", context);
+        PrecacheResource("particle", "particles/units/heroes/hero_lina/lina_spell_light_strike_array.vpcf", context);
     }
 
     public static Activate(this: void) {
+        // Register e2e convars before constructing GameMode — the score field
+        // initializer reads `archer_wars_e2e_kills` via e2eKillTarget().
+        Convars.RegisterConvar("archer_wars_e2e", "0", "Engage the headless e2e bot harness (tools only)", ConVarFlags.NONE);
+        Convars.RegisterConvar("archer_wars_e2e_kills", "0", "e2e win-threshold override (0 = real KILLS_TO_WIN)", ConVarFlags.NONE);
         // When the addon activates, create a new instance of this GameMode class.
         GameRules.Addon = new GameMode();
     }
@@ -140,6 +152,11 @@ export class GameMode {
         if (state === GameState.PRE_GAME) {
             Timers.CreateTimer(0.2, () => this.StartGame());
         }
+
+        // Engage the headless bot harness once the match is live (tools + e2e only).
+        if (state === GameState.GAME_IN_PROGRESS) {
+            this.e2eBots.start();
+        }
     }
 
     private StartGame(): void {
@@ -163,8 +180,14 @@ export class GameMode {
         if (owner === undefined || owner === -1 || owner === killed.GetPlayerOwnerID()) return; // no self-kill credit
         const { total, hasWon } = this.score.recordKill(owner);
         CustomNetTables.SetTableValue("archer_wars_score", tostring(owner), { kills: total });
+        if (e2eEnabled()) {
+            print(`[E2E] kill credited: player ${owner} -> ${total} kill(s)`);
+        }
         if (hasWon && attacker) {
             GameRules.SetGameWinner(attacker.GetTeam());
+            if (e2eEnabled()) {
+                print(`[E2E] WIN player ${owner} team ${attacker.GetTeam()} reached ${total} kills`);
+            }
         }
     }
 }

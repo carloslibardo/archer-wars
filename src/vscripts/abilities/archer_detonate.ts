@@ -38,7 +38,7 @@ export class archer_detonate extends BaseAbility {
                 });
             }
             const fx = ParticleManager.CreateParticle(
-                "particles/units/heroes/hero_clinkz/clinkz_burning_army_explode.vpcf",
+                "particles/units/heroes/hero_lina/lina_spell_light_strike_array.vpcf",
                 ParticleAttachment.CUSTOMORIGIN,
                 undefined,
             );

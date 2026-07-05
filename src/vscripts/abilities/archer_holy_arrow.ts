@@ -21,7 +21,7 @@ export class archer_holy_arrow extends BaseAbility {
         const damage = this.GetSpecialValueFor("damage");
 
         const fx = ParticleManager.CreateParticle(
-            "particles/units/heroes/hero_wisp/wisp_overcharge_end.vpcf",
+            "particles/units/heroes/hero_mirana/mirana_spell_arrow.vpcf",
             ParticleAttachment.CUSTOMORIGIN,
             undefined,
         );

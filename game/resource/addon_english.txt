@@ -1,0 +1,70 @@
+// Archer Wars — English localization.
+// Fixes the `#addon_game_name` unlocalized warning surfaced by the headless
+// smoke test and gives the 4 archers, their abilities, and shop items readable
+// display names. Names follow the research dossier
+// (docs/research/original-dossier.md): Assault=Windrunner, Sniper=Mirana,
+// Shadow=Drow, Demolitionist=Clinkz.
+"lang"
+{
+	"Language"		"English"
+	"Tokens"
+	{
+		"addon_game_name"		"Archer Wars"
+
+		// Archers
+		"npc_dota_hero_windrunner_custom"		"Assault"
+		"npc_dota_hero_mirana_custom"			"Sniper"
+		"npc_dota_hero_drow_ranger_custom"		"Shadow"
+		"npc_dota_hero_clinkz_custom"			"Demolitionist"
+
+		// Abilities
+		"DOTA_Tooltip_ability_archer_arrow"				"Shoot Arrow"
+		"DOTA_Tooltip_ability_archer_arrow_Description"			"Fire a skillshot arrow that damages the first enemy archer it strikes."
+		"DOTA_Tooltip_ability_archer_spread_shot"			"Spread Shot"
+		"DOTA_Tooltip_ability_archer_spread_shot_Description"		"Fire three arrows in a frontal cone."
+		"DOTA_Tooltip_ability_archer_sniper_shot"			"Snipe"
+		"DOTA_Tooltip_ability_archer_sniper_shot_Description"		"A long-range arrow that accelerates as it travels."
+		"DOTA_Tooltip_ability_archer_fade"				"Fade"
+		"DOTA_Tooltip_ability_archer_fade_Description"			"Melt into the shadows, becoming briefly untargetable."
+		"DOTA_Tooltip_ability_archer_hook"				"Hook"
+		"DOTA_Tooltip_ability_archer_hook_Description"			"Launch a grapple that pulls the first enemy it hits toward you."
+		"DOTA_Tooltip_ability_archer_grapple_volley"			"Grapple Volley"
+		"DOTA_Tooltip_ability_archer_grapple_volley_Description"		"Chain of grapple shots pulling struck enemies."
+		"DOTA_Tooltip_ability_archer_explosive_arrow"			"Explosive Arrow"
+		"DOTA_Tooltip_ability_archer_explosive_arrow_Description"	"Fire an arrow that plants an explosive charge on impact."
+		"DOTA_Tooltip_ability_archer_detonate"				"Detonate"
+		"DOTA_Tooltip_ability_archer_detonate_Description"		"Detonate every charge planted by your arrows for area damage."
+		"DOTA_Tooltip_ability_archer_scout_bird"			"Summon Hawk"
+		"DOTA_Tooltip_ability_archer_scout_bird_Description"		"Summon a scouting hawk; if it dies you lose a portion of your max health."
+		"DOTA_Tooltip_ability_archer_holy_arrow"			"Holy Arrow"
+		"DOTA_Tooltip_ability_archer_holy_arrow_Description"		"A blazing comet arrow dealing heavy damage over a huge range."
+		"DOTA_Tooltip_ability_archer_locate"				"Locate"
+		"DOTA_Tooltip_ability_archer_locate_Description"			"Reveal a target area of the map."
+
+		// Shop items
+		"DOTA_Tooltip_ability_item_archer_ward"			"Archer Ward"
+		"DOTA_Tooltip_ability_item_astral_compass"		"Astral Compass"
+		"DOTA_Tooltip_ability_item_burst_gem"			"Burst Gem"
+		"DOTA_Tooltip_ability_item_dual_arrows"			"Dual Arrows"
+		"DOTA_Tooltip_ability_item_eagle_eye"			"Eagle Eye"
+		"DOTA_Tooltip_ability_item_elven_boots"			"Elven Boots"
+		"DOTA_Tooltip_ability_item_enchanted_boots"		"Enchanted Boots"
+		"DOTA_Tooltip_ability_item_jotnar_warbow"		"Jotnar Warbow"
+		"DOTA_Tooltip_ability_item_lifesteal_mask"		"Lifesteal Mask"
+		"DOTA_Tooltip_ability_item_mana_siphon"			"Mana Siphon"
+		"DOTA_Tooltip_ability_item_marksmans_luck"		"Marksman's Luck"
+		"DOTA_Tooltip_ability_item_phoenix_shortbow"		"Phoenix Shortbow"
+		"DOTA_Tooltip_ability_item_pull_gem"			"Pull Gem"
+		"DOTA_Tooltip_ability_item_raiju_longbow"		"Raiju Longbow"
+		"DOTA_Tooltip_ability_item_reinforced_bow"		"Reinforced Bow"
+		"DOTA_Tooltip_ability_item_sacrificial_gem"		"Sacrificial Gem"
+		"DOTA_Tooltip_ability_item_swap_gem"			"Swap Gem"
+		"DOTA_Tooltip_ability_item_vision_gem"			"Vision Gem"
+		"DOTA_Tooltip_ability_item_welling_boots"		"Welling Boots"
+		"DOTA_Tooltip_ability_item_recipe_enchanted_boots"	"Recipe: Enchanted Boots"
+		"DOTA_Tooltip_ability_item_recipe_jotnar_warbow"	"Recipe: Jotnar Warbow"
+		"DOTA_Tooltip_ability_item_recipe_phoenix_shortbow"	"Recipe: Phoenix Shortbow"
+		"DOTA_Tooltip_ability_item_recipe_raiju_longbow"	"Recipe: Raiju Longbow"
+		"DOTA_Tooltip_ability_item_recipe_welling_boots"	"Recipe: Welling Boots"
+	}
+}
