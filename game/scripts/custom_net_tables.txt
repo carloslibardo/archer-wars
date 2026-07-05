@@ -1,4 +1,4 @@
-﻿"custom_net_tables"
+"custom_net_tables"
 {
 	"1"		"archer_wars_score"
 	"2"		"archer_wars_shop"

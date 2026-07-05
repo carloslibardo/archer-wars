@@ -1,20 +1,20 @@
-// 4-archer roster (design spec §1 / dossier "final/shipped roster — 4
+// 4-archer roster (design spec sec. 1 / dossier "final/shipped roster - 4
 // archers"). All 4 share identical base stats: 480 HP, 100 mana, 290 MS,
 // 5 HP regen, 10 mana regen, ~0 right-click damage (skillshot-only).
 //
-// Ability slot layout (DESIGN-FRESH consolidation — see
+// Ability slot layout (DESIGN-FRESH consolidation - see
 // PLAN2-BUILD-TODO.md for the full rationale reconciling the dossier's
 // per-archer unique-slot table with the design spec's shared progression):
-//   Ability1 (Q) — base arrow, shared
-//   Ability2 (W) — archer-specific signature arrow
-//   Ability3 (E) — Locate, shared
-//   Ability4 (D) — Fade, shared
-//   Ability5 (F) — Scout Bird (Assault/Sniper/Shadow) or Detonate (Demolitionist)
-//   Ability6 (R) — Holy Arrow/Comet (Assault/Sniper/Demolitionist) or Grapple Volley (Shadow)
+//   Ability1 (Q) - base arrow, shared
+//   Ability2 (W) - archer-specific signature arrow
+//   Ability3 (E) - Locate, shared
+//   Ability4 (D) - Fade, shared
+//   Ability5 (F) - Scout Bird (Assault/Sniper/Shadow) or Detonate (Demolitionist)
+//   Ability6 (R) - Holy Arrow/Comet (Assault/Sniper/Demolitionist) or Grapple Volley (Shadow)
 "DOTAHeroes"
 {
 	//=================================================================================================================
-	// Assault — dossier: base hero model override npc_dota_hero_windrunner
+	// Assault - dossier: base hero model override npc_dota_hero_windrunner
 	//=================================================================================================================
 	"npc_dota_hero_windrunner_custom"
 	{
@@ -36,7 +36,7 @@
 	}
 
 	//=================================================================================================================
-	// Sniper — dossier: base hero model override npc_dota_hero_mirana
+	// Sniper - dossier: base hero model override npc_dota_hero_mirana
 	//=================================================================================================================
 	"npc_dota_hero_mirana_custom"
 	{
@@ -58,7 +58,7 @@
 	}
 
 	//=================================================================================================================
-	// Shadow — dossier: base hero model override npc_dota_hero_drow_ranger
+	// Shadow - dossier: base hero model override npc_dota_hero_drow_ranger
 	//=================================================================================================================
 	"npc_dota_hero_drow_ranger_custom"
 	{
@@ -80,7 +80,7 @@
 	}
 
 	//=================================================================================================================
-	// Demolitionist — dossier: base hero model override npc_dota_hero_clinkz
+	// Demolitionist - dossier: base hero model override npc_dota_hero_clinkz
 	//=================================================================================================================
 	"npc_dota_hero_clinkz_custom"
 	{
@@ -102,7 +102,7 @@
 	}
 
 	//=================================================================================================================
-	// Ranger — Bronze unlock (design spec §3): wide-fan volley archer
+	// Ranger - Bronze unlock (design spec sec. 3): wide-fan volley archer
 	//=================================================================================================================
 	"npc_dota_hero_ranger_custom"
 	{
@@ -124,7 +124,7 @@
 	}
 
 	//=================================================================================================================
-	// Trapper — Gold unlock (design spec §3): mine-field control archer
+	// Trapper - Gold unlock (design spec sec. 3): mine-field control archer
 	//=================================================================================================================
 	"npc_dota_hero_trapper_custom"
 	{
@@ -146,7 +146,7 @@
 	}
 
 	//=================================================================================================================
-	// Deadeye — Diamond unlock (design spec §3): extreme-range sniper archer
+	// Deadeye - Diamond unlock (design spec sec. 3): extreme-range sniper archer
 	//=================================================================================================================
 	"npc_dota_hero_deadeye_custom"
 	{
