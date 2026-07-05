@@ -119,6 +119,12 @@ export class E2EBots {
         if (this.started || !e2eEnabled()) return;
         this.started = true;
         print("[E2E] harness engaged — driving bots");
+        // Perma-day: e2e runs feed recorded smokes and terrain screenshot
+        // spikes; a night-phase match captures as near-black frames.
+        Timers.CreateTimer(0, () => {
+            GameRules.SetTimeOfDay(0.5);
+            return 60;
+        });
         Timers.CreateTimer(1, () => this.assignClasses());
         Timers.CreateTimer(2, () => this.think());
     }
