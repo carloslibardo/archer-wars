@@ -31,6 +31,49 @@
         });
     }
 
+    // Tier-locked cards: heroName + panel-id of the progress label.
+    const TIER_CARDS: { [panelId: string]: { heroName: string; atKills: number; progressLabelId: string } } = {
+        ClassCardRanger: { heroName: "npc_dota_hero_ranger_custom", atKills: 25, progressLabelId: "ClassCardRangerProgress" },
+        ClassCardTrapper: { heroName: "npc_dota_hero_trapper_custom", atKills: 200, progressLabelId: "ClassCardTrapperProgress" },
+        ClassCardDeadeye: { heroName: "npc_dota_hero_deadeye_custom", atKills: 500, progressLabelId: "ClassCardDeadeyeProgress" },
+    };
+
+    function myProgress(): { lifetimeKills: number; unlocks: Record<string, 1> } | undefined {
+        const entry = CustomNetTables.GetTableValue("archer_wars_progress", String(Players.GetLocalPlayer()));
+        if (!entry) return undefined;
+        return { lifetimeKills: entry.lifetimeKills, unlocks: entry.unlocks || {} };
+    }
+
+    function refreshTierCards(): void {
+        const progress = myProgress();
+        for (const panelId of Object.keys(TIER_CARDS)) {
+            const card = $("#" + panelId);
+            if (!card) continue;
+            const meta = TIER_CARDS[panelId];
+            const unlocked = !!(progress && progress.unlocks[meta.heroName]);
+            card.SetHasClass("ClassSelect__Card_Locked", !unlocked);
+            const label = $("#" + meta.progressLabelId) as LabelPanel | null;
+            if (label) {
+                label.text = unlocked ? "" : `Your lifetime kills: ${progress ? progress.lifetimeKills : 0} / ${meta.atKills}`;
+            }
+        }
+    }
+
+    for (const panelId of Object.keys(TIER_CARDS)) {
+        const card = $("#" + panelId);
+        if (!card) continue;
+        card.SetPanelEvent("onactivate", () => {
+            if (locked) return;
+            const meta = TIER_CARDS[panelId];
+            const progress = myProgress();
+            if (!progress || !progress.unlocks[meta.heroName]) return; // locked: click is inert (server would deny anyway)
+            GameEvents.SendCustomGameEventToServer("archer_wars_class_select", { heroName: meta.heroName });
+        });
+    }
+
+    CustomNetTables.SubscribeNetTableListener("archer_wars_progress", () => refreshTierCards());
+    refreshTierCards();
+
     function lockIn(): void {
         locked = true;
         panel!.visible = false;
