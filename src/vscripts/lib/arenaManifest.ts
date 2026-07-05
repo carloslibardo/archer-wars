@@ -1,0 +1,81 @@
+/**
+ * Single source of truth for the concentric Archer Wars arena.
+ * Pure data + pure geometry — NO game API, unit-tested on Mac.
+ * Consumed by (a) the runtime terrain gameplay and (b) mapgen (via arena.json).
+ * All radii/heights in Dota units from center. Numbers are DESIGN-FRESH knobs.
+ */
+export const ARENA = {
+  center: [0, 0] as const,
+  spawnRadius: 3000,
+  rim: { inner: 3200, outer: 3600, z: 600, blocking: true },
+  field: { z: 128 },
+  moat: { inner: 1900, outer: 2500, bedZ: -80, shallowBand: 250 }, // 600 wide; outer 250 shallow, inner 350 deep
+  plateau: { radius: 1400, z: 320, cliffBand: 200 },
+  ramps: { count: 5, width: 400 },
+  river: { flow: "cw" as const, currentSpeed: 110 },
+  slow: { shallowPct: 30 },
+  projectile: { waterSpeedPct: 60 },
+} as const;
+
+export type Vec2 = readonly [number, number];
+export type Zone = "plateau" | "cliff" | "field" | "shallow" | "deep" | "rim";
+
+export function distFromCenter(p: Vec2): number {
+  const dx = p[0] - ARENA.center[0];
+  const dy = p[1] - ARENA.center[1];
+  return Math.sqrt(dx * dx + dy * dy);
+}
+
+export function angleOf(p: Vec2): number {
+  const a = Math.atan2(p[1] - ARENA.center[1], p[0] - ARENA.center[0]);
+  return a < 0 ? a + 2 * Math.PI : a;
+}
+
+/** True inside a ramp arc, but only across the moat band it bridges. */
+export function isOnRamp(p: Vec2): boolean {
+  const r = distFromCenter(p);
+  if (r < ARENA.moat.inner || r > ARENA.moat.outer) return false;
+  const halfAng = ARENA.ramps.width / 2 / Math.max(r, 1);
+  const seg = (2 * Math.PI) / ARENA.ramps.count;
+  const a = angleOf(p);
+  for (let i = 0; i < ARENA.ramps.count; i++) {
+    let d = Math.abs(a - i * seg);
+    d = Math.min(d, 2 * Math.PI - d);
+    if (d <= halfAng) return true;
+  }
+  return false;
+}
+
+export function zoneAt(p: Vec2): Zone {
+  const r = distFromCenter(p);
+  if (isOnRamp(p)) return "field"; // dry passable bridge
+  const deepOuter = ARENA.moat.outer - ARENA.moat.shallowBand; // 2250
+  if (r <= ARENA.plateau.radius) return "plateau";
+  if (r <= ARENA.plateau.radius + ARENA.plateau.cliffBand) return "cliff";
+  if (r < ARENA.moat.inner) return "field";
+  if (r < deepOuter) return "deep";
+  if (r < ARENA.moat.outer) return "shallow";
+  if (r < ARENA.rim.inner) return "field";
+  if (r < ARENA.rim.outer) return "rim";
+  return "field";
+}
+
+function lerp(a: number, b: number, t: number): number {
+  return a + (b - a) * Math.max(0, Math.min(1, t));
+}
+
+export function heightAt(p: Vec2): number {
+  const r = distFromCenter(p);
+  const z = zoneAt(p);
+  switch (z) {
+    case "plateau": return ARENA.plateau.z;
+    case "cliff": {
+      const t = (r - ARENA.plateau.radius) / ARENA.plateau.cliffBand;
+      return lerp(ARENA.plateau.z, ARENA.field.z, t);
+    }
+    case "deep":
+    case "shallow": return ARENA.moat.bedZ;
+    case "rim": return ARENA.rim.z;
+    default: return ARENA.field.z;
+  }
+}

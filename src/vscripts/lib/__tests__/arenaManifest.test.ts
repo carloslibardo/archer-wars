@@ -1,0 +1,43 @@
+import { describe, it, expect } from "vitest";
+import { ARENA, distFromCenter, angleOf, isOnRamp, zoneAt, heightAt } from "../arenaManifest";
+
+describe("arena geometry", () => {
+  it("classifies concentric zones by radius", () => {
+    // deep/shallow probes use an off-ramp angle (half-segment offset) since angle 0
+    // sits exactly on ramp 0's center and would otherwise collide with the ramp
+    // override (see the ramp test below, which exercises that overlap deliberately).
+    const off = 2 * Math.PI / ARENA.ramps.count / 2;
+    const atOff = (r: number): [number, number] => [r * Math.cos(off), r * Math.sin(off)];
+    expect(zoneAt([0, 0])).toBe("plateau");          // center
+    expect(zoneAt([1500, 0])).toBe("cliff");         // 1400..1600
+    expect(zoneAt([1750, 0])).toBe("field");         // inner field ring 1600..1900
+    expect(zoneAt(atOff(2100))).toBe("deep");        // 1900..2250
+    expect(zoneAt(atOff(2400))).toBe("shallow");     // 2250..2500
+    expect(zoneAt([3000, 0])).toBe("field");         // spawn ring, outer field
+    expect(zoneAt([3400, 0])).toBe("rim");           // 3200..3600
+  });
+
+  it("makes ramp arcs dry passable field across the moat/cliff band", () => {
+    // ramp 0 is centered at angle 0 → point on +x axis inside the moat band
+    expect(isOnRamp([2100, 0])).toBe(true);
+    expect(zoneAt([2100, 0])).toBe("field");         // overrides 'deep'
+    // a point far from any ramp center stays water
+    const between = 2 * Math.PI / ARENA.ramps.count / 2; // half-segment offset angle
+    const p: [number, number] = [2100 * Math.cos(between), 2100 * Math.sin(between)];
+    expect(isOnRamp(p)).toBe(false);
+    expect(zoneAt(p)).toBe("deep");
+  });
+
+  it("heightAt raises plateau and rim above the field", () => {
+    expect(heightAt([0, 0])).toBe(ARENA.plateau.z);
+    expect(heightAt([1750, 0])).toBe(ARENA.field.z);
+    expect(heightAt([3400, 0])).toBeGreaterThan(ARENA.field.z);
+  });
+
+  it("angleOf returns 0..2π", () => {
+    expect(angleOf([1, 0])).toBeCloseTo(0);
+    expect(angleOf([0, 1])).toBeCloseTo(Math.PI / 2);
+    expect(angleOf([-1, 0])).toBeCloseTo(Math.PI);
+    expect(angleOf([0, -1])).toBeCloseTo(3 * Math.PI / 2);
+  });
+});
