@@ -1,4 +1,5 @@
 import { BaseAbility, registerAbility } from "../lib/dota_ts_adapter";
+import { threatRegistry } from "../bots/threatRegistrySingleton";
 
 /**
  * Holy Arrow / "Comet Arrow" — dossier: "750/1250 damage across 2 levels,
@@ -27,6 +28,15 @@ export class archer_holy_arrow extends BaseAbility {
         );
         ParticleManager.SetParticleControl(fx, 0, point);
         caster.EmitSound("Hero_WitchDoctor.MaledictImpact");
+        threatRegistry.track({
+            kind: "zone",
+            abilityName: "archer_holy_arrow",
+            casterPlayerId: caster.GetPlayerOwnerID(),
+            center: { x: point.x, y: point.y },
+            radius,
+            impactAt: GameRules.GetGameTime() + impactDelay,
+            firedAt: GameRules.GetGameTime(),
+        });
 
         Timers.CreateTimer(impactDelay, () => {
             const enemies = FindUnitsInRadius(

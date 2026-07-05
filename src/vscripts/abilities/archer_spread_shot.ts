@@ -1,5 +1,6 @@
 import { BaseAbility, registerAbility } from "../lib/dota_ts_adapter";
 import { resolveArrowHit } from "../lib/arrowHitPipeline";
+import { trackArrowLaunch } from "../bots/threatRegistrySingleton";
 
 /**
  * Assault's Spread Shot — dossier: "3-arrow frontal cone" (Ability3 in the
@@ -47,6 +48,7 @@ export class archer_spread_shot extends BaseAbility {
                 bProvidesVision: true,
                 iVisionRadius: 200,
             });
+            trackArrowLaunch({ ability: this, caster, abilityName: "archer_spread_shot", origin, dir, radius: 65 });
         }
         caster.EmitSound("Hero_WindRunner.Powershot");
     }

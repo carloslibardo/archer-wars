@@ -1,6 +1,7 @@
 import { BaseAbility, registerAbility } from "../lib/dota_ts_adapter";
 import { resolveArrowHit } from "../lib/arrowHitPipeline";
 import { explosiveChargeRegistry } from "../lib/explosiveChargeRegistrySingleton";
+import { trackArrowLaunch } from "../bots/threatRegistrySingleton";
 
 /**
  * Demolitionist's Explosive Arrow — dossier: "Ability1/2 = Explosive Arrow".
@@ -32,6 +33,7 @@ export class archer_explosive_arrow extends BaseAbility {
             bProvidesVision: true,
             iVisionRadius: 200,
         });
+        trackArrowLaunch({ ability: this, caster, abilityName: "archer_explosive_arrow", origin, dir, radius: 65 });
         caster.EmitSound("Hero_Clinkz.StrafeCast");
     }
 
