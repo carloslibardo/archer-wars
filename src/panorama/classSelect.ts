@@ -34,14 +34,11 @@
         $.Msg(`[CS] wired ${panelId}`);
     }
 
-    // Debug (click-bug evidence, 2026-07-05): if a click lands in the WORLD
-    // instead of a card, this callback fires — discriminates "panel not hit"
-    // from "input never reached Panorama". Returning false leaves the click
-    // unconsumed. Remove with the heartbeat once the click path is proven.
-    GameUI.SetMouseCallback((event, button) => {
-        if (event === "pressed") $.Msg(`[CS] world-mouse pressed button=${button} state=${Game.GetState()}`);
-        return false;
-    });
+    // NOTE: no GameUI.SetMouseCallback here — a registered game-layer mouse
+    // hook (even one that returns false) broke hover on the DEFAULT HUD:
+    // ability tooltips never appeared while the debug hook from the
+    // 2026-07-05 click investigation was installed. Card clicks go through
+    // plain SetPanelEvent("onactivate") above, which needs no global hook.
 
     // Tier-locked cards: heroName + panel-id of the progress label.
     const TIER_CARDS: { [panelId: string]: { heroName: string; atKills: number; progressLabelId: string } } = {

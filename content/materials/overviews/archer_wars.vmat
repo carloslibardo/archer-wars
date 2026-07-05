@@ -1,0 +1,10 @@
+// Minimap overview material (paired with game/resource/overviews/archer_wars.txt).
+// Same shader the stock overviews compile against (core/ui.vfx — verified by
+// dumping materials/overviews/holdout.vmat_c from pak01). The PNG is generated
+// by a stdlib script (see docs/runbooks/local-mac-sync.md §minimap) and drawn
+// honest to the current flat arena: field, rim, shop ring, 10 spawn slots.
+"Layer0"
+{
+	"shader"	"ui.vfx"
+	"g_tColor"	"materials/overviews/archer_wars.png"
+}
