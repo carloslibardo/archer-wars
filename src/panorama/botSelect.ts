@@ -24,6 +24,10 @@
     let fill = true;
     let count = 0;
     let difficulty = 1;
+    // Host clicked "Done": hide for the rest of the pre-horn window. Local
+    // only — every control already saved server-side on click, so dismissing
+    // loses nothing.
+    let dismissed = false;
 
     // ---- build the controls once ($.CreatePanel, shopPanel.ts-style) -------
     const title = $.CreatePanel("Label", panel, "BotSelectTitle");
@@ -84,6 +88,19 @@
         diffBtns.push(btn);
     }
 
+    // Done row — every control saves on click, so this only dismisses the
+    // panel; the hint makes that contract visible to the host.
+    const doneRow = $.CreatePanel("Panel", panel, "BotSelectDoneRow");
+    doneRow.AddClass("BotSelect__DoneRow");
+    const doneHint = $.CreatePanel("Label", doneRow, "BotSelectDoneHint");
+    doneHint.AddClass("BotSelect__DoneHint");
+    doneHint.text = "Choices save instantly.";
+    const doneBtn = $.CreatePanel("Button", doneRow, "BotSelectDone");
+    doneBtn.AddClass("BotSelect__Done");
+    const doneBtnLabel = $.CreatePanel("Label", doneBtn, "BotSelectDoneLabel");
+    doneBtnLabel.AddClass("BotSelect__DoneLabel");
+    doneBtnLabel.text = "Done";
+
     // ---- render (paint local state onto the controls) ---------------------
     function render(): void {
         fillToggleLabel.text = fill ? "On" : "Off";
@@ -129,6 +146,10 @@
             render();
         });
     }
+    doneBtn.SetPanelEvent("onactivate", () => {
+        dismissed = true;
+        updateVisibility();
+    });
 
     // ---- net-table state sync ---------------------------------------------
     function clamp(n: number, lo: number, hi: number): number {
@@ -168,7 +189,7 @@
         const preHorn =
             state >= DOTA_GameState.DOTA_GAMERULES_STATE_HERO_SELECTION &&
             state < DOTA_GameState.DOTA_GAMERULES_STATE_GAME_IN_PROGRESS;
-        panel!.visible = seated && isHost() && preHorn;
+        panel!.visible = !dismissed && seated && isHost() && preHorn;
     }
 
     applyConfig();

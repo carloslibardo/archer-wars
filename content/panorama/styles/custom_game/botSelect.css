@@ -6,7 +6,9 @@
 .BotSelect {
     width: 520px;
     horizontal-align: center;
-    margin-top: 110px;
+    /* Sits BELOW the class-select card row (cards end ~660px, hint ~712px):
+       covering the cards made them look unclickable (2026-07-05 playtest). */
+    margin-top: 740px;
     padding: 22px 26px;
     flow-children: down;
     background-color: rgba(20, 20, 26, 0.95);
@@ -161,5 +163,46 @@
     vertical-align: center;
     color: #f0e6d2;
     font-size: 15px;
+    font-weight: bold;
+}
+
+/* --- done row --- */
+.BotSelect__DoneRow {
+    width: 100%;
+    margin-top: 22px;
+    flow-children: right;
+}
+
+.BotSelect__DoneHint {
+    vertical-align: center;
+    color: #b9b2a3;
+    font-size: 14px;
+    text-shadow: 0px 1px 1px black;
+}
+
+.BotSelect__Done {
+    height: 42px;
+    padding: 0px 28px;
+    horizontal-align: right;
+    margin-left: 20px;
+    background-color: rgba(40, 90, 46, 0.95);
+    border: 2px solid #6fbf73;
+    border-radius: 6px;
+    transition-property: background-color, border;
+    transition-duration: 0.12s;
+}
+
+.BotSelect__Done:hover {
+    background-color: rgba(52, 116, 60, 0.98);
+    border: 2px solid #9fe0a3;
+}
+
+.BotSelect__DoneLabel {
+    width: 100%;
+    horizontal-align: center;
+    vertical-align: center;
+    text-align: center;
+    color: #f0e6d2;
+    font-size: 18px;
     font-weight: bold;
 }
