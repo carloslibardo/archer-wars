@@ -1,7 +1,7 @@
 import { reloadable } from "./lib/tstl-utils";
 import { ScoreTracker } from "./lib/score";
 import { SHOP_ITEMS } from "./lib/itemCatalog";
-import { HeroPick } from "./systems/heroPick";
+import { HeroPick, ALLOWED_ARCHER_HEROES, TIER_LOCKED_HERO_LIST } from "./systems/heroPick";
 import { ClassSelect } from "./systems/classSelect";
 import { Progression } from "./systems/progression";
 import { ShopZone } from "./systems/shopZone";
@@ -87,6 +87,17 @@ export class GameMode {
         PrecacheResource("particle", "particles/units/heroes/hero_mirana/mirana_spell_arrow.vpcf", context);
         PrecacheResource("particle", "particles/units/heroes/hero_drow/drow_frost_arrow.vpcf", context);
         PrecacheResource("particle", "particles/units/heroes/hero_lina/lina_spell_light_strike_array.vpcf", context);
+
+        // Custom heroes are never the map's forced hero, so the engine won't
+        // precache them on its own — an un-precached hero makes
+        // ReplaceHeroWith/CreateHeroForPlayer fail with "unit ... is invalid"
+        // (smoke 8, 2026-07-05: 11 class locks, 0 heroes spawned).
+        for (const hero of ALLOWED_ARCHER_HEROES) {
+            PrecacheUnitByNameSync(hero, context);
+        }
+        for (const hero of TIER_LOCKED_HERO_LIST) {
+            PrecacheUnitByNameSync(hero, context);
+        }
     }
 
     public static Activate(this: void) {
