@@ -14,14 +14,23 @@ export interface BotPersona {
     orbitDir: 1 | -1;
 }
 
+/** Exact 32-bit integer multiply (Math.imul is unavailable under tstl). */
+function imul32(a: number, b: number): number {
+    const aHi = (a >>> 16) & 0xffff;
+    const aLo = a & 0xffff;
+    const bHi = (b >>> 16) & 0xffff;
+    const bLo = b & 0xffff;
+    return (((aHi * bLo + aLo * bHi) << 16) + aLo * bLo) | 0;
+}
+
 /** Small deterministic PRNG (mulberry32) — pure, seedable, test-friendly. */
 export function mulberry32(seed: number): () => number {
     let state = seed >>> 0;
     return () => {
         state = (state + 0x6d2b79f5) >>> 0;
         let t = state;
-        t = Math.imul(t ^ (t >>> 15), t | 1);
-        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+        t = imul32(t ^ (t >>> 15), t | 1);
+        t ^= t + imul32(t ^ (t >>> 7), t | 61);
         return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
     };
 }
