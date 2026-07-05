@@ -50,6 +50,7 @@ export function e2eKillTarget(fallback: number): number {
 }
 
 export class E2EBots {
+    private seated = false;
     private started = false;
 
     constructor(
@@ -58,51 +59,58 @@ export class E2EBots {
     ) {}
 
     /**
-     * e2e harness entry (tools + convar). Idempotent. Drives bots with the
-     * simple homing loop (below), which is the VM-verified path that reliably
-     * reaches a win in the headless smoke — the smoke's job is to prove the
-     * spawn→kill→score→respawn→win loop doesn't crash the addon, and the
-     * fog-ignoring auto-attack loop is the surest way to keep it moving.
+     * Seat fake clients EARLY — during CUSTOM_GAME_SETUP, before hero
+     * selection. This timing is essential: SetCustomGameForceHero only
+     * assigns a hero to players that are present when hero-selection runs.
+     * Fake clients seated later (at GAME_IN_PROGRESS) never get a hero —
+     * CreateHeroForPlayer on them is rejected by the engine ("PR:SetSelectedHero
+     * called with bogus player id N, ignoring", verified live 2026-07-05),
+     * leaving the driver with 0 archers for the whole match. Seating during
+     * setup routes every bot through the normal force-hero path instead.
+     *
+     * Uses `dota_create_fake_clients`, NOT `dota_bot_populate`: the latter
+     * spins up Dota's lane-bot AI + nav pathing, which hard-crashes the tools
+     * client in this laneless 10-team FFA map (process exits mid-frame at
+     * GAME_IN_PROGRESS, no Lua traceback). Fake clients skip all bot AI; our
+     * own driver moves them once the match is live.
+     */
+    public seatEarly(): void {
+        if (this.seated) return;
+        const wantE2E = e2eEnabled();
+        const wantFill = !wantE2E && fillBotsEnabled() && this.seatedCount() < FFA_SLOTS;
+        if (!wantE2E && !wantFill) return;
+        this.seated = true;
+        print(wantE2E ? "[E2E] seating fake clients during setup" : "[BOTS] seating fill bots during setup");
+        SendToServerConsole("dota_create_fake_clients");
+    }
+
+    /**
+     * e2e driver (GAME_IN_PROGRESS). Bots already carry force-hero'd heroes
+     * from seatEarly(); here we auto-pick a class for each fake client, then
+     * drive the simple homing loop — the VM-verified path that reliably
+     * reaches a win in the headless smoke without engaging any engine bot AI.
      */
     public start(): void {
         if (this.started || !e2eEnabled()) return;
         this.started = true;
-        print("[E2E] harness engaged — populating bots");
-        this.seatBots(() => this.think());
+        print("[E2E] harness engaged — driving bots");
+        Timers.CreateTimer(1, () => this.assignClasses());
+        Timers.CreateTimer(2, () => this.think());
     }
 
     /**
-     * Real-match arena fill (War3 style): populate bots into empty FFA slots
-     * unless disabled, then hand them to the real BotEngine (difficulty-aware
-     * FSM + dodge + kits). Idempotent with start() — e2e takes precedence.
+     * Real-match arena fill (War3 style): drive the bots seated during setup
+     * with the real BotEngine (difficulty-aware FSM + dodge + kits).
+     * Idempotent with start() — e2e takes precedence.
      */
     public startFill(): void {
         if (this.started) return;
         if (e2eEnabled()) return; // start() owns e2e runs
-        if (!fillBotsEnabled()) return;
-        if (this.seatedCount() >= FFA_SLOTS) return;
+        if (!this.seated) return; // nothing seated during setup → nothing to drive
         this.started = true;
-        print("[BOTS] filling empty arena slots with bots");
-        this.seatBots(() => this.driveWithEngine());
-    }
-
-    /**
-     * Seat fake clients into the empty FFA slots, then schedule class
-     * assignment and the caller's driver. Uses `dota_create_fake_clients`,
-     * NOT `dota_bot_populate`: the latter spins up Dota's lane-bot AI + nav
-     * pathing, which hard-crashes the tools client in this laneless 10-team
-     * FFA map (verified live 2026-07-05 — process exits mid-frame at
-     * GAME_IN_PROGRESS with no Lua traceback). Fake clients skip all bot AI:
-     * they seat as real PlayerIDs (so entity_killed credit resolves),
-     * SetCustomGameForceHero spawns them all as the default archer, and the
-     * driver below moves them — no engine bot AI is ever involved.
-     */
-    private seatBots(drive: () => void): void {
-        SendToServerConsole("dota_create_fake_clients");
-        // Give the engine a few seconds to seat bots + spawn heroes, then
-        // auto-pick a class (one-shot) and start the chosen driver.
-        Timers.CreateTimer(5, () => this.assignClasses());
-        Timers.CreateTimer(6, () => drive());
+        print("[BOTS] driving arena-fill bots");
+        Timers.CreateTimer(1, () => this.assignClasses());
+        Timers.CreateTimer(2, () => this.driveWithEngine());
     }
 
     /** Real-match driver: one BotEngine agent per seated fake client. */

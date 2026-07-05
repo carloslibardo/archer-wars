@@ -212,6 +212,12 @@ export class GameMode {
             // single-slot teams (configure()), so there is nothing meaningful
             // to choose — finish setup quickly and let the engine auto-assign
             // everyone (players saw a vestigial Radiant/Dire picker before).
+            //
+            // Seat bots HERE, before hero-selection, so SetCustomGameForceHero
+            // assigns each one a hero the normal way — fake clients seated
+            // after selection are rejected by CreateHeroForPlayer ("bogus
+            // player id") and end up heroless. Seat first, then finish setup.
+            this.e2eBots.seatEarly();
             Timers.CreateTimer(IsInToolsMode() ? 3 : 5, () => {
                 GameRules.FinishCustomGameSetup();
             });
