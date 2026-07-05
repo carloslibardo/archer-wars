@@ -31,6 +31,11 @@ export class ExplosiveChargeRegistry {
         return this.charges.get(casterId)?.length ?? 0;
     }
 
+    /** Reads planted charges without draining — bot kit advisors use this to time Detonate. */
+    peek(casterId: number): readonly ChargeLocation[] {
+        return this.charges.get(casterId) ?? [];
+    }
+
     /** Removes and returns all planted charges for `casterId`. */
     drainAll(casterId: number): ChargeLocation[] {
         const list = this.charges.get(casterId) ?? [];
