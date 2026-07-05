@@ -24,6 +24,12 @@ import "./abilities/archer_detonate";
 import "./abilities/archer_scout_bird";
 import "./abilities/archer_holy_arrow";
 import "./abilities/archer_grapple_volley";
+// Tier-class variants MUST be imported here, after their base abilities —
+// importing them from inside a base ability module creates a Lua require
+// cycle ("loop or previous error loading module"), which kills the whole
+// addon_game_mode load (stock team-select lobby, no game mode). Seen live
+// in smoke 7, 2026-07-05.
+import "./abilities/variants";
 
 // Items
 import "./items/item_archer_ward";

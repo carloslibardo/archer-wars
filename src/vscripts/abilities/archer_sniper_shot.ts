@@ -50,7 +50,3 @@ export class archer_sniper_shot extends BaseAbility {
         return true;
     }
 }
-
-// Side-effect: tier-class variants subclass this ability — importing here
-// keeps them reachable from the TSTL entry point without touching GameMode.
-import "./variants";
