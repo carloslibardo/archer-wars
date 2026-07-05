@@ -1,27 +1,42 @@
 /**
- * Tools-only, convar-gated end-to-end bot harness.
+ * Bot harness with two entry points sharing one driver:
  *
- * NEVER active in production: every entry point is guarded by
- * `IsInToolsMode()` AND the `archer_wars_e2e` convar. When engaged it fills
- * the FFA lobby with bot players (real PlayerIDs, so kill credit works),
- * lets `HeroPick` swap them onto archer heroes, then drives them with a
- * simple think loop (homing auto-attack for reliable damage + a periodic
- * `archer_arrow` skillshot to exercise the ability path). This lets the full
- * spawn -> arrow -> kill -> score -> respawn -> win loop run unattended inside
- * a headless smoke test.
+ *  - e2e mode (`start()`): tools-only + `archer_wars_e2e` convar. Fills the
+ *    lobby and lets the full spawn -> arrow -> kill -> score -> respawn -> win
+ *    loop run unattended inside a headless smoke test.
+ *
+ *  - fill mode (`startFill()`): real matches. War3-style arena fill — when the
+ *    lobby has empty FFA slots (and `archer_wars_fill_bots` is enabled,
+ *    default on) bots populate them so a solo/duo lobby still gets a live
+ *    arena. Bots never earn ranked stats (they are fake clients — the
+ *    progression report only collects humans) and a 1-human match is
+ *    unranked by the backend gate anyway.
+ *
+ * The think loop ONLY ever drives fake clients — human heroes are never
+ * order-driven, in either mode.
  *
  * Convars:
- *   archer_wars_e2e       1 to engage the harness (default 0 = off)
- *   archer_wars_e2e_kills win threshold override for bounded smoke runs
- *                         (default 0 = use the real KILLS_TO_WIN)
+ *   archer_wars_e2e        1 to engage the e2e harness (default 0, tools only)
+ *   archer_wars_e2e_kills  win threshold override for bounded smoke runs
+ *                          (default 0 = use the real KILLS_TO_WIN)
+ *   archer_wars_fill_bots  1 (default) to fill empty slots with bots in real
+ *                          matches; 0 disables
  */
 import { ClassSelect } from "./classSelect";
 
 const MAX_PLAYER_SLOTS = 24;
+const FFA_SLOTS = 10;
 const SEARCH_RADIUS = 6000;
 
 export function e2eEnabled(): boolean {
     return IsInToolsMode() && (Convars.GetInt("archer_wars_e2e") ?? 0) > 0;
+}
+
+function fillBotsEnabled(): boolean {
+    // Default ON when the convar is missing (process-less contexts) — the
+    // convar exists to switch fill OFF, so absence must not disable it.
+    const value = Convars.GetInt("archer_wars_fill_bots");
+    return value === undefined || value > 0;
 }
 
 /** Real win threshold unless a smaller smoke override is set via convar. */
@@ -36,15 +51,33 @@ export class E2EBots {
 
     constructor(private readonly classSelect: ClassSelect) {}
 
-    /** Populate the lobby with bots and begin driving them. Idempotent. */
+    /** e2e harness entry (tools + convar). Idempotent. */
     public start(): void {
         if (this.started || !e2eEnabled()) return;
         this.started = true;
         print("[E2E] harness engaged — populating bots");
+        this.populateAndDrive();
+    }
+
+    /**
+     * Real-match arena fill (War3 style): populate bots into empty FFA slots
+     * unless disabled. Idempotent with start() — e2e takes precedence.
+     */
+    public startFill(): void {
+        if (this.started) return;
+        if (e2eEnabled()) return; // start() owns e2e runs
+        if (!fillBotsEnabled()) return;
+        if (this.seatedCount() >= FFA_SLOTS) return;
+        this.started = true;
+        print("[BOTS] filling empty arena slots with bots");
+        this.populateAndDrive();
+    }
+
+    private populateAndDrive(): void {
         // Bots seat as real players (PlayerIDs assigned), so entity_killed
         // credit resolves. SetCustomGameForceHero spawns them all as the
         // default archer; we then exercise the real class-select path by
-        // auto-picking a random archer for each seated player.
+        // auto-picking a random archer for each fake client.
         SendToServerConsole("dota_bot_populate");
         // Give the engine a few seconds to seat bots + spawn heroes.
         // Separate timers: class assignment is one-shot; the drive loop
@@ -54,17 +87,29 @@ export class E2EBots {
         Timers.CreateTimer(6, () => this.think());
     }
 
+    private seatedCount(): number {
+        let count = 0;
+        for (let id = 0; id < MAX_PLAYER_SLOTS; id++) {
+            if (PlayerResource.IsValidPlayerID(id as PlayerID)) count++;
+        }
+        return count;
+    }
+
     private assignClasses(): void {
         for (let id = 0; id < MAX_PLAYER_SLOTS; id++) {
-            if (!PlayerResource.IsValidPlayerID(id)) continue;
-            this.classSelect.autoPickRandom(id as PlayerID);
+            const playerId = id as PlayerID;
+            if (!PlayerResource.IsValidPlayerID(playerId)) continue;
+            // Humans pick their own class via the overlay — only fake
+            // clients get an auto-pick.
+            if (!PlayerResource.IsFakeClient(playerId)) continue;
+            this.classSelect.autoPickRandom(playerId);
         }
         print("[E2E] classes auto-assigned");
     }
 
     private think(): number {
-        const heroes = this.aliveHeroes();
-        print(`[E2E] driving ${heroes.length} archer(s)`);
+        const heroes = this.aliveBotHeroes();
+        if (e2eEnabled()) print(`[E2E] driving ${heroes.length} archer(s)`);
         for (const hero of heroes) {
             const enemy = this.nearestEnemy(hero);
             if (!enemy) continue;
@@ -80,11 +125,14 @@ export class E2EBots {
         return 1; // re-drive every second
     }
 
-    private aliveHeroes(): CDOTA_BaseNPC_Hero[] {
+    /** Alive heroes owned by FAKE CLIENTS only — never drive a human's hero. */
+    private aliveBotHeroes(): CDOTA_BaseNPC_Hero[] {
         const heroes: CDOTA_BaseNPC_Hero[] = [];
         for (let id = 0; id < MAX_PLAYER_SLOTS; id++) {
-            if (!PlayerResource.IsValidPlayerID(id)) continue;
-            const hero = PlayerResource.GetSelectedHeroEntity(id);
+            const playerId = id as PlayerID;
+            if (!PlayerResource.IsValidPlayerID(playerId)) continue;
+            if (!PlayerResource.IsFakeClient(playerId)) continue;
+            const hero = PlayerResource.GetSelectedHeroEntity(playerId);
             if (hero && hero.IsAlive()) heroes.push(hero);
         }
         return heroes;

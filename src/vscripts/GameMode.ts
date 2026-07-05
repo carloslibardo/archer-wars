@@ -1,7 +1,7 @@
 import { reloadable } from "./lib/tstl-utils";
 import { ScoreTracker } from "./lib/score";
 import { SHOP_ITEMS } from "./lib/itemCatalog";
-import { HeroPick, ALLOWED_ARCHER_HEROES } from "./systems/heroPick";
+import { HeroPick } from "./systems/heroPick";
 import { ClassSelect } from "./systems/classSelect";
 import { Progression } from "./systems/progression";
 import { ShopZone } from "./systems/shopZone";
@@ -88,6 +88,7 @@ export class GameMode {
         // initializer reads `archer_wars_e2e_kills` via e2eKillTarget().
         Convars.RegisterConvar("archer_wars_e2e", "0", "Engage the headless e2e bot harness (tools only)", ConVarFlags.NONE);
         Convars.RegisterConvar("archer_wars_e2e_kills", "0", "e2e win-threshold override (0 = real KILLS_TO_WIN)", ConVarFlags.NONE);
+        Convars.RegisterConvar("archer_wars_fill_bots", "1", "Fill empty FFA slots with bots in real matches (1 = on)", ConVarFlags.NONE);
         // When the addon activates, create a new instance of this GameMode class.
         GameRules.Addon = new GameMode();
     }
@@ -120,8 +121,16 @@ export class GameMode {
         GameRules.SetGoldTickTime(999); // no passive gold — comeback XP is granted separately (systems/comeback.ts)
         const mode = GameRules.GetGameModeEntity();
         // Skip the stock hero grid entirely — everyone spawns as the default
-        // archer (Assault) and re-classes in-game through ClassSelect.
-        mode.SetCustomGameForceHero(ALLOWED_ARCHER_HEROES[0]);
+        // archer and re-classes in-game through ClassSelect.
+        //
+        // IMPORTANT: this must be a BASE hero name. Passing a custom-named
+        // hero ("npc_dota_hero_windrunner_custom") silently fails to resolve:
+        // the grid then appears anyway (unclickable, 30s vestigial timer) and
+        // the engine random-assigns a stock hero at timeout (seen live on
+        // 2026-07-05: Carlos got Invoker). Forcing the base windrunner skips
+        // the grid instantly; the HeroPick post-spawn net immediately swaps
+        // the spawned base hero onto the default archer.
+        mode.SetCustomGameForceHero("npc_dota_hero_windrunner");
         mode.SetFixedRespawnTime(RESPAWN_SECONDS);
         mode.SetAnnouncerDisabled(true);
         mode.SetBuybackEnabled(false);
@@ -155,12 +164,13 @@ export class GameMode {
         const state = GameRules.State_Get();
 
         if (state === GameState.CUSTOM_GAME_SETUP) {
-            // Automatically skip setup in tools so smoke tests can boot unattended
-            if (IsInToolsMode()) {
-                Timers.CreateTimer(3, () => {
-                    GameRules.FinishCustomGameSetup();
-                });
-            }
+            // War3-legacy flow: no team-select screen either. FFA teams are 10
+            // single-slot teams (configure()), so there is nothing meaningful
+            // to choose — finish setup quickly and let the engine auto-assign
+            // everyone (players saw a vestigial Radiant/Dire picker before).
+            Timers.CreateTimer(IsInToolsMode() ? 3 : 5, () => {
+                GameRules.FinishCustomGameSetup();
+            });
         }
 
         // Start game once pregame hits
@@ -168,10 +178,12 @@ export class GameMode {
             Timers.CreateTimer(0.2, () => this.StartGame());
         }
 
-        // Engage the headless bot harness once the match is live (tools + e2e only).
+        // Once the match is live: e2e harness in headless smokes, otherwise
+        // War3-style bot fill for real lobbies with empty slots.
         if (state === GameState.GAME_IN_PROGRESS) {
             this.progression.fetchProfiles();
             this.e2eBots.start();
+            this.e2eBots.startFill();
         }
         if (state === GameState.POST_GAME) {
             this.progression.reportMatch();
