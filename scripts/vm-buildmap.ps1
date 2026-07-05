@@ -5,7 +5,11 @@ param(
   [string]$Repo  = "C:\aw\archer-wars",
   [string]$MapName = "archer_wars"
 )
-$ErrorActionPreference = "Stop"
+# Continue, not Stop: under Stop, any stderr line from the native tools below
+# (python/dmxconvert/resourcecompiler via 2>&1) is wrapped as a terminating
+# NativeCommandError and aborts before the $LASTEXITCODE gates run — the exit
+# codes are the real failure signal (same reasoning as vm-smoke.ps1).
+$ErrorActionPreference = "Continue"
 $win64   = Join-Path $Dota "game\bin\win64"
 $result  = "C:\aw-buildmap-result.txt"
 $mapsDir = Join-Path $Repo "content\maps"
