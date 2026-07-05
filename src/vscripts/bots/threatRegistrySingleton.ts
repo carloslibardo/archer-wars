@@ -16,6 +16,8 @@ export function trackArrowLaunch(opts: {
     origin: Vector;
     dir: Vector;
     radius: number;
+    /** Actual launch speed when it differs from the ability's "speed" special (e.g. Raiju boost). */
+    speed?: number;
 }): void {
     threatRegistry.track({
         kind: "arrow",
@@ -23,7 +25,7 @@ export function trackArrowLaunch(opts: {
         casterPlayerId: opts.caster.GetPlayerOwnerID(),
         origin: { x: opts.origin.x + opts.dir.x * 60, y: opts.origin.y + opts.dir.y * 60 },
         dir: { x: opts.dir.x, y: opts.dir.y },
-        speed: opts.ability.GetSpecialValueFor("speed"),
+        speed: opts.speed !== undefined ? opts.speed : opts.ability.GetSpecialValueFor("speed"),
         distance: opts.ability.GetSpecialValueFor("range"),
         radius: opts.radius,
         firedAt: GameRules.GetGameTime(),

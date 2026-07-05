@@ -1,6 +1,7 @@
 import { BaseAbility, registerAbility } from "../lib/dota_ts_adapter";
 import { resolveArrowHit } from "../lib/arrowHitPipeline";
 import { trackArrowLaunch } from "../bots/threatRegistrySingleton";
+import { arrowSpeedBuff } from "../lib/arrowSpeedBuff";
 
 @registerAbility()
 export class archer_arrow extends BaseAbility {
@@ -11,6 +12,8 @@ export class archer_arrow extends BaseAbility {
         const diff = (target - origin) as Vector;
         diff.z = 0;
         const dir = diff.Normalized();
+        // Raiju's Longbow's lightning proc may have sped up this arrow (consumed once per shot).
+        const speed = this.GetSpecialValueFor("speed") * arrowSpeedBuff.consume(caster.entindex());
         ProjectileManager.CreateLinearProjectile({
             Ability: this,
             Source: caster,
@@ -19,13 +22,13 @@ export class archer_arrow extends BaseAbility {
             fDistance: this.GetSpecialValueFor("range"),
             fStartRadius: 70,
             fEndRadius: 70,
-            vVelocity: (dir * this.GetSpecialValueFor("speed")) as Vector,
+            vVelocity: (dir * speed) as Vector,
             iUnitTargetTeam: UnitTargetTeam.ENEMY,
             iUnitTargetType: UnitTargetType.HERO,
             bProvidesVision: true,
             iVisionRadius: 200,
         });
-        trackArrowLaunch({ ability: this, caster, abilityName: "archer_arrow", origin, dir, radius: 70 });
+        trackArrowLaunch({ ability: this, caster, abilityName: "archer_arrow", origin, dir, radius: 70, speed });
         caster.EmitSound("Hero_WindRunner.Powershot");
     }
 

@@ -36,6 +36,10 @@ export interface BotSnapshot {
 
 const MAX_PLAYER_SLOTS = 24;
 const SHOP_ENTITY_NAME = "archer_wars_shop_zone";
+// Mirrors ShopZone's map-center fallback: until the Hammer trigger entity is
+// placed, the shop system treats (0,0) as the zone center — bots must agree,
+// or they'd never path to shop while ShopZone happily sells at map center.
+const FALLBACK_SHOP_POS: Vec2 = { x: 0, y: 0 };
 
 interface Track {
     pos: Vec2;
@@ -108,7 +112,7 @@ export class Perception {
             gold: PlayerResource.GetGold(playerId),
             enemies,
             threats: perceivedThreats(this.registry.live(now), playerId, now, reactionMs),
-            shopPos: shopOrigin ? vec(shopOrigin.x, shopOrigin.y) : undefined,
+            shopPos: shopOrigin ? vec(shopOrigin.x, shopOrigin.y) : FALLBACK_SHOP_POS,
             insideShopZone,
         };
     }

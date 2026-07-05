@@ -139,7 +139,8 @@
 	//=================================================================================================================
 	"item_reinforced_bow"
 	{
-		"BaseClass"						"item_datadriven"
+		"BaseClass"						"item_lua"
+		"ScriptFile"					"items/item_reinforced_bow"
 		"ID"							"20007"
 		"ItemCost"						"750"
 		"ItemShopTags"					"weapons_armor"
@@ -155,7 +156,8 @@
 	//=================================================================================================================
 	"item_lifesteal_mask"
 	{
-		"BaseClass"						"item_datadriven"
+		"BaseClass"						"item_lua"
+		"ScriptFile"					"items/item_lifesteal_mask"
 		"ID"							"20008"
 		"ItemCost"						"700"
 		"ItemShopTags"					"weapons_armor"
@@ -171,7 +173,8 @@
 	//=================================================================================================================
 	"item_marksmans_luck"
 	{
-		"BaseClass"						"item_datadriven"
+		"BaseClass"						"item_lua"
+		"ScriptFile"					"items/item_marksmans_luck"
 		"ID"							"20009"
 		"ItemCost"						"600"
 		"ItemShopTags"					"weapons_armor"
@@ -197,7 +200,8 @@
 	}
 	"item_marksmans_luck_2"
 	{
-		"BaseClass"						"item_datadriven"
+		"BaseClass"						"item_lua"
+		"ScriptFile"					"items/item_marksmans_luck_2"
 		"ID"							"20011"
 		"ItemCost"						"1200"
 		"ItemShopTags"					"weapons_armor"
@@ -223,7 +227,8 @@
 	}
 	"item_marksmans_luck_3"
 	{
-		"BaseClass"						"item_datadriven"
+		"BaseClass"						"item_lua"
+		"ScriptFile"					"items/item_marksmans_luck_3"
 		"ID"							"20013"
 		"ItemCost"						"1800"
 		"ItemShopTags"					"weapons_armor"
@@ -240,7 +245,8 @@
 	//=================================================================================================================
 	"item_dual_arrows"
 	{
-		"BaseClass"						"item_datadriven"
+		"BaseClass"						"item_lua"
+		"ScriptFile"					"items/item_dual_arrows"
 		"ID"							"20014"
 		"ItemCost"						"300"
 		"ItemShopTags"					"weapons_armor"
@@ -257,7 +263,8 @@
 	//=================================================================================================================
 	"item_mana_siphon"
 	{
-		"BaseClass"						"item_datadriven"
+		"BaseClass"						"item_lua"
+		"ScriptFile"					"items/item_mana_siphon"
 		"ID"							"20015"
 		"ItemCost"						"300"
 		"ItemShopTags"					"weapons_armor"
@@ -274,7 +281,8 @@
 	//=================================================================================================================
 	"item_astral_compass"
 	{
-		"BaseClass"						"item_datadriven"
+		"BaseClass"						"item_lua"
+		"ScriptFile"					"items/item_astral_compass"
 		"ID"							"20016"
 		"ItemCost"						"300"
 		"ItemShopTags"					"weapons_armor"
@@ -398,7 +406,8 @@
 	}
 	"item_phoenix_shortbow"
 	{
-		"BaseClass"						"item_datadriven"
+		"BaseClass"						"item_lua"
+		"ScriptFile"					"items/item_phoenix_shortbow"
 		"ID"							"20024"
 		"ItemCost"						"1000"
 		"ItemShopTags"					"artifacts"
@@ -429,7 +438,8 @@
 	}
 	"item_jotnar_warbow"
 	{
-		"BaseClass"						"item_datadriven"
+		"BaseClass"						"item_lua"
+		"ScriptFile"					"items/item_jotnar_warbow"
 		"ID"							"20026"
 		"ItemCost"						"1000"
 		"ItemShopTags"					"artifacts"
@@ -460,7 +470,8 @@
 	}
 	"item_raiju_longbow"
 	{
-		"BaseClass"						"item_datadriven"
+		"BaseClass"						"item_lua"
+		"ScriptFile"					"items/item_raiju_longbow"
 		"ID"							"20028"
 		"ItemCost"						"1000"
 		"ItemShopTags"					"artifacts"
@@ -470,6 +481,7 @@
 			"proc_chance"				"15"
 			"armor_reduction"			"4"
 			"debuff_duration"			"3"
+			"arrow_speed_mult"			"1.4"
 		}
 	}
 }

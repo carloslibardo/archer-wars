@@ -7,6 +7,7 @@ import { ShopZone } from "./systems/shopZone";
 import { ShopPurchaseGuard } from "./systems/shopPurchaseGuard";
 import { ShopPurchase } from "./systems/shopPurchase";
 import { Comeback } from "./systems/comeback";
+import { AutoLevel } from "./systems/autoLevel";
 import { handleDeathDrops } from "./systems/deathDrops";
 import { E2EBots, e2eEnabled, e2eKillTarget } from "./systems/e2eBots";
 import { DifficultyChat } from "./systems/difficultyChat";
@@ -36,6 +37,19 @@ import "./items/item_elven_boots";
 import "./items/item_welling_boots";
 import "./items/item_enchanted_boots";
 import "./items/item_eagle_eye";
+// Passive weapons_armor / artifact proc items — behaviourless item_lua classes
+// whose effects are resolved centrally in lib/arrowHitPipeline.ts.
+import "./items/item_reinforced_bow";
+import "./items/item_lifesteal_mask";
+import "./items/item_marksmans_luck";
+import "./items/item_marksmans_luck_2";
+import "./items/item_marksmans_luck_3";
+import "./items/item_dual_arrows";
+import "./items/item_mana_siphon";
+import "./items/item_astral_compass";
+import "./items/item_phoenix_shortbow";
+import "./items/item_jotnar_warbow";
+import "./items/item_raiju_longbow";
 
 // Modifiers not already pulled in transitively by an ability/item above.
 import "./modifiers/modifier_burning_arrow";
@@ -50,6 +64,11 @@ declare global {
 
 const KILLS_TO_WIN = 20;
 const RESPAWN_SECONDS = 3;
+// Explicit kill reward (design: in-match leveling doc). No passive gold and no
+// death-loss in this mode, so the shop economy + hero leveling are funded here
+// rather than relying on Dota's implicit, untuned default hero bounty.
+const KILL_BOUNTY_GOLD = 150;
+const KILL_BOUNTY_XP = 120;
 const FFA_TEAMS = [
     DotaTeam.GOODGUYS, DotaTeam.BADGUYS,
     DotaTeam.CUSTOM_1, DotaTeam.CUSTOM_2, DotaTeam.CUSTOM_3, DotaTeam.CUSTOM_4,
@@ -66,6 +85,7 @@ export class GameMode {
     private shopPurchaseGuard = new ShopPurchaseGuard(this.shopZone);
     private shopPurchase = new ShopPurchase(this.shopZone);
     private classSelect = new ClassSelect();
+    private autoLevel = new AutoLevel();
     private e2eBots = new E2EBots(this.classSelect, this.shopZone);
 
     public static Precache(this: void, context: CScriptPrecacheContext) {
@@ -208,6 +228,14 @@ export class GameMode {
         const attacker = EntIndexToHScript(event.entindex_attacker) as CDOTA_BaseNPC | undefined;
         const owner = attacker?.GetPlayerOwnerID();
         if (owner === undefined || owner === -1 || owner === killed.GetPlayerOwnerID()) return; // no self-kill credit
+
+        // Fund the shop economy + hero leveling explicitly (see KILL_BOUNTY_* /
+        // in-match leveling design). XP drives the auto-level system; gold the shop.
+        PlayerResource.ModifyGold(owner, KILL_BOUNTY_GOLD, true, ModifyGoldReason.UNSPECIFIED);
+        if (attacker?.IsRealHero()) {
+            attacker.AddExperience(KILL_BOUNTY_XP, ModifyXpReason.HERO_KILL, false, true, 0);
+        }
+
         const { total, hasWon } = this.score.recordKill(owner);
         CustomNetTables.SetTableValue("archer_wars_score", tostring(owner), { kills: total });
         if (e2eEnabled()) {

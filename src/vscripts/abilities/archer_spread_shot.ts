@@ -1,6 +1,7 @@
 import { BaseAbility, registerAbility } from "../lib/dota_ts_adapter";
 import { resolveArrowHit } from "../lib/arrowHitPipeline";
 import { trackArrowLaunch } from "../bots/threatRegistrySingleton";
+import { arrowSpeedBuff } from "../lib/arrowSpeedBuff";
 
 /**
  * Assault's Spread Shot — dossier: "3-arrow frontal cone" (Ability3 in the
@@ -29,7 +30,9 @@ export class archer_spread_shot extends BaseAbility {
         const baseDiff = (target - origin) as Vector;
         baseDiff.z = 0;
         const baseDir = baseDiff.Normalized();
-        const speed = this.GetSpecialValueFor("speed");
+        // Raiju's Longbow's lightning proc may have sped up this cast — consumed
+        // once and shared across all 3 cone arrows of this single shot.
+        const speed = this.GetSpecialValueFor("speed") * arrowSpeedBuff.consume(caster.entindex());
         const range = this.GetSpecialValueFor("range");
 
         for (const angleDeg of SPREAD_ANGLES_DEGREES) {
@@ -48,7 +51,7 @@ export class archer_spread_shot extends BaseAbility {
                 bProvidesVision: true,
                 iVisionRadius: 200,
             });
-            trackArrowLaunch({ ability: this, caster, abilityName: "archer_spread_shot", origin, dir, radius: 65 });
+            trackArrowLaunch({ ability: this, caster, abilityName: "archer_spread_shot", origin, dir, radius: 65, speed });
         }
         caster.EmitSound("Hero_WindRunner.Powershot");
     }
