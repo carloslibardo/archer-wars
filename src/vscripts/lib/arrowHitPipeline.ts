@@ -1,4 +1,5 @@
 import { HitCounterTracker } from "./arrowHitCounters";
+import { arrowSpeedBuff } from "./arrowSpeedBuff";
 
 /**
  * Centralized "an arrow just hit a hero" resolution — every weapons_armor-tab
@@ -14,10 +15,10 @@ import { HitCounterTracker } from "./arrowHitCounters";
  * design pattern and is a DESIGN-FRESH call here (dossier doesn't specify
  * either way).
  *
- * Most of these items are pure `item_datadriven` KV entries with no TS file
- * of their own (see `npc_items_custom.txt` + the itemCatalog note on this
- * architecture) — their entire behavior is expressed here by reading their
- * KV `AbilityValues` off the found item instance via `GetSpecialValueFor`.
+ * These items are behaviourless `item_lua` entries (trivial `BaseItem`
+ * classes in `items/item_*.ts`, see PLAN2-BUILD-TODO.md §4) — their entire
+ * behavior is expressed here by reading their KV `AbilityValues` off the found
+ * item instance via `GetSpecialValueFor`.
  */
 
 const dualArrowCounter = new HitCounterTracker();
@@ -106,12 +107,12 @@ export function resolveArrowHit(params: ArrowHitParams): void {
         }
     }
 
-    // Raiju's Longbow — lightning arrows: chance to reduce enemy armor.
-    // NOTE (DESIGN-FRESH simplification): the dossier's "+ speed arrow" half of
-    // this proc (bonus projectile speed on the caster's *next* arrow) is not
-    // implemented in v1 — it would need per-caster "next cast" state threaded
-    // through every arrow-firing ability's OnSpellStart. Tracked in
-    // PLAN2-BUILD-TODO.md rather than half-implemented here.
+    // Raiju's Longbow — lightning arrows: chance to reduce enemy armor AND speed
+    // up the caster's next fired arrow (dossier: "chance to speed arrow + reduce
+    // enemy armor"). The armor shred is an on-target debuff modifier; the speed
+    // half is a per-caster one-shot buff consumed by the next arrow ability's
+    // OnSpellStart (see lib/arrowSpeedBuff.ts) — it can't be a target modifier
+    // because it affects a future projectile the caster hasn't fired yet.
     const lightningBow = caster.FindItemInInventory("item_raiju_longbow");
     if (lightningBow) {
         const chance = lightningBow.GetSpecialValueFor("proc_chance");
@@ -120,6 +121,7 @@ export function resolveArrowHit(params: ArrowHitParams): void {
                 armorReduction: lightningBow.GetSpecialValueFor("armor_reduction"),
                 duration: lightningBow.GetSpecialValueFor("debuff_duration"),
             });
+            arrowSpeedBuff.grant(caster.entindex(), lightningBow.GetSpecialValueFor("arrow_speed_mult"));
         }
     }
 
