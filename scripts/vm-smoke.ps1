@@ -35,7 +35,28 @@ $args = @(
   "+dota_launch_custom_game","$Addon","$Addon"
 )
 $proc = Start-Process -FilePath (Join-Path $win64 "dota2.exe") -ArgumentList $args -PassThru
-Start-Sleep -Seconds $LoadSeconds
+
+# Visual evidence: capture a full-screen PNG every 20s while the game runs.
+# Requires the interactive session (same reason the whole script does).
+$shots = "C:\aw-shots"
+New-Item -ItemType Directory -Force -Path $shots | Out-Null
+Remove-Item "$shots\*.png" -Force -ErrorAction SilentlyContinue
+Add-Type -AssemblyName System.Windows.Forms
+Add-Type -AssemblyName System.Drawing
+$elapsed = 0
+while ($elapsed -lt $LoadSeconds) {
+  Start-Sleep -Seconds 20
+  $elapsed += 20
+  try {
+    $bounds = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+    $bmp = New-Object System.Drawing.Bitmap $bounds.Width, $bounds.Height
+    $gfx = [System.Drawing.Graphics]::FromImage($bmp)
+    $gfx.CopyFromScreen($bounds.Location, [System.Drawing.Point]::Empty, $bounds.Size)
+    $bmp.Save((Join-Path $shots ("shot_{0:d3}s.png" -f $elapsed)))
+    $gfx.Dispose(); $bmp.Dispose()
+  } catch { "screenshot failed at ${elapsed}s: $_" | Add-Content $result }
+}
+"screenshots: $((Get-ChildItem $shots -Filter *.png).Count)" | Add-Content $result
 "process alive at kill: $(-not $proc.HasExited)" | Add-Content $result
 if (-not $proc.HasExited) { Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue }
 
@@ -49,6 +70,9 @@ if (Test-Path $log) {
 
   "--- E2E MARKERS ---" | Add-Content $result
   ($lines | Select-String -Pattern "\[E2E\]" | ForEach-Object { $_.Line }) | Add-Content $result
+
+  "--- CLASS SELECT ---" | Add-Content $result
+  ($lines | Select-String -Pattern "ClassSelect:" | ForEach-Object { $_.Line }) | Add-Content $result
 
   "--- GAMERULES STATE ---" | Add-Content $result
   ($lines | Select-String -Pattern "entering state 'DOTA_GAMERULES" | ForEach-Object { $_.Line }) | Add-Content $result

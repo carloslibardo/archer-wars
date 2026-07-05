@@ -11,6 +11,7 @@
         <include src="file://{resources}/scripts/custom_game/localHud.js" />
         <include src="file://{resources}/scripts/custom_game/shopPanel.js" />
         <include src="file://{resources}/scripts/custom_game/heroPickHint.js" />
+        <include src="file://{resources}/scripts/custom_game/classSelect.js" />
         <include src="file://{resources}/scripts/custom_game/endScreen.js" />
     </scripts>
 
@@ -21,6 +22,7 @@
         <include src="file://{resources}/styles/custom_game/localHud.css" />
         <include src="file://{resources}/styles/custom_game/shopPanel.css" />
         <include src="file://{resources}/styles/custom_game/heroPickHint.css" />
+        <include src="file://{resources}/styles/custom_game/classSelect.css" />
         <include src="file://{resources}/styles/custom_game/endScreen.css" />
     </styles>
 
@@ -62,6 +64,36 @@
             <Panel id="HeroPickHintToast" class="HeroPickHint__Toast" visible="false">
                 <Label id="HeroPickHintToastLabel" class="HeroPickHint__ToastLabel" />
             </Panel>
+        </Panel>
+
+        <!-- War3-legacy class select: full-screen overlay from PRE_GAME until
+             the local player locks a class (no Dota hero grid in this mode). -->
+        <Panel id="ClassSelectPanel" class="ClassSelect" visible="false" hittest="true">
+            <Label class="ClassSelect__Title" text="CHOOSE YOUR ARCHER" hittest="false" />
+            <Label class="ClassSelect__Subtitle" text="First to 20 kills wins. Pick your class — the arena is already live." hittest="false" />
+            <Panel class="ClassSelect__Cards" hittest="false">
+                <Panel id="ClassCardAssault" class="ClassSelect__Card" hittest="true">
+                    <DOTAHeroImage class="ClassSelect__Portrait" heroname="npc_dota_hero_windrunner" heroimagestyle="landscape" hittest="false" />
+                    <Label class="ClassSelect__Name" text="Assault" hittest="false" />
+                    <Label class="ClassSelect__Blurb" text="Spread Shot — fan of arrows for close-range bursts. Holy Arrow comet ultimate." hittest="false" />
+                </Panel>
+                <Panel id="ClassCardSniper" class="ClassSelect__Card" hittest="true">
+                    <DOTAHeroImage class="ClassSelect__Portrait" heroname="npc_dota_hero_mirana" heroimagestyle="landscape" hittest="false" />
+                    <Label class="ClassSelect__Name" text="Sniper" hittest="false" />
+                    <Label class="ClassSelect__Blurb" text="Sniper Shot — extreme-range piercing arrow. Holy Arrow comet ultimate." hittest="false" />
+                </Panel>
+                <Panel id="ClassCardShadow" class="ClassSelect__Card" hittest="true">
+                    <DOTAHeroImage class="ClassSelect__Portrait" heroname="npc_dota_hero_drow_ranger" heroimagestyle="landscape" hittest="false" />
+                    <Label class="ClassSelect__Name" text="Shadow" hittest="false" />
+                    <Label class="ClassSelect__Blurb" text="Hook — drag enemies to you. Grapple Volley ultimate for hit-and-run plays." hittest="false" />
+                </Panel>
+                <Panel id="ClassCardDemolitionist" class="ClassSelect__Card" hittest="true">
+                    <DOTAHeroImage class="ClassSelect__Portrait" heroname="npc_dota_hero_clinkz" heroimagestyle="landscape" hittest="false" />
+                    <Label class="ClassSelect__Name" text="Demolitionist" hittest="false" />
+                    <Label class="ClassSelect__Blurb" text="Explosive Arrow mines + remote Detonate. Holy Arrow comet ultimate." hittest="false" />
+                </Panel>
+            </Panel>
+            <Label class="ClassSelect__Hint" text="Click a card to lock in your archer." hittest="false" />
         </Panel>
 
         <!-- Hidden until GameRules reaches POST_GAME; full-screen winner banner. -->

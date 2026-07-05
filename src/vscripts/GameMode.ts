@@ -1,7 +1,8 @@
 import { reloadable } from "./lib/tstl-utils";
 import { ScoreTracker } from "./lib/score";
 import { SHOP_ITEMS } from "./lib/itemCatalog";
-import { HeroPick } from "./systems/heroPick";
+import { HeroPick, ALLOWED_ARCHER_HEROES } from "./systems/heroPick";
+import { ClassSelect } from "./systems/classSelect";
 import { ShopZone } from "./systems/shopZone";
 import { ShopPurchaseGuard } from "./systems/shopPurchaseGuard";
 import { ShopPurchase } from "./systems/shopPurchase";
@@ -63,7 +64,8 @@ export class GameMode {
     private shopZone = new ShopZone();
     private shopPurchaseGuard = new ShopPurchaseGuard(this.shopZone);
     private shopPurchase = new ShopPurchase(this.shopZone);
-    private e2eBots = new E2EBots();
+    private classSelect = new ClassSelect();
+    private e2eBots = new E2EBots(this.classSelect);
 
     public static Precache(this: void, context: CScriptPrecacheContext) {
         // All paths verified to load in the headless smoke. The original
@@ -93,7 +95,9 @@ export class GameMode {
         // Register event listeners for dota engine events
         ListenToGameEvent("game_rules_state_change", () => this.OnStateChange(), undefined);
 
-        // 4-archer pick (design spec §1) replaces the Plan 1 forced-single-hero flow.
+        // Post-spawn safety net: guarantees only archer heroes are playable
+        // no matter how a hero appeared. The actual class choice happens
+        // in-game via `this.classSelect` (War3-legacy flow, see configure()).
         new HeroPick();
     }
 
@@ -101,12 +105,20 @@ export class GameMode {
         for (const team of FFA_TEAMS) {
             GameRules.SetCustomGameTeamMaxPlayers(team, 1); // 10 teams x 1 = FFA
         }
-        GameRules.SetHeroSelectionTime(20); // player now picks among 4 archers, not auto-assigned
+        // War3-legacy onboarding (original Archer Wars): NO Dota hero-selection
+        // grid. Everyone is force-spawned as the default archer and the match
+        // starts immediately; the class choice happens in-game via the
+        // Panorama class-select overlay (`systems/classSelect.ts` +
+        // `panorama/classSelect.ts`), which swaps the hero on pick.
+        GameRules.SetHeroSelectionTime(0);
         GameRules.SetStrategyTime(0);
         GameRules.SetShowcaseTime(0);
         GameRules.SetPreGameTime(5);
         GameRules.SetGoldTickTime(999); // no passive gold — comeback XP is granted separately (systems/comeback.ts)
         const mode = GameRules.GetGameModeEntity();
+        // Skip the stock hero grid entirely — everyone spawns as the default
+        // archer (Assault) and re-classes in-game through ClassSelect.
+        mode.SetCustomGameForceHero(ALLOWED_ARCHER_HEROES[0]);
         mode.SetFixedRespawnTime(RESPAWN_SECONDS);
         mode.SetAnnouncerDisabled(true);
         mode.SetBuybackEnabled(false);

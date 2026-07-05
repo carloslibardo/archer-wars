@@ -25,6 +25,15 @@ interface CustomGameEventDeclarations {
     // the engine (see CCustomGameEventManager.RegisterListener), so it isn't
     // part of this data shape.
     archer_wars_shop_buy_request: ArcherWarsShopBuyRequestEventData,
+    // Client (panorama/classSelect.ts) -> server, when the local player clicks
+    // an archer card on the class-select overlay (War3-legacy pick flow:
+    // players spawn as a default archer and choose their class in-game — the
+    // Dota hero-selection grid is skipped entirely via SetCustomGameForceHero).
+    // Handled by `systems/classSelect.ts`.
+    archer_wars_class_select: ArcherWarsClassSelectEventData,
+    // Server -> the picking player, confirming the class choice was accepted
+    // and locked in. Hides the class-select overlay.
+    archer_wars_class_locked: ArcherWarsClassLockedEventData,
 }
 
 // Define the type of data sent by the example_event event
@@ -48,4 +57,14 @@ interface ArcherWarsHeroPickDeniedEventData {
 interface ArcherWarsShopBuyRequestEventData {
     /** Internal item name, must be a key of `lib/itemCatalog.ts#SHOP_ITEMS`. */
     itemName: string;
+}
+
+interface ArcherWarsClassSelectEventData {
+    /** Internal unit name, must be one of `systems/heroPick.ts#ALLOWED_ARCHER_HEROES`. */
+    heroName: string;
+}
+
+interface ArcherWarsClassLockedEventData {
+    /** Internal unit name of the archer the player is now locked to. */
+    heroName: string;
 }

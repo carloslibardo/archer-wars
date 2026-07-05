@@ -1,0 +1,87 @@
+/* War3-legacy class-select overlay: full-screen dim + 4 clickable archer
+   cards, centered. Shown from PRE_GAME until the local player locks a class
+   (panorama/classSelect.ts). */
+
+.ClassSelect {
+    width: 100%;
+    height: 100%;
+    background-color: rgba(8, 8, 12, 0.82);
+    flow-children: down;
+}
+
+.ClassSelect__Title {
+    horizontal-align: center;
+    margin-top: 90px;
+    color: #e8c477;
+    font-size: 44px;
+    font-weight: bold;
+    letter-spacing: 4px;
+    text-shadow: 0px 3px 4px black;
+}
+
+.ClassSelect__Subtitle {
+    horizontal-align: center;
+    margin-top: 6px;
+    color: #b9b2a3;
+    font-size: 18px;
+    text-shadow: 0px 2px 2px black;
+}
+
+.ClassSelect__Cards {
+    horizontal-align: center;
+    margin-top: 40px;
+    flow-children: right;
+}
+
+.ClassSelect__Card {
+    width: 230px;
+    height: 340px;
+    margin: 0px 12px;
+    padding: 14px;
+    flow-children: down;
+    background-color: rgba(26, 26, 34, 0.95);
+    border: 2px solid rgba(120, 110, 90, 0.55);
+    border-radius: 8px;
+    transition-property: border, background-color, transform;
+    transition-duration: 0.12s;
+}
+
+.ClassSelect__Card:hover {
+    border: 2px solid #e8973c;
+    background-color: rgba(40, 34, 26, 0.98);
+    transform: scaleX(1.04) scaleY(1.04);
+}
+
+.ClassSelect__Portrait {
+    width: 200px;
+    height: 112px;
+    horizontal-align: center;
+    border-radius: 4px;
+}
+
+.ClassSelect__Name {
+    horizontal-align: center;
+    margin-top: 12px;
+    color: #f0e6d2;
+    font-size: 26px;
+    font-weight: bold;
+    text-shadow: 0px 2px 2px black;
+}
+
+.ClassSelect__Blurb {
+    horizontal-align: center;
+    margin-top: 10px;
+    width: 200px;
+    color: #b9b2a3;
+    font-size: 15px;
+    text-align: center;
+    text-shadow: 0px 1px 1px black;
+}
+
+.ClassSelect__Hint {
+    horizontal-align: center;
+    margin-top: 34px;
+    color: #8f8878;
+    font-size: 16px;
+    text-shadow: 0px 1px 1px black;
+}

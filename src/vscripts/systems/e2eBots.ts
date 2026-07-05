@@ -15,6 +15,8 @@
  *   archer_wars_e2e_kills win threshold override for bounded smoke runs
  *                         (default 0 = use the real KILLS_TO_WIN)
  */
+import { ClassSelect } from "./classSelect";
+
 const MAX_PLAYER_SLOTS = 24;
 const SEARCH_RADIUS = 6000;
 
@@ -32,17 +34,31 @@ export function e2eKillTarget(fallback: number): number {
 export class E2EBots {
     private started = false;
 
+    constructor(private readonly classSelect: ClassSelect) {}
+
     /** Populate the lobby with bots and begin driving them. Idempotent. */
     public start(): void {
         if (this.started || !e2eEnabled()) return;
         this.started = true;
         print("[E2E] harness engaged — populating bots");
         // Bots seat as real players (PlayerIDs assigned), so entity_killed
-        // credit resolves. They spawn default heroes; HeroPick swaps each to
-        // an archer on npc_spawned.
+        // credit resolves. SetCustomGameForceHero spawns them all as the
+        // default archer; we then exercise the real class-select path by
+        // auto-picking a random archer for each seated player.
         SendToServerConsole("dota_bot_populate");
-        // Give the engine a few seconds to seat bots + spawn/replace heroes.
-        Timers.CreateTimer(5, () => this.think());
+        // Give the engine a few seconds to seat bots + spawn heroes.
+        Timers.CreateTimer(5, () => {
+            this.assignClasses();
+            this.think();
+        });
+    }
+
+    private assignClasses(): void {
+        for (let id = 0; id < MAX_PLAYER_SLOTS; id++) {
+            if (!PlayerResource.IsValidPlayerID(id)) continue;
+            this.classSelect.autoPickRandom(id as PlayerID);
+        }
+        print("[E2E] classes auto-assigned");
     }
 
     private think(): number {

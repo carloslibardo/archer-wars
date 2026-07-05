@@ -1,0 +1,55 @@
+import { ALLOWED_ARCHER_HEROES } from "./heroPick";
+
+/**
+ * War3-legacy class selection (original Archer Wars flow): the Dota
+ * hero-selection grid is skipped entirely (`GameMode.configure` forces every
+ * player onto the default archer via `SetCustomGameForceHero`), the match
+ * starts immediately, and each player picks their archer class in-game from
+ * the Panorama class-select overlay (`panorama/classSelect.ts`).
+ *
+ * A pick is one-shot: the first valid `archer_wars_class_select` locks the
+ * player. Gold carries over on the hero swap; XP resets to 0 (everyone picks
+ * at match start, before comeback XP matters).
+ *
+ * `systems/heroPick.ts` remains the post-spawn safety net that guarantees no
+ * non-archer hero is ever playable regardless of how it appeared.
+ */
+export class ClassSelect {
+    private readonly locked = new Set<PlayerID>();
+
+    constructor() {
+        CustomGameEventManager.RegisterListener("archer_wars_class_select", (_userId, event) =>
+            this.onSelect(event.PlayerID, event.heroName),
+        );
+    }
+
+    public onSelect(playerId: PlayerID, heroName: string): void {
+        if (playerId === undefined || playerId === -1) return;
+        if (this.locked.has(playerId)) return;
+        if (!(ALLOWED_ARCHER_HEROES as readonly string[]).includes(heroName)) return;
+
+        this.locked.add(playerId);
+
+        const current = PlayerResource.GetSelectedHeroEntity(playerId);
+        if (!current || current.GetUnitName() !== heroName) {
+            const gold = PlayerResource.GetGold(playerId);
+            PlayerResource.ReplaceHeroWith(playerId, heroName, gold, 0);
+        }
+        print(`ClassSelect: player ${playerId} locked class '${heroName}'`);
+
+        const player = PlayerResource.GetPlayer(playerId);
+        if (player) {
+            CustomGameEventManager.Send_ServerToPlayer(player, "archer_wars_class_locked", { heroName });
+        }
+    }
+
+    /**
+     * Bot/e2e path: pick a random archer for a player that will never click
+     * the Panorama overlay. Same lock + swap semantics as a human pick.
+     */
+    public autoPickRandom(playerId: PlayerID): void {
+        if (this.locked.has(playerId)) return;
+        const heroName = ALLOWED_ARCHER_HEROES[RandomInt(0, ALLOWED_ARCHER_HEROES.length - 1)];
+        this.onSelect(playerId, heroName);
+    }
+}
