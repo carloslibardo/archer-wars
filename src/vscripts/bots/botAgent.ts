@@ -24,6 +24,7 @@ const SNIPER_BAND = 1400;
 const SNIPER_HERO = "npc_dota_hero_mirana_custom";
 const DODGE_LOCK_SECONDS = 0.4;
 const WAYPOINT_REACHED = 200;
+const WAYPOINT_TIMEOUT_SECONDS = 5;
 const HUNT_RANGE = 2500;
 const ORBIT_STEP_RADIANS = 0.45;
 const CLUSTER_RADIUS = 350;
@@ -35,6 +36,7 @@ const KIT_ABILITY_NAMES = [
     "archer_explosive_arrow",
     "archer_detonate",
     "archer_holy_arrow",
+    "archer_scout_bird",
 ];
 
 export class BotAgent {
@@ -44,7 +46,10 @@ export class BotAgent {
     private dodgeLockUntil = 0;
     private holdFireUntil = 0;
     private waypoint?: Vec2;
+    private waypointSetAt = 0;
     private lastSeenEnemyPos?: Vec2;
+    /** One-shot beeline home after respawn, set while dead (think()'s dead-bot branch). */
+    private shopOnRespawn = false;
 
     constructor(
         public readonly playerId: PlayerID,
@@ -59,7 +64,18 @@ export class BotAgent {
 
     think(): void {
         const hero = PlayerResource.GetSelectedHeroEntity(this.playerId);
-        if (!hero || hero.IsNull() || !hero.IsAlive()) return; // respawn pending or class swap in flight
+        if (!hero || hero.IsNull()) return; // respawn pending or class swap in flight
+        if (!hero.IsAlive()) {
+            // Dead bots tick only the SHOP brain (design spec §Error handling):
+            // queue a beeline-home the instant the next purchase is affordable.
+            if (
+                this.params.shoppingTier !== "none" &&
+                shouldShop(PlayerResource.GetGold(this.playerId), nextPurchase(this.ownedItems(hero), this.params.shoppingTier))
+            ) {
+                this.shopOnRespawn = true;
+            }
+            return;
+        }
         const snap = this.perception.snapshotFor(
             hero,
             this.playerId,
@@ -71,6 +87,7 @@ export class BotAgent {
         if (this.reflex(hero, snap)) return;
 
         this.state = this.nextState(hero, snap);
+        this.tryLocate(hero, snap, this.state);
         if (this.state === "engage") this.engage(hero, snap);
         else if (this.state === "retreat") this.retreat(hero, snap);
         else if (this.state === "shop") this.shop(hero, snap);
@@ -125,6 +142,12 @@ export class BotAgent {
         if (snap.selfHpPct <= threshold && snap.enemies.length > 0) return "retreat";
 
         const next = nextPurchase(this.ownedItems(hero), this.params.shoppingTier);
+        if (this.shopOnRespawn) {
+            // Human-typical beeline to shop after respawn: bypass the
+            // no-enemies condition once, as long as it's still worth it.
+            if (shouldShop(snap.gold, next)) return "shop";
+            this.shopOnRespawn = false; // no longer affordable, or build complete
+        }
         if (shouldShop(snap.gold, next) && (snap.enemies.length === 0 || snap.insideShopZone)) return "shop";
 
         if (snap.enemies.length > 0) return "engage";
@@ -166,6 +189,10 @@ export class BotAgent {
             const fade = hero.FindAbilityByName("archer_fade");
             if (fade && fade.IsFullyCastable()) hero.CastAbilityNoTarget(fade, this.playerId);
         }
+        if (this.params.useItemActives) {
+            const burst = hero.FindItemInInventory("item_burst_gem");
+            if (burst && burst.IsFullyCastable()) hero.CastAbilityNoTarget(burst, this.playerId);
+        }
         // Hard/Unfair kite: keep firing at the nearest chaser while fleeing.
         if (this.params.kitTier >= 2 && snap.enemies.length > 0) {
             this.fireArrow(hero, snap, snap.enemies[0]);
@@ -183,16 +210,12 @@ export class BotAgent {
         if (canPurchase({ insideShopZone: true, gold: snap.gold, cost: next.cost })) {
             PlayerResource.SpendGold(this.playerId, next.cost, ModifyGoldReason.PURCHASE_ITEM);
             hero.AddItemByName(next.itemName);
+            this.shopOnRespawn = false;
         }
     }
 
     private hunt(hero: CDOTA_BaseNPC_Hero, snap: BotSnapshot): void {
         this.currentTargetId = undefined;
-
-        if (this.locateAllowed(snap)) {
-            const locate = hero.FindAbilityByName("archer_locate");
-            if (locate && locate.IsFullyCastable()) hero.CastAbilityNoTarget(locate, this.playerId);
-        }
 
         // Chase the last sighting first, then roam weighted-random waypoints.
         if (this.lastSeenEnemyPos) {
@@ -203,17 +226,36 @@ export class BotAgent {
                 return;
             }
         }
-        if (!this.waypoint || dist(snap.selfPos, this.waypoint) < WAYPOINT_REACHED) {
+        // Re-roll on arrival OR on timeout — an unreachable point (arena
+        // geometry) must not park the bot there forever.
+        if (
+            !this.waypoint ||
+            dist(snap.selfPos, this.waypoint) < WAYPOINT_REACHED ||
+            snap.now - this.waypointSetAt > WAYPOINT_TIMEOUT_SECONDS
+        ) {
             this.waypoint = vec((this.rng() * 2 - 1) * HUNT_RANGE, (this.rng() * 2 - 1) * HUNT_RANGE);
+            this.waypointSetAt = snap.now;
         }
         hero.MoveToPosition(this.groundVector(this.waypoint));
     }
 
-    private locateAllowed(snap: BotSnapshot): boolean {
+    // ---- locate (shared across all states, see tryLocate rules) --------
+
+    /**
+     * Locate out of the hunt-only path: "hunting" tier casts on the resolved
+     * state, "offCooldown"/"noVisibleEnemy" apply regardless of state.
+     */
+    private tryLocate(hero: CDOTA_BaseNPC_Hero, snap: BotSnapshot, state: BotState): void {
         const rule = this.params.locateRule;
-        if (rule === "never") return false;
-        if (rule === "noVisibleEnemy") return snap.enemies.length === 0;
-        return true; // offCooldown / hunting — hunt state implies both
+        let allowed: boolean;
+        if (rule === "never") allowed = false;
+        else if (rule === "noVisibleEnemy") allowed = snap.enemies.length === 0;
+        else if (rule === "hunting") allowed = state === "hunt";
+        else allowed = true; // offCooldown — cast whenever castable, any state
+        if (!allowed) return;
+
+        const locate = hero.FindAbilityByName("archer_locate");
+        if (locate && locate.IsFullyCastable()) hero.CastAbilityNoTarget(locate, this.playerId);
     }
 
     // ---- combat helpers ------------------------------------------------
@@ -221,7 +263,8 @@ export class BotAgent {
     /** Strafe-orbit: move to a point rotated around the target at the preferred band. */
     private orbit(hero: CDOTA_BaseNPC_Hero, snap: BotSnapshot, enemy: EnemyInfo): void {
         const band = hero.GetUnitName() === SNIPER_HERO ? SNIPER_BAND : ENGAGE_BAND;
-        const preferred = (band + this.persona.rangeOffset) * (2 - this.persona.aggression);
+        // Clamp inside archer_arrow's 1500 cast range even for max-persona snipers.
+        const preferred = Math.min((band + this.persona.rangeOffset) * (2 - this.persona.aggression), 1350);
         // Sniper Take Aim: hold still in band when nothing threatens.
         if (
             hero.GetUnitName() === SNIPER_HERO &&

@@ -14,9 +14,14 @@ import { threatRegistry } from "./threatRegistrySingleton";
  */
 const BASE_THINK_INTERVAL = 0.25;
 
+interface AgentEntry {
+    agent: BotAgent;
+    interval: number;
+}
+
 export class BotEngine {
     private readonly perception = new Perception(threatRegistry);
-    private readonly agents = new Map<PlayerID, BotAgent>();
+    private readonly agents = new Map<PlayerID, AgentEntry>();
     private started = false;
 
     constructor(
@@ -25,10 +30,19 @@ export class BotEngine {
     ) {}
 
     addBot(playerId: PlayerID): void {
+        if (!PlayerResource.IsFakeClient(playerId)) return; // humans are never bot-driven
         if (this.agents.has(playerId)) return;
         const params = this.profileOverride ?? difficultyFromConvar(Convars.GetInt("archer_wars_bot_difficulty") ?? 1);
-        this.agents.set(playerId, new BotAgent(playerId, params, personaFor(playerId), this.perception, this.shopZone));
+        const persona = personaFor(playerId);
+        const entry: AgentEntry = {
+            agent: new BotAgent(playerId, params, persona, this.perception, this.shopZone),
+            interval: BASE_THINK_INTERVAL * persona.thinkJitter,
+        };
+        this.agents.set(playerId, entry);
         print(`[BOTS] agent added: player ${playerId} difficulty ${params.name}`);
+        // Late-seated bot (engine already running): give it a think timer now
+        // instead of waiting for a start() that already happened.
+        if (this.started) this.startAgentTimer(playerId, entry);
     }
 
     /** Starts all think timers. Idempotent. */
@@ -40,13 +54,16 @@ export class BotEngine {
             this.perception.updateTracks();
             return BASE_THINK_INTERVAL;
         });
-        for (const [playerId, agent] of this.agents) {
-            const interval = BASE_THINK_INTERVAL * personaFor(playerId).thinkJitter;
-            Timers.CreateTimer(interval + 0.01 * playerId, () => {
-                agent.think();
-                return interval;
-            });
+        for (const [playerId, entry] of this.agents) {
+            this.startAgentTimer(playerId, entry);
         }
         print(`[BOTS] engine started: ${this.agents.size} agent(s)`);
+    }
+
+    private startAgentTimer(playerId: PlayerID, entry: AgentEntry): void {
+        Timers.CreateTimer(entry.interval + 0.01 * playerId, () => {
+            entry.agent.think();
+            return entry.interval;
+        });
     }
 }
