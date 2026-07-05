@@ -29,6 +29,52 @@ Terrain generation = computing `verticesHeight` + `verticesWater` from
 `arena.json` radii. `spike_terrain.py` does exactly this (plateau=2, rim=3,
 moat water minus ramp arcs).
 
+## Build pipeline (proven green end-to-end, 2026-07-05)
+
+Full run, seed → terrain-painted vmap → playable vpk:
+
+```bash
+mapgen/genmap.py --seed mapgen/seed/seed.vmap.txt --out mapgen/out_terrain.vmap.txt \
+  --spawns 10 --radius 3000 --terrain
+```
+
+paints `verticesHeight` (plateau level 2, rim level 3) + `verticesWater`
+(moat minus the 5 dry ramps) from `mapgen/arena.json`, and places the
+10-spawn ring, in one pass. On the VM, `scripts/vm-buildmap.ps1` runs that
+same genmap step, then `dmxconvert` (kv2 → binary, into
+`content/maps/archer_wars.vmap`), then `resourcecompiler` →
+`game/dota_addons/archer_wars/maps/archer_wars.vpk` (last verified run:
+53 compiled / 0 failed, ~4.7MB).
+
+- **Flat-map backup**: `vm-buildmap.ps1` copies the original flat
+  `archer_wars.vmap` to `content/maps/archer_wars_flat_backup.vmap` the
+  *first* time it runs (skipped if the backup already exists). This is a
+  VM-side file only — never committed.
+- **VM prereqs**: `python3` via chocolatey (`choco install python3 -y`,
+  installed 2026-07-05); `dmxconvert.exe` / `resourcecompiler.exe` ship
+  with Dota at `game\bin\win64` — no separate install.
+- **Map-artifact convention**: compiled `.vmap`/`.vpk` stay VM-only and are
+  never committed (matches the pre-existing convention — this repo never
+  committed a compiled map). Mac playtesting of terrain requires either
+  pulling the compiled vpk from the VM (see
+  `docs/runbooks/local-mac-sync.md`) or playtesting on the VM directly.
+
+### Balance-change workflow
+
+Arena geometry lives in `src/vscripts/lib/arenaManifest.ts`, not
+`arena.json` — the JSON is a generated export, not a hand-edited source.
+
+1. Edit `ARENA` in `src/vscripts/lib/arenaManifest.ts`.
+2. `bun run test` — boundary-pin tests force a conscious update of any
+   dependent expectations.
+3. `bun run export:arena` — regenerates `mapgen/arena.json`; CI's
+   drift-guard requires the committed JSON to stay in sync with the TS
+   source.
+4. Sync the updated `mapgen/` files to the VM (see
+   `docs/runbooks/local-mac-sync.md` step 1 for the repo-sync pattern).
+5. Run `scripts/vm-buildmap.ps1` on the VM to repaint + recompile the map.
+6. Run the `aw_smoke` scheduled task to validate the new geometry in-game.
+
 ## Historical: fixture mode (pre-E1)
 
 `seed/fixture.vmap.txt` is the minimal hand-written kv2 vmap this lane used
@@ -86,3 +132,9 @@ Output is NOT byte-faithful to the seed, but every blocking drift is FIXED
 4. **Float formatting**: `"0 0 256"` → `"0.0 0.0 256.0"` — harmless.
 5. **`$prefix_element$` thumbnail**: dropped on re-emit (asset preview JPEG,
    ~4MB) — harmless, editor-only cosmetics.
+6. **`qangle` for generated entities** — FIXED: Source 2's kv2 parser only
+   accepts type `"qangle"` for `CMapEntity.angles`; the plain `"angle"` type
+   (an element type in this schema) makes `dmxconvert` abort with
+   "Expecting '{'" when it hits a generated spawn's angle line. `genmap.py`
+   emits `datamodel.QAngle(...)` for every generated `info_player_start_dota`
+   for this reason (see `make_spawn`).

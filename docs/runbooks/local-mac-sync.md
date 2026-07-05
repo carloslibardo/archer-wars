@@ -87,6 +87,21 @@ console (`\``) → `dota_launch_custom_game archer_wars archer_wars`
 **If a stale Workshop copy of the addon is subscribed, it shadows the local
 dir** — unsubscribe from the Workshop item before testing local builds.
 
+## Terrain map only (lighter than a full sync)
+
+If only `mapgen/arena.json` (or spawn geometry) changed and `scripts/vm-buildmap.ps1`
+has already been run on the VM, the recompiled vpk can be pulled directly
+instead of the full stage/zip/rsync dance above:
+
+```bash
+scp -P 2222 -i <key> \
+  "builder@localhost:C:/steamcmd/steamapps/common/dota 2 beta/game/dota_addons/archer_wars/maps/archer_wars.vpk" \
+  "$HOME/Library/Application Support/Steam/steamapps/common/dota 2 beta/game/dota_addons/archer_wars/maps/archer_wars.vpk"
+```
+
+This only refreshes the map — panorama/Lua changes still need the full sync
+(steps 1–5) or their own targeted resource-compile + copy.
+
 ## Steam accounts (the eviction problem)
 
 One Steam account = one active game/tools session. Logging into Steam on the

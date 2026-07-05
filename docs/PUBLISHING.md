@@ -16,6 +16,14 @@ For a Dota 2 custom game, publishing is two steps done by the Workshop Tools:
 Valve ships **no headless/CLI publish** — only the in-tool GUI "Publish" button
 drives both steps. That is the ceiling on automation (see below).
 
+## Terrain must be baked before every publish
+
+The compiled map (`.vmap`/`.vpk`) is never committed — it's a VM-only build
+artifact (see `mapgen/NOTES.md`). Run `scripts/vm-buildmap.ps1` on the VM
+**before** `scripts/publish.ps1` or the GUI Publish flow; otherwise the
+published Workshop item cooks whatever map is currently sitting in
+`content/maps/archer_wars.vmap`, which may still be the flat pre-terrain map.
+
 ## Prerequisites (one-time, Windows only)
 
 - Windows with **Dota 2 + Workshop Tools** installed (multi-GB; the tools are a

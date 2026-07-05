@@ -26,7 +26,7 @@ CI (`.github/workflows/ci.yml`) runs typecheck + build + vitest on every push/PR
 | `src/vscripts/lib/` | Pure helpers (unit-testable; tests in `lib/__tests__/`) |
 | `src/panorama/` | UI TS → compiles to `content/panorama/scripts/custom_game/` |
 | `game/`, `content/` | Dota addon dirs (KV files, maps). Compiled Lua/JS here is **gitignored** |
-| `mapgen/` | Python vmap transformer (radial FFA spawn ring) |
+| `mapgen/` | Python vmap transformer (radial FFA spawn ring + arena terrain/water painting) |
 | `scripts/` | install/launch/publish + GCP VM control (`vm.sh`, `vm-smoke.ps1`) |
 | `infra/` | Windows VM startup provisioning |
 | `docs/superpowers/` | SDD ledger: design specs + implementation plans per feature |
