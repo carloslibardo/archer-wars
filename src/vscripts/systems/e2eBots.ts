@@ -79,12 +79,34 @@ export class E2EBots {
         // default archer; we then exercise the real class-select path by
         // auto-picking a random archer for each fake client.
         SendToServerConsole("dota_bot_populate");
+        // DIAGNOSTIC PROBE (remove after root-cause): spawn a plain base hero
+        // and a custom hero directly, log entindexes. Discriminates spawn
+        // mechanism (both fail) vs custom-hero definition (only custom fails).
+        Timers.CreateTimer(4, () => this.spawnProbe());
         // Give the engine a few seconds to seat bots + spawn heroes.
         // Separate timers: class assignment is one-shot; the drive loop
         // reschedules itself by RETURNING think()'s value (1) — swallowing
         // that return runs the loop exactly once.
         Timers.CreateTimer(5, () => this.assignClasses());
         Timers.CreateTimer(6, () => this.think());
+    }
+
+    /** DIAGNOSTIC PROBE — remove after root-cause. */
+    private spawnProbe(): void {
+        const at = Vector(0, 0, 128);
+        for (const name of ["npc_dota_hero_windrunner", "npc_dota_hero_windrunner_custom"]) {
+            let ent: CDOTA_BaseNPC | undefined;
+            try {
+                ent = CreateUnitByName(name, at, true, undefined, undefined, DotaTeam.GOODGUYS);
+            } catch (e) {
+                print(`[PROBE] CreateUnitByName('${name}') THREW: ${e}`);
+                continue;
+            }
+            const idx = ent ? ent.GetEntityIndex() : -1;
+            const real = ent ? ent.IsRealHero() : false;
+            print(`[PROBE] CreateUnitByName('${name}') -> entindex=${idx} isRealHero=${real}`);
+            if (ent) ent.RemoveSelf();
+        }
     }
 
     private seatedCount(): number {
