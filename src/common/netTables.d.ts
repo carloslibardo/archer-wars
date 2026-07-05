@@ -28,6 +28,26 @@ interface CustomNetTableDeclarations {
      * raced the event in the headless smoke).
      */
     archer_wars_class: Record<string, { heroName: string }>;
+
+    /**
+     * Player id (stringified) -> cross-match profile, written by
+     * `systems/progression.ts#fetchProfiles` once the backend answers.
+     * Absent key = zeroed Wood profile (backend down or bot).
+     */
+    archer_wars_progress: Record<
+        string,
+        { steamId: string; tier: string; lifetimeKills: number; wins: number; unlocks: Record<string, 1> }
+    >;
+
+    /**
+     * Player id (stringified) -> post-match progression delta, written by
+     * `systems/progression.ts#reportMatch` at POST_GAME. Consumed by the
+     * end screen ("+N kills -> X/Y to <tier>").
+     */
+    archer_wars_progress_result: Record<
+        string,
+        { killsDelta: number; lifetimeKills: number; tier: string; tierUp: 0 | 1; nextTierName: string; nextTierAt: number }
+    >;
 }
 
 interface ShopCatalogEntry {

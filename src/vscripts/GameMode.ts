@@ -3,6 +3,7 @@ import { ScoreTracker } from "./lib/score";
 import { SHOP_ITEMS } from "./lib/itemCatalog";
 import { HeroPick, ALLOWED_ARCHER_HEROES } from "./systems/heroPick";
 import { ClassSelect } from "./systems/classSelect";
+import { Progression } from "./systems/progression";
 import { ShopZone } from "./systems/shopZone";
 import { ShopPurchaseGuard } from "./systems/shopPurchaseGuard";
 import { ShopPurchase } from "./systems/shopPurchase";
@@ -64,7 +65,9 @@ export class GameMode {
     private shopZone = new ShopZone();
     private shopPurchaseGuard = new ShopPurchaseGuard(this.shopZone);
     private shopPurchase = new ShopPurchase(this.shopZone);
-    private classSelect = new ClassSelect();
+    // field order matters: score exists before progression, progression before classSelect
+    private progression = new Progression(this.score);
+    private classSelect = new ClassSelect(this.progression);
     private e2eBots = new E2EBots(this.classSelect);
 
     public static Precache(this: void, context: CScriptPrecacheContext) {
@@ -167,7 +170,11 @@ export class GameMode {
 
         // Engage the headless bot harness once the match is live (tools + e2e only).
         if (state === GameState.GAME_IN_PROGRESS) {
+            this.progression.fetchProfiles();
             this.e2eBots.start();
+        }
+        if (state === GameState.POST_GAME) {
+            this.progression.reportMatch();
         }
     }
 

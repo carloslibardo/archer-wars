@@ -4,4 +4,6 @@
 	"2"		"archer_wars_shop"
 	"3"		"archer_wars_shop_catalog"
 	"4"		"archer_wars_class"
+	"5"		"archer_wars_progress"
+	"6"		"archer_wars_progress_result"
 }
