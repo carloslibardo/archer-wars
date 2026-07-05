@@ -14,3 +14,9 @@ jobs:
       - run: bunx tsc --noEmit -p src/panorama/tsconfig.json
       - run: bun run build
       - run: bunx vitest run --passWithNoTests
+      # arena.json is the hand-consumed terrain-generator contract — fail if a
+      # balance-knob edit to ARENA left the committed JSON stale.
+      - name: arena.json in sync with ARENA manifest
+        run: |
+          bun run export:arena
+          git diff --exit-code mapgen/arena.json
