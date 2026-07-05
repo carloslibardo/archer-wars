@@ -100,4 +100,70 @@
 		"MovementSpeed"			"290"
 		"AttributePrimary"		"DOTA_ATTRIBUTE_AGILITY"
 	}
+
+	//=================================================================================================================
+	// Ranger — Bronze unlock (design spec §3): wide-fan volley archer
+	//=================================================================================================================
+	"npc_dota_hero_ranger_custom"
+	{
+		"override_hero"			"npc_dota_hero_hoodwink"
+		"Ability1"				"archer_arrow"
+		"Ability2"				"archer_spread_shot_volley"
+		"Ability3"				"archer_locate"
+		"Ability4"				"archer_fade"
+		"Ability5"				"archer_scout_bird"
+		"Ability6"				"archer_holy_arrow"
+		"AttackDamageMin"		"1"
+		"AttackDamageMax"		"1"
+		"StatusHealth"			"480"
+		"StatusHealthRegen"		"5.0"
+		"StatusMana"			"100"
+		"StatusManaRegen"		"10.0"
+		"MovementSpeed"			"290"
+		"AttributePrimary"		"DOTA_ATTRIBUTE_AGILITY"
+	}
+
+	//=================================================================================================================
+	// Trapper — Gold unlock (design spec §3): mine-field control archer
+	//=================================================================================================================
+	"npc_dota_hero_trapper_custom"
+	{
+		"override_hero"			"npc_dota_hero_clinkz"
+		"Ability1"				"archer_arrow"
+		"Ability2"				"archer_explosive_arrow"
+		"Ability3"				"archer_locate"
+		"Ability4"				"archer_fade"
+		"Ability5"				"archer_detonate"
+		"Ability6"				"archer_grapple_volley"
+		"AttackDamageMin"		"1"
+		"AttackDamageMax"		"1"
+		"StatusHealth"			"480"
+		"StatusHealthRegen"		"5.0"
+		"StatusMana"			"100"
+		"StatusManaRegen"		"10.0"
+		"MovementSpeed"			"290"
+		"AttributePrimary"		"DOTA_ATTRIBUTE_AGILITY"
+	}
+
+	//=================================================================================================================
+	// Deadeye — Diamond unlock (design spec §3): extreme-range sniper archer
+	//=================================================================================================================
+	"npc_dota_hero_deadeye_custom"
+	{
+		"override_hero"			"npc_dota_hero_sniper"
+		"Ability1"				"archer_arrow"
+		"Ability2"				"archer_sniper_shot_deadeye"
+		"Ability3"				"archer_locate"
+		"Ability4"				"archer_fade"
+		"Ability5"				"archer_scout_bird"
+		"Ability6"				"archer_holy_arrow"
+		"AttackDamageMin"		"1"
+		"AttackDamageMax"		"1"
+		"StatusHealth"			"480"
+		"StatusHealthRegen"		"5.0"
+		"StatusMana"			"100"
+		"StatusManaRegen"		"10.0"
+		"MovementSpeed"			"290"
+		"AttributePrimary"		"DOTA_ATTRIBUTE_AGILITY"
+	}
 }
