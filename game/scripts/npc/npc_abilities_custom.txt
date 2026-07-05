@@ -13,16 +13,19 @@
 		"AbilityUnitTargetTeam"			"DOTA_UNIT_TARGET_TEAM_ENEMY"
 		"AbilityUnitTargetType"			"DOTA_UNIT_TARGET_HERO"
 		"AbilityTextureName"			"windrunner_powershot"
-		"AbilityCastRange"				"1500"
+		"AbilityCastRange"				"1500 1600 1700 1800"
 		"AbilityCastPoint"				"0.2"
-		"AbilityCooldown"				"1.5"
+		"AbilityCooldown"				"1.5 1.4 1.3 1.2"
 		"AbilityManaCost"				"0"
 		"MaxLevel"						"4"
 		"AbilityValues"
 		{
-			"damage"					"150 250 350 450"
+			// Utility-weighted leveling (in-match leveling design): damage ramp
+			// flattened 3x -> 2.4x; the level budget also buys range + fire rate
+			// so out-leveling widens the skill gap without one-shotting.
+			"damage"					"150 220 290 360"
 			"speed"						"1800"
-			"range"						"1500"
+			"range"						"1500 1600 1700 1800"
 		}
 	}
 

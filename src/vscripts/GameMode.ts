@@ -8,6 +8,7 @@ import { ShopZone } from "./systems/shopZone";
 import { ShopPurchaseGuard } from "./systems/shopPurchaseGuard";
 import { ShopPurchase } from "./systems/shopPurchase";
 import { Comeback } from "./systems/comeback";
+import { AutoLevel } from "./systems/autoLevel";
 import { handleDeathDrops } from "./systems/deathDrops";
 import { E2EBots, e2eEnabled, e2eKillTarget } from "./systems/e2eBots";
 
@@ -69,6 +70,11 @@ declare global {
 
 const KILLS_TO_WIN = 20;
 const RESPAWN_SECONDS = 3;
+// Explicit kill reward (design: in-match leveling doc). No passive gold and no
+// death-loss in this mode, so the shop economy + hero leveling are funded here
+// rather than relying on Dota's implicit, untuned default hero bounty.
+const KILL_BOUNTY_GOLD = 150;
+const KILL_BOUNTY_XP = 120;
 const FFA_TEAMS = [
     DotaTeam.GOODGUYS, DotaTeam.BADGUYS,
     DotaTeam.CUSTOM_1, DotaTeam.CUSTOM_2, DotaTeam.CUSTOM_3, DotaTeam.CUSTOM_4,
@@ -87,6 +93,7 @@ export class GameMode {
     // field order matters: score exists before progression, progression before classSelect
     private progression = new Progression(this.score);
     private classSelect = new ClassSelect(this.progression);
+    private autoLevel = new AutoLevel();
     private e2eBots = new E2EBots(this.classSelect);
 
     public static Precache(this: void, context: CScriptPrecacheContext) {
@@ -239,6 +246,14 @@ export class GameMode {
         const attacker = EntIndexToHScript(event.entindex_attacker) as CDOTA_BaseNPC | undefined;
         const owner = attacker?.GetPlayerOwnerID();
         if (owner === undefined || owner === -1 || owner === killed.GetPlayerOwnerID()) return; // no self-kill credit
+
+        // Fund the shop economy + hero leveling explicitly (see KILL_BOUNTY_* /
+        // in-match leveling design). XP drives the auto-level system; gold the shop.
+        PlayerResource.ModifyGold(owner, KILL_BOUNTY_GOLD, true, ModifyGoldReason.UNSPECIFIED);
+        if (attacker?.IsRealHero()) {
+            attacker.AddExperience(KILL_BOUNTY_XP, ModifyXpReason.HERO_KILL, false, true, 0);
+        }
+
         const { total, hasWon } = this.score.recordKill(owner);
         CustomNetTables.SetTableValue("archer_wars_score", tostring(owner), { kills: total });
         if (e2eEnabled()) {
