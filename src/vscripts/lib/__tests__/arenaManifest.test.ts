@@ -93,3 +93,31 @@ describe("arrow vs terrain", () => {
     expect(dry).toEqual({ speed: 1000, distance: 500 });
   });
 });
+
+describe("arena.json export contract", () => {
+  it("ARENA exposes the fields the terrain generator consumes", () => {
+    expect(ARENA.plateau.radius).toBeGreaterThan(0);
+    expect(ARENA.moat.outer).toBeGreaterThan(ARENA.moat.inner);
+    expect(ARENA.rim.outer).toBeGreaterThan(ARENA.rim.inner);
+    expect(ARENA.ramps.count).toBeGreaterThanOrEqual(1);
+    expect(ARENA.spawnRadius).toBeGreaterThan(ARENA.moat.outer);
+    expect(ARENA.spawnRadius).toBeLessThan(ARENA.rim.inner);
+  });
+
+  // Boundary-pinning: later tasks AND the Python generator inherit these exact
+  // radii as ground truth, so pin each seam. Probe just inside each band with an
+  // off-ramp angle (angle 0 is a dry ramp corridor) so ramps don't mask water.
+  it("pins the exact zone boundary radii", () => {
+    const off = (2 * Math.PI) / ARENA.ramps.count / 2;
+    const at = (r: number): [number, number] => [r * Math.cos(off), r * Math.sin(off)];
+    const eps = 1;
+    expect(zoneAt(at(ARENA.plateau.radius - eps))).toBe("plateau");                  // 1399
+    expect(zoneAt(at(ARENA.plateau.radius + eps))).toBe("cliff");                    // 1401
+    expect(zoneAt(at(ARENA.plateau.radius + ARENA.plateau.cliffBand + eps))).toBe("field"); // 1601
+    expect(zoneAt(at(ARENA.moat.inner + eps))).toBe("deep");                         // 1901
+    expect(zoneAt(at(ARENA.moat.outer - ARENA.moat.shallowBand + eps))).toBe("shallow"); // 2251
+    expect(zoneAt(at(ARENA.moat.outer + eps))).toBe("field");                        // 2501
+    expect(zoneAt(at(ARENA.rim.inner + eps))).toBe("rim");                           // 3201
+    expect(zoneAt(at(ARENA.rim.outer + eps))).toBe("field");                         // 3601 (outside)
+  });
+});

@@ -1,0 +1,41 @@
+{
+  "center": [
+    0,
+    0
+  ],
+  "spawnRadius": 3000,
+  "rim": {
+    "inner": 3200,
+    "outer": 3600,
+    "z": 600,
+    "blocking": true
+  },
+  "field": {
+    "z": 128
+  },
+  "moat": {
+    "inner": 1900,
+    "outer": 2500,
+    "bedZ": -80,
+    "shallowBand": 250
+  },
+  "plateau": {
+    "radius": 1400,
+    "z": 320,
+    "cliffBand": 200
+  },
+  "ramps": {
+    "count": 5,
+    "width": 400
+  },
+  "river": {
+    "flow": "cw",
+    "currentSpeed": 110
+  },
+  "slow": {
+    "shallowPct": 30
+  },
+  "projectile": {
+    "waterSpeedPct": 60
+  }
+}
