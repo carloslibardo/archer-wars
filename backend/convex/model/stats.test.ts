@@ -70,6 +70,6 @@ describe("profileFor", () => {
         const stored: StoredPlayer = { steamId: "s", name: "n", lifetimeKills: 210, wins: 4, matches: 9, score: 250 };
         const p = profileFor("s", stored);
         expect(p.tier).toBe("Gold");
-        expect(p.unlockedClasses.sort()).toEqual(["npc_dota_hero_ranger_custom", "npc_dota_hero_trapper_custom"]);
+        expect(p.unlockedClasses.sort()).toEqual(["npc_dota_hero_hoodwink", "npc_dota_hero_medusa"]);
     });
 });

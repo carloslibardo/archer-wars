@@ -74,11 +74,17 @@ export class E2EBots {
     }
 
     private populateAndDrive(): void {
-        // Bots seat as real players (PlayerIDs assigned), so entity_killed
-        // credit resolves. SetCustomGameForceHero spawns them all as the
-        // default archer; we then exercise the real class-select path by
-        // auto-picking a random archer for each fake client.
-        SendToServerConsole("dota_bot_populate");
+        // Seat fake clients into the empty FFA slots. We use
+        // `dota_create_fake_clients`, NOT `dota_bot_populate`: the latter spins
+        // up Dota's lane-bot AI + nav pathing, which hard-crashes the tools
+        // client in this laneless 10-team FFA map (verified live 2026-07-05 —
+        // process exits mid-frame at GAME_IN_PROGRESS with no Lua traceback).
+        // Fake clients skip all bot AI: they seat as real PlayerIDs (so
+        // entity_killed credit resolves), SetCustomGameForceHero spawns them
+        // all as the default archer, and OUR think() loop below drives them —
+        // no engine bot AI is ever involved. We then exercise the real
+        // class-select path by auto-picking a random archer for each.
+        SendToServerConsole("dota_create_fake_clients");
         // Give the engine a few seconds to seat bots + spawn heroes.
         // Separate timers: class assignment is one-shot; the drive loop
         // reschedules itself by RETURNING think()'s value (1) — swallowing
