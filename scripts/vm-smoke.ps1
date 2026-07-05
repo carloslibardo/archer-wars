@@ -131,6 +131,22 @@ if (Test-Path $log) {
 
   "--- GAMERULES STATE ---" | Add-Content $result
   ($lines | Select-String -Pattern "entering state 'DOTA_GAMERULES" | ForEach-Object { $_.Line }) | Add-Content $result
+
+  # Terrain layer: no modifier/zone script errors, and the e2e match still reaches a winner
+  # (bots aren't stuck in water/ramps). $lines already holds the parsed console.log content
+  # from Get-Content above, so it's joined back into one blob for the same substring checks
+  # the brief specifies. This is the first hard-failure (throw) gate in this script — prior
+  # sections only log evidence to $result for human/agent review — added deliberately so a
+  # terrain regression fails the run instead of silently passing.
+  "--- TERRAIN ASSERTIONS ---" | Add-Content $result
+  $logText = $lines -join "`n"
+  if ($logText -match "modifier_terrain_tracker|modifier_in_water|modifier_high_ground" -and $logText -match "Script Error") {
+    throw "Terrain modifier script error detected in console.log"
+  }
+  if ($logText -notmatch "\[E2E\]") {
+    throw "E2E win marker missing — bots may be stuck (check river/ramp pathing)"
+  }
+  "terrain assertions passed" | Add-Content $result
 } else {
   "NO console.log produced (launch may have failed)" | Add-Content $result
 }
