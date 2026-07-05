@@ -92,6 +92,33 @@
                     <Label class="ClassSelect__Name" text="Demolitionist" hittest="false" />
                     <Label class="ClassSelect__Blurb" text="Explosive Arrow mines + remote Detonate. Holy Arrow comet ultimate." hittest="false" />
                 </Panel>
+                <Panel id="ClassCardRanger" class="ClassSelect__Card ClassSelect__Card_Tier" hittest="true">
+                    <DOTAHeroImage class="ClassSelect__Portrait" heroname="npc_dota_hero_hoodwink" heroimagestyle="landscape" hittest="false" />
+                    <Label class="ClassSelect__Name" text="Ranger" hittest="false" />
+                    <Label class="ClassSelect__Blurb" text="Volley — wide fan of arrows. Scout Bird recon. Holy Arrow comet ultimate." hittest="false" />
+                    <Panel class="ClassSelect__LockOverlay" hittest="false">
+                        <Label class="ClassSelect__LockText" text="Unlock at Bronze — 25 lifetime kills" hittest="false" />
+                        <Label id="ClassCardRangerProgress" class="ClassSelect__LockProgress" text="" hittest="false" />
+                    </Panel>
+                </Panel>
+                <Panel id="ClassCardTrapper" class="ClassSelect__Card ClassSelect__Card_Tier" hittest="true">
+                    <DOTAHeroImage class="ClassSelect__Portrait" heroname="npc_dota_hero_clinkz" heroimagestyle="landscape" hittest="false" />
+                    <Label class="ClassSelect__Name" text="Trapper" hittest="false" />
+                    <Label class="ClassSelect__Blurb" text="Mine fields + remote Detonate + Grapple Volley. Area-denial archer." hittest="false" />
+                    <Panel class="ClassSelect__LockOverlay" hittest="false">
+                        <Label class="ClassSelect__LockText" text="Unlock at Gold — 200 lifetime kills" hittest="false" />
+                        <Label id="ClassCardTrapperProgress" class="ClassSelect__LockProgress" text="" hittest="false" />
+                    </Panel>
+                </Panel>
+                <Panel id="ClassCardDeadeye" class="ClassSelect__Card ClassSelect__Card_Tier" hittest="true">
+                    <DOTAHeroImage class="ClassSelect__Portrait" heroname="npc_dota_hero_sniper" heroimagestyle="landscape" hittest="false" />
+                    <Label class="ClassSelect__Name" text="Deadeye" hittest="false" />
+                    <Label class="ClassSelect__Blurb" text="Extreme-range arrow — strike from beyond the fog. Diamond-tier marksman." hittest="false" />
+                    <Panel class="ClassSelect__LockOverlay" hittest="false">
+                        <Label class="ClassSelect__LockText" text="Unlock at Diamond — 500 lifetime kills" hittest="false" />
+                        <Label id="ClassCardDeadeyeProgress" class="ClassSelect__LockProgress" text="" hittest="false" />
+                    </Panel>
+                </Panel>
             </Panel>
             <Label class="ClassSelect__Hint" text="Click a card to lock in your archer." hittest="false" />
         </Panel>
