@@ -47,23 +47,44 @@ $args = @(
 )
 $proc = Start-Process -FilePath (Join-Path $win64 "dota2.exe") -ArgumentList $args -PassThru
 
-# Keep the GAME window (SDL_app) in the foreground: tools mode also opens the
-# Asset Browser, which otherwise sits on top and is all the recording sees.
+# Keep the GAME window in the foreground: tools mode also opens the Asset
+# Browser, which otherwise sits on top and is all the recording sees. The
+# game window class is NOT "SDL_app" on Windows (FindWindowW by class returns
+# 0 — verified run 5), so find both windows by TITLE: minimize "Asset
+# Browser", pin "Dota 2" topmost.
 Add-Type @"
 using System;
 using System.Runtime.InteropServices;
 public static class AWWin {
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
-  [DllImport("user32.dll")] public static extern IntPtr FindWindowW(string cls, string title);
+  // CharSet.Unicode is REQUIRED: default ANSI marshaling silently breaks the
+  // W-suffixed API (title never matches, returns 0 — verified run 6).
+  [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern IntPtr FindWindowW(string cls, string title);
+  [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hWnd, int cmd);
+  [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr hWnd, IntPtr after, int x, int y, int w, int h, uint flags);
 }
 "@
+$HWND_TOPMOST = [IntPtr](-1)
+$SWP_NOSIZE_NOMOVE = 0x0003
+$SW_MINIMIZE = 6
 
 $elapsed = 0
 while ($elapsed -lt $LoadSeconds) {
   Start-Sleep -Seconds 20
   $elapsed += 20
-  $hwnd = [AWWin]::FindWindowW("SDL_app", $null)
-  if ($hwnd -ne [IntPtr]::Zero) { [AWWin]::SetForegroundWindow($hwnd) | Out-Null }
+  $ab = [AWWin]::FindWindowW($null, "Asset Browser")
+  if ($ab -ne [IntPtr]::Zero) { [AWWin]::ShowWindow($ab, $SW_MINIMIZE) | Out-Null }
+  $game = [AWWin]::FindWindowW($null, "Dota 2")
+  if ($game -eq [IntPtr]::Zero) {
+    # fallback: the game window is dota2.exe's main window
+    $p = Get-Process dota2 -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1
+    if ($p) { $game = $p.MainWindowHandle }
+  }
+  if ($game -ne [IntPtr]::Zero) {
+    [AWWin]::SetWindowPos($game, $HWND_TOPMOST, 0, 0, 0, 0, $SWP_NOSIZE_NOMOVE) | Out-Null
+    [AWWin]::SetForegroundWindow($game) | Out-Null
+  }
+  if ($elapsed -eq 60) { "window push t60: ab=$ab game=$game" | Add-Content $result }
 }
 "process alive at kill: $(-not $proc.HasExited)" | Add-Content $result
 if (-not $proc.HasExited) { Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue }
