@@ -51,6 +51,7 @@ describe("river flow", () => {
 
   it("pushes tangentially (clockwise) at current speed, only in water", () => {
     expect(currentVectorAt([1750, 0])).toEqual([0, 0]);              // inner field ring: no flow
+    expect(currentVectorAt([2100, 0])).toEqual([0, 0]); // on ramp 0 (angle 0), inside moat band → dry
     const shallow = atOff(2400);
     const cur = currentVectorAt(shallow);
     expect(Math.hypot(...cur)).toBeCloseTo(ARENA.river.currentSpeed);           // full current speed

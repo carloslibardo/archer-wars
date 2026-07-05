@@ -95,7 +95,8 @@ export function currentVectorAt(p: Vec2): Vec2 {
 
 /** Samples a straight segment; true if any sample is in the moat. */
 export function segmentCrossesWater(a: Vec2, b: Vec2): boolean {
-  const steps = 24;
+  const len = Math.sqrt((b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2);
+  const steps = Math.max(24, Math.ceil(len / 50));
   for (let i = 0; i <= steps; i++) {
     const t = i / steps;
     const p: Vec2 = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
