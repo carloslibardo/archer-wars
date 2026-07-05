@@ -63,3 +63,19 @@
     font-weight: bold;
     horizontal-align: right;
 }
+
+.Killboard__TierBadge {
+    width: 18px;
+    height: 18px;
+    margin-left: 4px;
+    text-align: center;
+    font-size: 12px;
+    font-weight: bold;
+    border-radius: 9px;
+    color: #111111;
+}
+.Killboard__TierBadge_Wood { background-color: #8d6e63; }
+.Killboard__TierBadge_Bronze { background-color: #cd7f32; }
+.Killboard__TierBadge_Silver { background-color: #c0c0c0; }
+.Killboard__TierBadge_Gold { background-color: #e8c15a; }
+.Killboard__TierBadge_Diamond { background-color: #7fd4ff; }

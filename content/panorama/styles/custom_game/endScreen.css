@@ -24,3 +24,10 @@
     color: #e6e6e6;
     font-size: 22px;
 }
+
+.EndScreen__Progress {
+    horizontal-align: center;
+    margin-top: 14px;
+    color: #e8c15a;
+    font-size: 22px;
+}
