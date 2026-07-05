@@ -1,0 +1,346 @@
+import { heroForPlayer } from "../lib/heroResolve";
+import { canPurchase } from "../lib/shopEligibility";
+import { explosiveChargeRegistry } from "../lib/explosiveChargeRegistrySingleton";
+import { ShopZone } from "../systems/shopZone";
+import { applyAimError, interceptPoint } from "./aim";
+import { DifficultyParams } from "./difficulty";
+import { DodgeAssessment, assessThreat, mostUrgent } from "./dodge";
+import { AbilityState, CastPlan, adviseKit } from "./kits/kitAdvisor";
+import { BotSnapshot, EnemyInfo, Perception } from "./perception";
+import { BotPersona } from "./persona";
+import { nextPurchase, shouldShop } from "./shopBrain";
+import { selectTarget } from "./targetSelect";
+import { Vec2, add, dist, len, normalize, rotate, scale, sub, vec } from "./vec";
+
+/**
+ * One bot = one BotAgent (design spec §FSM states): a reflex layer that can
+ * interrupt with a dodge/Fade, then a macro FSM (HUNT/ENGAGE/RETREAT/SHOP).
+ * All decisions delegate to the pure, tested modules; this file only
+ * translates snapshots in and hero orders out.
+ */
+type BotState = "hunt" | "engage" | "retreat" | "shop";
+
+const ENGAGE_BAND = 900;
+const SNIPER_BAND = 1400;
+const SNIPER_HERO = "npc_dota_hero_mirana"; // Sniper class overrides base mirana in place
+const DODGE_LOCK_SECONDS = 0.4;
+const WAYPOINT_REACHED = 200;
+const WAYPOINT_TIMEOUT_SECONDS = 5;
+const HUNT_RANGE = 2500;
+const ORBIT_STEP_RADIANS = 0.45;
+const CLUSTER_RADIUS = 350;
+const DETONATE_NEAR_TARGET = 300;
+const KIT_ABILITY_NAMES = [
+    "archer_spread_shot",
+    "archer_sniper_shot",
+    "archer_hook",
+    "archer_explosive_arrow",
+    "archer_detonate",
+    "archer_holy_arrow",
+    "archer_scout_bird",
+];
+
+export class BotAgent {
+    public params: DifficultyParams;
+    private state: BotState = "hunt";
+    private currentTargetId?: PlayerID;
+    private dodgeLockUntil = 0;
+    private holdFireUntil = 0;
+    private waypoint?: Vec2;
+    private waypointSetAt = 0;
+    private lastSeenEnemyPos?: Vec2;
+    /** One-shot beeline home after respawn, set while dead (think()'s dead-bot branch). */
+    private shopOnRespawn = false;
+
+    constructor(
+        public readonly playerId: PlayerID,
+        params: DifficultyParams,
+        private readonly persona: BotPersona,
+        private readonly perception: Perception,
+        private readonly shopZone: ShopZone,
+        private readonly rng: () => number = () => RandomFloat(0, 1),
+    ) {
+        this.params = params;
+    }
+
+    think(): void {
+        const hero = heroForPlayer(this.playerId); // bots: assigned, not selected
+        if (!hero || hero.IsNull()) return; // respawn pending or class swap in flight
+        if (!hero.IsAlive()) {
+            // Dead bots tick only the SHOP brain (design spec §Error handling):
+            // queue a beeline-home the instant the next purchase is affordable.
+            if (
+                this.params.shoppingTier !== "none" &&
+                shouldShop(PlayerResource.GetGold(this.playerId), nextPurchase(this.ownedItems(hero), this.params.shoppingTier))
+            ) {
+                this.shopOnRespawn = true;
+            }
+            return;
+        }
+        const snap = this.perception.snapshotFor(
+            hero,
+            this.playerId,
+            this.params.reactionMs,
+            this.shopZone.isPlayerInside(this.playerId),
+        );
+
+        if (snap.now < this.dodgeLockUntil) return; // let the dodge order run
+        if (this.reflex(hero, snap)) return;
+
+        this.state = this.nextState(hero, snap);
+        this.tryLocate(hero, snap, this.state);
+        if (this.state === "engage") this.engage(hero, snap);
+        else if (this.state === "retreat") this.retreat(hero, snap);
+        else if (this.state === "shop") this.shop(hero, snap);
+        else this.hunt(hero, snap);
+    }
+
+    // ---- reflex layer -------------------------------------------------
+
+    private reflex(hero: CDOTA_BaseNPC_Hero, snap: BotSnapshot): boolean {
+        const assessments: DodgeAssessment[] = [];
+        for (const t of snap.threats) {
+            const a = assessThreat(t, snap.selfPos, snap.now);
+            if (a) assessments.push(a);
+        }
+        const urgent = mostUrgent(assessments);
+        if (!urgent) return false;
+
+        if (this.shouldFade(snap, assessments)) {
+            const fade = hero.FindAbilityByName("archer_fade");
+            if (fade && fade.IsFullyCastable()) {
+                hero.CastAbilityNoTarget(fade, this.playerId);
+                return true;
+            }
+        }
+
+        if (this.rng() >= this.params.dodgeChance) return false;
+        hero.MoveToPosition(this.groundVector(urgent.escape));
+        this.dodgeLockUntil = snap.now + DODGE_LOCK_SECONDS;
+        return true;
+    }
+
+    private shouldFade(snap: BotSnapshot, assessments: DodgeAssessment[]): boolean {
+        const rule = this.params.fadeRule;
+        if (rule === "never") return false;
+        if (rule === "lowHp") return snap.selfHpPct <= 0.35;
+        // bigThreat: a volley (2+ simultaneous threats) or an unescapable zone.
+        const big =
+            assessments.length >= 2 ||
+            assessments.some(a => a.record.kind === "zone" && a.timeToImpact < 0.3);
+        if (rule === "bigThreat") return big;
+        // optimal: also when the arrow is too close to outrun.
+        return big || assessments.some(a => a.timeToImpact < 0.25);
+    }
+
+    // ---- macro FSM -----------------------------------------------------
+
+    private nextState(hero: CDOTA_BaseNPC_Hero, snap: BotSnapshot): BotState {
+        let threshold = this.params.retreatHpPct;
+        if (this.params.dynamicRetreat && snap.enemies.length >= 2) {
+            threshold = Math.min(0.5, threshold + 0.1); // outnumbered → leave earlier
+        }
+        if (snap.selfHpPct <= threshold && snap.enemies.length > 0) return "retreat";
+
+        const next = nextPurchase(this.ownedItems(hero), this.params.shoppingTier);
+        if (this.shopOnRespawn) {
+            // Human-typical beeline to shop after respawn: bypass the
+            // no-enemies condition once, as long as it's still worth it.
+            if (shouldShop(snap.gold, next)) return "shop";
+            this.shopOnRespawn = false; // no longer affordable, or build complete
+        }
+        if (shouldShop(snap.gold, next) && (snap.enemies.length === 0 || snap.insideShopZone)) return "shop";
+
+        if (snap.enemies.length > 0) return "engage";
+        return "hunt";
+    }
+
+    private engage(hero: CDOTA_BaseNPC_Hero, snap: BotSnapshot): void {
+        const targetId = selectTarget(
+            snap.selfPos,
+            snap.enemies.map(e => ({ id: e.playerId, pos: e.pos, hpPct: e.hpPct })),
+            this.currentTargetId,
+        ) as PlayerID | undefined;
+        if (targetId === undefined) return this.hunt(hero, snap);
+
+        if (targetId !== this.currentTargetId) {
+            this.currentTargetId = targetId;
+            // Human target-switch pause: 200-400 ms of movement without firing.
+            this.holdFireUntil = snap.now + 0.2 + this.rng() * 0.2;
+        }
+        const enemy = snap.enemies.find(e => e.playerId === targetId);
+        if (!enemy) return;
+        this.lastSeenEnemyPos = enemy.pos;
+
+        this.orbit(hero, snap, enemy);
+        if (snap.now < this.holdFireUntil) return;
+
+        const plan = adviseKit(hero.GetUnitName(), this.kitContext(hero, snap, enemy), this.abilityStates(hero));
+        if (plan) return this.executeCast(hero, snap, plan);
+        this.fireArrow(hero, snap, enemy);
+    }
+
+    private retreat(hero: CDOTA_BaseNPC_Hero, snap: BotSnapshot): void {
+        this.currentTargetId = undefined;
+        let away = vec(0, 0);
+        for (const e of snap.enemies) away = add(away, normalize(sub(snap.selfPos, e.pos)));
+        hero.MoveToPosition(this.groundVector(add(snap.selfPos, scale(normalize(away), 600))));
+
+        if (this.params.fadeRule !== "never" && snap.selfHpPct <= 0.25) {
+            const fade = hero.FindAbilityByName("archer_fade");
+            if (fade && fade.IsFullyCastable()) hero.CastAbilityNoTarget(fade, this.playerId);
+        }
+        if (this.params.useItemActives) {
+            const burst = hero.FindItemInInventory("item_burst_gem");
+            if (burst && burst.IsFullyCastable()) hero.CastAbilityNoTarget(burst, this.playerId);
+        }
+        // Hard/Unfair kite: keep firing at the nearest chaser while fleeing.
+        if (this.params.kitTier >= 2 && snap.enemies.length > 0) {
+            this.fireArrow(hero, snap, snap.enemies[0]);
+        }
+    }
+
+    private shop(hero: CDOTA_BaseNPC_Hero, snap: BotSnapshot): void {
+        const next = nextPurchase(this.ownedItems(hero), this.params.shoppingTier);
+        if (!next) return this.hunt(hero, snap);
+        if (!snap.insideShopZone) {
+            if (snap.shopPos) hero.MoveToPosition(this.groundVector(snap.shopPos));
+            return;
+        }
+        // Same rule humans face (systems/shopPurchase.ts): in zone + enough gold.
+        if (canPurchase({ insideShopZone: true, gold: snap.gold, cost: next.cost })) {
+            PlayerResource.SpendGold(this.playerId, next.cost, ModifyGoldReason.PURCHASE_ITEM);
+            hero.AddItemByName(next.itemName);
+            this.shopOnRespawn = false;
+        }
+    }
+
+    private hunt(hero: CDOTA_BaseNPC_Hero, snap: BotSnapshot): void {
+        this.currentTargetId = undefined;
+
+        // Chase the last sighting first, then roam weighted-random waypoints.
+        if (this.lastSeenEnemyPos) {
+            if (dist(snap.selfPos, this.lastSeenEnemyPos) < WAYPOINT_REACHED) {
+                this.lastSeenEnemyPos = undefined;
+            } else {
+                hero.MoveToPosition(this.groundVector(this.lastSeenEnemyPos));
+                return;
+            }
+        }
+        // Re-roll on arrival OR on timeout — an unreachable point (arena
+        // geometry) must not park the bot there forever.
+        if (
+            !this.waypoint ||
+            dist(snap.selfPos, this.waypoint) < WAYPOINT_REACHED ||
+            snap.now - this.waypointSetAt > WAYPOINT_TIMEOUT_SECONDS
+        ) {
+            this.waypoint = vec((this.rng() * 2 - 1) * HUNT_RANGE, (this.rng() * 2 - 1) * HUNT_RANGE);
+            this.waypointSetAt = snap.now;
+        }
+        hero.MoveToPosition(this.groundVector(this.waypoint));
+    }
+
+    // ---- locate (shared across all states, see tryLocate rules) --------
+
+    /**
+     * Locate out of the hunt-only path: "hunting" tier casts on the resolved
+     * state, "offCooldown"/"noVisibleEnemy" apply regardless of state.
+     */
+    private tryLocate(hero: CDOTA_BaseNPC_Hero, snap: BotSnapshot, state: BotState): void {
+        const rule = this.params.locateRule;
+        let allowed: boolean;
+        if (rule === "never") allowed = false;
+        else if (rule === "noVisibleEnemy") allowed = snap.enemies.length === 0;
+        else if (rule === "hunting") allowed = state === "hunt";
+        else allowed = true; // offCooldown — cast whenever castable, any state
+        if (!allowed) return;
+
+        const locate = hero.FindAbilityByName("archer_locate");
+        if (locate && locate.IsFullyCastable()) hero.CastAbilityNoTarget(locate, this.playerId);
+    }
+
+    // ---- combat helpers ------------------------------------------------
+
+    /** Strafe-orbit: move to a point rotated around the target at the preferred band. */
+    private orbit(hero: CDOTA_BaseNPC_Hero, snap: BotSnapshot, enemy: EnemyInfo): void {
+        const band = hero.GetUnitName() === SNIPER_HERO ? SNIPER_BAND : ENGAGE_BAND;
+        // Clamp inside archer_arrow's 1500 cast range even for max-persona snipers.
+        const preferred = Math.min((band + this.persona.rangeOffset) * (2 - this.persona.aggression), 1350);
+        // Sniper Take Aim: hold still in band when nothing threatens.
+        if (
+            hero.GetUnitName() === SNIPER_HERO &&
+            snap.threats.length === 0 &&
+            Math.abs(enemy.distance - preferred) < 150
+        ) {
+            return;
+        }
+        const toSelf = normalize(sub(snap.selfPos, enemy.pos));
+        const dest = add(enemy.pos, scale(rotate(toSelf, ORBIT_STEP_RADIANS * this.persona.orbitDir), preferred));
+        hero.MoveToPosition(this.groundVector(dest));
+    }
+
+    private fireArrow(hero: CDOTA_BaseNPC_Hero, snap: BotSnapshot, enemy: EnemyInfo): void {
+        const arrow = hero.FindAbilityByName("archer_arrow");
+        if (!arrow || !arrow.IsFullyCastable()) return;
+        const speed = arrow.GetSpecialValueFor("speed");
+        let aimAt = enemy.pos;
+        if (this.params.leadPrediction === "linear") {
+            aimAt = interceptPoint(snap.selfPos, enemy.pos, enemy.vel, speed);
+        } else if (this.params.leadPrediction === "jitter") {
+            // Humans don't fully trust a juking target's velocity — damp it.
+            aimAt = interceptPoint(snap.selfPos, enemy.pos, scale(enemy.vel, 0.8), speed);
+        }
+        const withError = applyAimError(snap.selfPos, aimAt, this.params.aimErrorSigmaDeg, this.rng);
+        hero.CastAbilityOnPosition(this.groundVector(withError), arrow, this.playerId);
+    }
+
+    private executeCast(hero: CDOTA_BaseNPC_Hero, snap: BotSnapshot, plan: CastPlan): void {
+        const ability = hero.FindAbilityByName(plan.abilityName);
+        if (!ability || !ability.IsFullyCastable()) return;
+        if (plan.targetPos) {
+            const withError = applyAimError(snap.selfPos, plan.targetPos, this.params.aimErrorSigmaDeg, this.rng);
+            hero.CastAbilityOnPosition(this.groundVector(withError), ability, this.playerId);
+        } else {
+            hero.CastAbilityNoTarget(ability, this.playerId);
+        }
+    }
+
+    private kitContext(hero: CDOTA_BaseNPC_Hero, snap: BotSnapshot, enemy: EnemyInfo) {
+        const clusterCount = snap.enemies.filter(e => dist(e.pos, enemy.pos) <= CLUSTER_RADIUS).length;
+        const plantedCharges = explosiveChargeRegistry
+            .peek(hero.entindex())
+            .filter(c => dist(vec(c.x, c.y), enemy.pos) <= DETONATE_NEAR_TARGET).length;
+        return {
+            selfHpPct: snap.selfHpPct,
+            target: {
+                pos: enemy.pos,
+                hpPct: enemy.hpPct,
+                distance: enemy.distance,
+                stationary: len(enemy.vel) < 50,
+            },
+            clusterCount,
+            plantedCharges,
+            kitTier: this.params.kitTier,
+        };
+    }
+
+    private abilityStates(hero: CDOTA_BaseNPC_Hero): AbilityState[] {
+        return KIT_ABILITY_NAMES.map(name => {
+            const ability = hero.FindAbilityByName(name);
+            return { name, castable: ability != null && ability.IsFullyCastable() };
+        });
+    }
+
+    private ownedItems(hero: CDOTA_BaseNPC_Hero): string[] {
+        const names: string[] = [];
+        for (let slot = 0; slot < 9; slot++) {
+            const item = hero.GetItemInSlot(slot);
+            if (item) names.push(item.GetAbilityName());
+        }
+        return names;
+    }
+
+    private groundVector(p: Vec2): Vector {
+        return GetGroundPosition(Vector(p.x, p.y, 0), undefined);
+    }
+}

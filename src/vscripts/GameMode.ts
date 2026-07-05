@@ -11,6 +11,7 @@ import { Comeback } from "./systems/comeback";
 import { AutoLevel } from "./systems/autoLevel";
 import { handleDeathDrops } from "./systems/deathDrops";
 import { E2EBots, e2eEnabled, e2eKillTarget } from "./systems/e2eBots";
+import { DifficultyChat } from "./systems/difficultyChat";
 
 // Abilities (imported for side-effect registration — TSTL only emits files
 // that are transitively reachable from the entry point).
@@ -94,7 +95,7 @@ export class GameMode {
     private progression = new Progression(this.score);
     private classSelect = new ClassSelect(this.progression);
     private autoLevel = new AutoLevel();
-    private e2eBots = new E2EBots(this.classSelect);
+    private e2eBots = new E2EBots(this.classSelect, this.shopZone);
 
     public static Precache(this: void, context: CScriptPrecacheContext) {
         // All paths verified to load in the headless smoke. The original
@@ -126,6 +127,7 @@ export class GameMode {
         Convars.RegisterConvar("archer_wars_e2e", "0", "Engage the headless e2e bot harness (tools only)", ConVarFlags.NONE);
         Convars.RegisterConvar("archer_wars_e2e_kills", "0", "e2e win-threshold override (0 = real KILLS_TO_WIN)", ConVarFlags.NONE);
         Convars.RegisterConvar("archer_wars_fill_bots", "1", "Fill empty FFA slots with bots in real matches (1 = on)", ConVarFlags.NONE);
+        Convars.RegisterConvar("archer_wars_bot_difficulty", "1", "Bot difficulty: 0 easy, 1 medium, 2 hard, 3 unfair", ConVarFlags.NONE);
         // When the addon activates, create a new instance of this GameMode class.
         GameRules.Addon = new GameMode();
     }
@@ -140,6 +142,10 @@ export class GameMode {
         // no matter how a hero appeared. The actual class choice happens
         // in-game via `this.classSelect` (War3-legacy flow, see configure()).
         new HeroPick();
+
+        // Host pre-horn "-difficulty easy|medium|hard|unfair" all-chat command
+        // sets the bot difficulty convar the BotEngine reads when it seats bots.
+        new DifficultyChat();
     }
 
     private configure(): void {

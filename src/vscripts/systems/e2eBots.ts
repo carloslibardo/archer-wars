@@ -22,7 +22,10 @@
  *   archer_wars_fill_bots  1 (default) to fill empty slots with bots in real
  *                          matches; 0 disables
  */
+import { heroForPlayer } from "../lib/heroResolve";
 import { ClassSelect } from "./classSelect";
+import { ShopZone } from "./shopZone";
+import { BotEngine } from "../bots/botEngine";
 
 const MAX_PLAYER_SLOTS = 24;
 const FFA_SLOTS = 10;
@@ -49,19 +52,29 @@ export function e2eKillTarget(fallback: number): number {
 export class E2EBots {
     private started = false;
 
-    constructor(private readonly classSelect: ClassSelect) {}
+    constructor(
+        private readonly classSelect: ClassSelect,
+        private readonly shopZone: ShopZone,
+    ) {}
 
-    /** e2e harness entry (tools + convar). Idempotent. */
+    /**
+     * e2e harness entry (tools + convar). Idempotent. Drives bots with the
+     * simple homing loop (below), which is the VM-verified path that reliably
+     * reaches a win in the headless smoke — the smoke's job is to prove the
+     * spawn→kill→score→respawn→win loop doesn't crash the addon, and the
+     * fog-ignoring auto-attack loop is the surest way to keep it moving.
+     */
     public start(): void {
         if (this.started || !e2eEnabled()) return;
         this.started = true;
         print("[E2E] harness engaged — populating bots");
-        this.populateAndDrive();
+        this.seatBots(() => this.think());
     }
 
     /**
      * Real-match arena fill (War3 style): populate bots into empty FFA slots
-     * unless disabled. Idempotent with start() — e2e takes precedence.
+     * unless disabled, then hand them to the real BotEngine (difficulty-aware
+     * FSM + dodge + kits). Idempotent with start() — e2e takes precedence.
      */
     public startFill(): void {
         if (this.started) return;
@@ -70,27 +83,38 @@ export class E2EBots {
         if (this.seatedCount() >= FFA_SLOTS) return;
         this.started = true;
         print("[BOTS] filling empty arena slots with bots");
-        this.populateAndDrive();
+        this.seatBots(() => this.driveWithEngine());
     }
 
-    private populateAndDrive(): void {
-        // Seat fake clients into the empty FFA slots. We use
-        // `dota_create_fake_clients`, NOT `dota_bot_populate`: the latter spins
-        // up Dota's lane-bot AI + nav pathing, which hard-crashes the tools
-        // client in this laneless 10-team FFA map (verified live 2026-07-05 —
-        // process exits mid-frame at GAME_IN_PROGRESS with no Lua traceback).
-        // Fake clients skip all bot AI: they seat as real PlayerIDs (so
-        // entity_killed credit resolves), SetCustomGameForceHero spawns them
-        // all as the default archer, and OUR think() loop below drives them —
-        // no engine bot AI is ever involved. We then exercise the real
-        // class-select path by auto-picking a random archer for each.
+    /**
+     * Seat fake clients into the empty FFA slots, then schedule class
+     * assignment and the caller's driver. Uses `dota_create_fake_clients`,
+     * NOT `dota_bot_populate`: the latter spins up Dota's lane-bot AI + nav
+     * pathing, which hard-crashes the tools client in this laneless 10-team
+     * FFA map (verified live 2026-07-05 — process exits mid-frame at
+     * GAME_IN_PROGRESS with no Lua traceback). Fake clients skip all bot AI:
+     * they seat as real PlayerIDs (so entity_killed credit resolves),
+     * SetCustomGameForceHero spawns them all as the default archer, and the
+     * driver below moves them — no engine bot AI is ever involved.
+     */
+    private seatBots(drive: () => void): void {
         SendToServerConsole("dota_create_fake_clients");
-        // Give the engine a few seconds to seat bots + spawn heroes.
-        // Separate timers: class assignment is one-shot; the drive loop
-        // reschedules itself by RETURNING think()'s value (1) — swallowing
-        // that return runs the loop exactly once.
+        // Give the engine a few seconds to seat bots + spawn heroes, then
+        // auto-pick a class (one-shot) and start the chosen driver.
         Timers.CreateTimer(5, () => this.assignClasses());
-        Timers.CreateTimer(6, () => this.think());
+        Timers.CreateTimer(6, () => drive());
+    }
+
+    /** Real-match driver: one BotEngine agent per seated fake client. */
+    private driveWithEngine(): void {
+        const engine = new BotEngine(this.shopZone);
+        for (let id = 0; id < MAX_PLAYER_SLOTS; id++) {
+            const playerId = id as PlayerID;
+            if (!PlayerResource.IsValidPlayerID(playerId)) continue;
+            if (!PlayerResource.IsFakeClient(playerId)) continue; // never drive humans
+            engine.addBot(playerId);
+        }
+        engine.start();
     }
 
     private seatedCount(): number {
@@ -138,7 +162,9 @@ export class E2EBots {
             const playerId = id as PlayerID;
             if (!PlayerResource.IsValidPlayerID(playerId)) continue;
             if (!PlayerResource.IsFakeClient(playerId)) continue;
-            const hero = PlayerResource.GetSelectedHeroEntity(playerId);
+            // heroForPlayer, NOT GetSelectedHeroEntity: bots get their hero from
+            // CreateHeroForPlayer (assigned, not selected) — see lib/heroResolve.
+            const hero = heroForPlayer(playerId);
             if (hero && hero.IsAlive()) heroes.push(hero);
         }
         return heroes;

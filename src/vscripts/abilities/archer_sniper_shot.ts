@@ -1,6 +1,7 @@
 import { BaseAbility, registerAbility } from "../lib/dota_ts_adapter";
 import { resolveArrowHit } from "../lib/arrowHitPipeline";
 import { arrowSpeedBuff } from "../lib/arrowSpeedBuff";
+import { trackArrowLaunch } from "../bots/threatRegistrySingleton";
 
 /**
  * Sniper's signature arrow — dossier: "Sniper Arrow (long range, 'enchanted
@@ -39,6 +40,7 @@ export class archer_sniper_shot extends BaseAbility {
             bProvidesVision: true,
             iVisionRadius: 300,
         });
+        trackArrowLaunch({ ability: this, caster, abilityName: "archer_sniper_shot", origin, dir, radius: 60, speed });
         caster.EmitSound("Hero_Mirana.ArrowCast");
     }
 

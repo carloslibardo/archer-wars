@@ -1,6 +1,7 @@
 import { BaseAbility, registerAbility } from "../lib/dota_ts_adapter";
 import { resolveArrowHit } from "../lib/arrowHitPipeline";
 import { arrowSpeedBuff } from "../lib/arrowSpeedBuff";
+import { trackArrowLaunch } from "../bots/threatRegistrySingleton";
 
 @registerAbility()
 export class archer_arrow extends BaseAbility {
@@ -27,6 +28,7 @@ export class archer_arrow extends BaseAbility {
             bProvidesVision: true,
             iVisionRadius: 200,
         });
+        trackArrowLaunch({ ability: this, caster, abilityName: "archer_arrow", origin, dir, radius: 70, speed });
         caster.EmitSound("Hero_WindRunner.Powershot");
     }
 
