@@ -10,18 +10,25 @@
 // derive enter/leave, which is the same "resolved by polling" pattern
 // `systems/comeback.ts` already uses for its catch-up tick.
 //
-// `SHOP_ZONE_RADIUS` is a placeholder pending the actual trigger brush
+// `DEFAULT_SHOP_ZONE_RADIUS` is a placeholder pending the actual trigger brush
 // dimensions from the Hammer map (design spec Phase 7) — see
-// PLAN2-BUILD-TODO.md.
+// PLAN2-BUILD-TODO.md. It's now a constructor default rather than a hard-coded
+// constant so the map/tests can override it once the real brush size is known.
 const POLL_INTERVAL_SECONDS = 0.25;
-const SHOP_ZONE_RADIUS = 300;
+const DEFAULT_SHOP_ZONE_RADIUS = 300;
+// Map-center fallback used until the Hammer `archer_wars_shop_zone` entity is
+// placed. The design spec puts the shop "at map center", so (0,0) is the best
+// available guess; z is irrelevant to the flat-distance FindUnitsInRadius check.
+const FALLBACK_SHOP_ORIGIN: [number, number, number] = [0, 0, 128];
 
 /**
  * The center shop zone — design spec: "physical zone at map center, always
  * visible and exposed — deliberate ambush bait." This system tracks who's
- * standing within `SHOP_ZONE_RADIUS` of the entity named
- * `archer_wars_shop_zone` (to be placed in the Hammer map, per the design
- * spec's Phase 7) and exposes that via a net table.
+ * standing within `radius` (default `DEFAULT_SHOP_ZONE_RADIUS`) of the entity
+ * named `archer_wars_shop_zone` (to be placed in the Hammer map, per the design
+ * spec's Phase 7) and exposes that via a net table. Until that entity exists it
+ * falls back to map center and warns once (see `resolveShopOrigin`), so the
+ * zone is functional pre-Hammer rather than silently dead.
  *
  * Scope note: this does NOT itself block item purchases outside the zone —
  * that enforcement belongs to the custom Panorama shop panel (design spec
@@ -34,8 +41,12 @@ const SHOP_ZONE_RADIUS = 300;
 export class ShopZone {
     private insidePlayers = new Set<PlayerID>();
     private timerName?: string;
+    private warnedMissingEntity = false;
 
-    constructor(private readonly triggerName: string = "archer_wars_shop_zone") {
+    constructor(
+        private readonly triggerName: string = "archer_wars_shop_zone",
+        private readonly radius: number = DEFAULT_SHOP_ZONE_RADIUS,
+    ) {
         if (IsServer()) {
             this.timerName = Timers.CreateTimer(POLL_INTERVAL_SECONDS, () => this.poll());
         }
@@ -62,7 +73,7 @@ export class ShopZone {
                 DotaTeam.NEUTRALS,
                 origin,
                 undefined,
-                SHOP_ZONE_RADIUS,
+                this.radius,
                 UnitTargetTeam.BOTH,
                 UnitTargetType.HERO,
                 UnitTargetFlags.NONE,
@@ -89,7 +100,20 @@ export class ShopZone {
 
     private resolveShopOrigin(): Vector | undefined {
         const entity = Entities.FindByName(undefined, this.triggerName);
-        return entity?.GetAbsOrigin();
+        if (entity) return entity.GetAbsOrigin();
+
+        // Hammer entity not placed yet: instead of silently returning undefined
+        // every tick (leaving the shop zone permanently empty and un-diagnosable),
+        // fall back to map center so the zone is functional, and warn exactly once.
+        if (!this.warnedMissingEntity) {
+            this.warnedMissingEntity = true;
+            print(
+                `[ShopZone] entity "${this.triggerName}" not found — using map-center fallback ` +
+                    `(${FALLBACK_SHOP_ORIGIN[0]}, ${FALLBACK_SHOP_ORIGIN[1]}). ` +
+                    `Place the trigger in the Hammer map to set the real shop location.`,
+            );
+        }
+        return Vector(FALLBACK_SHOP_ORIGIN[0], FALLBACK_SHOP_ORIGIN[1], FALLBACK_SHOP_ORIGIN[2]) as Vector;
     }
 
     private syncNetTable(playerId: PlayerID, insideShopZone: boolean): void {

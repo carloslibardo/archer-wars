@@ -135,14 +135,14 @@ at all) or genuinely needs a running game to observe — no amount of grepping
   (checked directly on `npc_units_custom.txt`/`npc_abilities_custom.txt`,
   outside this repo's TS surface) is needed to actually detect invisible
   units/wards.
-- **`systems/shopZone.ts`'s new poll-based design** needs the Hammer map
-  (design spec Phase 7) to actually place an entity named
-  `archer_wars_shop_zone` before `Entities.FindByName` can resolve an origin
-  — until then `resolveShopOrigin()` returns `undefined` every tick and the
-  zone is inert (fails safe, not silently wrong, but worth confirming the
-  entity name matches whatever the Hammer map ends up using).
-  `SHOP_ZONE_RADIUS = 300` is a placeholder value, not derived from the
-  actual trigger brush dimensions.
+- **`systems/shopZone.ts`'s poll-based design** still needs the Hammer map
+  (design spec Phase 7) to place an entity named `archer_wars_shop_zone` to set
+  the *real* shop location. **No longer inert without it**: `resolveShopOrigin()`
+  now falls back to map-center `(0,0)` and prints a one-time warning, so the zone
+  is functional pre-Hammer (see the fallback in that file). Confirm the entity
+  name matches whatever the Hammer map uses. `DEFAULT_SHOP_ZONE_RADIUS = 300` is
+  still a placeholder (now a constructor-overridable default, not a hard-coded
+  constant), pending the actual trigger brush dimensions.
 - `npc_dota_thinker` as the `override_creature` base for
   `npc_archer_scout_bird` in `npc_units_custom.txt` — confirm this is a
   valid, spawnable invisible logic-unit base in this Dota version (KV data,
@@ -154,20 +154,23 @@ at all) or genuinely needs a running game to observe — no amount of grepping
   worth a pass once the VM can actually load the game and show console
   warnings for missing precache resources.
 
-## 4. Architecture decision worth double-checking
+## 4. Architecture decision — RESOLVED
 
-Most weapons_armor-tab passive items (Reinforced Bow, Lifesteal Mask,
-Marksman's Luck ×3, Dual Arrows, Mana Siphon, Astral Compass, the 3 elemental
-bows) are declared `"BaseClass" "item_datadriven"` in
-`npc_items_custom.txt` with **no TypeScript file** — their entire behavior is
-interpreted by `lib/arrowHitPipeline.ts` reading each item's own
-`AbilityValues` via `GetSpecialValueFor` once `FindItemInInventory` confirms
-the caster holds it. This keeps behavior centralized and DRY (see that
-file's header comment) instead of ~10 near-duplicate item TS classes, but it
-means **these items do nothing on their own** — if `item_datadriven` turns
-out not to be a valid `BaseClass` for a custom item with zero script, these
-items would need to become `item_lua` + a trivial TS class instead (still
-fine, no logic changes needed, just a KV + import tweak).
+The 11 passive weapons_armor / artifact proc items (Reinforced Bow, Lifesteal
+Mask, Marksman's Luck ×3, Dual Arrows, Mana Siphon, Astral Compass, the 3
+elemental bows) have their behavior interpreted centrally by
+`lib/arrowHitPipeline.ts` (reads each item's `AbilityValues` via
+`GetSpecialValueFor` once `FindItemInInventory` confirms ownership) — keeping
+behavior DRY instead of ~10 near-duplicate item classes.
+
+Originally these were `"BaseClass" "item_datadriven"` with **no TS file**,
+which left it unverified whether a zero-script `item_datadriven` item is even
+instantiable. To remove that unknown without needing a live VM, they were
+**converted to `item_lua`** + a trivial behaviourless `BaseItem` class each
+(`src/vscripts/items/item_*.ts`, imported in `GameMode.ts`) — `item_lua` is
+already proven by the 10 pre-existing item classes. Zero behaviour change: the
+pipeline still resolves every proc. Recipe items (`item_recipe_*`) stay
+`item_datadriven` (the standard, well-documented recipe pattern).
 
 ## 5. Design-fresh calls made (documented in-code, listed here for a single scan)
 
@@ -185,9 +188,13 @@ fine, no logic changes needed, just a KV + import tweak).
   pairing intact.
 - **Shadow's ultimate ("Grapple Volley")** is entirely new — the dossier
   explicitly flags Shadow's kit as having no traceable WC3 ultimate ancestor.
-- **Raiju's Longbow's "+ speed arrow" proc half is not implemented** — only
-  the armor-reduction debuff is. Flagged inline in
-  `lib/arrowHitPipeline.ts` and `modifiers/modifier_lightning_arrow.ts`.
+- **Raiju's Longbow's "+ speed arrow" proc half — IMPLEMENTED.** On a
+  lightning proc the pipeline now grants a one-shot projectile-speed multiplier
+  (`AbilityValues.arrow_speed_mult = 1.4`) via `lib/arrowSpeedBuff.ts`, consumed
+  by the next arrow-firing ability's `OnSpellStart` (`archer_arrow`,
+  `archer_spread_shot`, `archer_sniper_shot`, `archer_explosive_arrow`). Pure
+  grant→consume→clear store is unit-tested (`arrowSpeedBuff.test.ts`). The
+  armor-reduction debuff half (`modifier_lightning_arrow`) is unchanged.
 - **Sniper's "accelerating arrow" WC3 lineage mechanic is simplified** to a
   fixed high-speed, long-range, high-damage arrow (`archer_sniper_shot.ts`).
 - **Comeback XP curve** (`lib/comebackXp.ts`) is entirely DESIGN-FRESH — the

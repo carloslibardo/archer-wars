@@ -35,6 +35,19 @@ import "./items/item_elven_boots";
 import "./items/item_welling_boots";
 import "./items/item_enchanted_boots";
 import "./items/item_eagle_eye";
+// Passive weapons_armor / artifact proc items — behaviourless item_lua classes
+// whose effects are resolved centrally in lib/arrowHitPipeline.ts.
+import "./items/item_reinforced_bow";
+import "./items/item_lifesteal_mask";
+import "./items/item_marksmans_luck";
+import "./items/item_marksmans_luck_2";
+import "./items/item_marksmans_luck_3";
+import "./items/item_dual_arrows";
+import "./items/item_mana_siphon";
+import "./items/item_astral_compass";
+import "./items/item_phoenix_shortbow";
+import "./items/item_jotnar_warbow";
+import "./items/item_raiju_longbow";
 
 // Modifiers not already pulled in transitively by an ability/item above.
 import "./modifiers/modifier_burning_arrow";
