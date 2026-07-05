@@ -28,13 +28,13 @@ describe("unlockedClassesFor", () => {
         expect(unlockedClassesFor(0)).toEqual([]);
     });
     it("Bronze unlocks ranger", () => {
-        expect(unlockedClassesFor(25)).toEqual(["npc_dota_hero_ranger_custom"]);
+        expect(unlockedClassesFor(25)).toEqual(["npc_dota_hero_hoodwink"]);
     });
     it("Diamond unlocks all three", () => {
         expect(unlockedClassesFor(500).sort()).toEqual([
-            "npc_dota_hero_deadeye_custom",
-            "npc_dota_hero_ranger_custom",
-            "npc_dota_hero_trapper_custom",
+            "npc_dota_hero_hoodwink", // Ranger
+            "npc_dota_hero_medusa", // Trapper
+            "npc_dota_hero_sniper", // Deadeye
         ]);
     });
 });

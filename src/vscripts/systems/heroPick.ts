@@ -11,20 +11,23 @@
  * Game Settings concern (design spec Phase 8) and isn't done here. Tracked
  * in PLAN2-BUILD-TODO.md.
  */
+// Each class overrides a BASE hero in place (see npc_heroes_custom.txt) — the
+// hero name IS the base name, because override_hero `_custom` names do not
+// register as spawnable units (fail ReplaceHeroWith with "unit is invalid").
 export const ALLOWED_ARCHER_HEROES = [
-    "npc_dota_hero_windrunner_custom",
-    "npc_dota_hero_mirana_custom",
-    "npc_dota_hero_drow_ranger_custom",
-    "npc_dota_hero_clinkz_custom",
+    "npc_dota_hero_windrunner", // Assault (default forced hero)
+    "npc_dota_hero_mirana", // Sniper
+    "npc_dota_hero_drow_ranger", // Shadow
+    "npc_dota_hero_clinkz", // Demolitionist
 ] as const;
 
 /** Tier-locked classes (design spec §3) — allowed to EXIST as heroes; pick
  * gating happens in ClassSelect via Progression. HeroPick's post-spawn net
- * must not force-swap them away. */
+ * must not force-swap them away. Each is a distinct base hero. */
 export const TIER_LOCKED_HERO_LIST = [
-    "npc_dota_hero_ranger_custom",
-    "npc_dota_hero_trapper_custom",
-    "npc_dota_hero_deadeye_custom",
+    "npc_dota_hero_hoodwink", // Ranger (Bronze)
+    "npc_dota_hero_medusa", // Trapper (Gold)
+    "npc_dota_hero_sniper", // Deadeye (Diamond)
 ] as const;
 
 export class HeroPick {

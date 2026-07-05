@@ -11,11 +11,15 @@
 	{
 		"addon_game_name"		"Archer Wars"
 
-		// Archers
-		"npc_dota_hero_windrunner_custom"		"Assault"
-		"npc_dota_hero_mirana_custom"			"Sniper"
-		"npc_dota_hero_drow_ranger_custom"		"Shadow"
-		"npc_dota_hero_clinkz_custom"			"Demolitionist"
+		// Archers (each overrides a base hero in place — loc key is the base name)
+		"npc_dota_hero_windrunner"		"Assault"
+		"npc_dota_hero_mirana"			"Sniper"
+		"npc_dota_hero_drow_ranger"		"Shadow"
+		"npc_dota_hero_clinkz"			"Demolitionist"
+		// Tier-unlock classes (design spec sec. 3)
+		"npc_dota_hero_hoodwink"		"Ranger"
+		"npc_dota_hero_medusa"			"Trapper"
+		"npc_dota_hero_sniper"			"Deadeye"
 
 		// Abilities
 		"DOTA_Tooltip_ability_archer_arrow"				"Shoot Arrow"

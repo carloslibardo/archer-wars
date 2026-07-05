@@ -1,24 +1,31 @@
-// 4-archer roster (design spec sec. 1 / dossier "final/shipped roster - 4
-// archers"). All 4 share identical base stats: 480 HP, 100 mana, 290 MS,
-// 5 HP regen, 10 mana regen, ~0 right-click damage (skillshot-only).
+// 7-class archer roster (design spec sec. 1 + sec. 3 tier classes). All share
+// identical base stats: 480 HP, 100 mana, 290 MS, 5 HP regen, 10 mana regen,
+// ~0 right-click damage (skillshot-only).
 //
-// Ability slot layout (DESIGN-FRESH consolidation - see
-// PLAN2-BUILD-TODO.md for the full rationale reconciling the dossier's
-// per-archer unique-slot table with the design spec's shared progression):
+// IMPORTANT (2026-07-05): each class OVERRIDES A BASE HERO IN PLACE — the KV
+// key IS the base hero name. A prior design used new `_custom` keys with
+// `override_hero`, but override_hero names do NOT register as independently
+// spawnable units: ReplaceHeroWith/CreateHeroForPlayer on them fail with
+// "unit ... is invalid" (verified live, smokes 6/8/9 + re-smoke). Base hero
+// names always resolve, so every class is a base hero patched to an archer.
+// Each class therefore needs a DISTINCT base (two classes on one base would
+// share one ability set) — Trapper moved off clinkz (Demolitionist owns it)
+// onto medusa.
+//
+// Ability slot layout:
 //   Ability1 (Q) - base arrow, shared
-//   Ability2 (W) - archer-specific signature arrow
+//   Ability2 (W) - class signature arrow
 //   Ability3 (E) - Locate, shared
 //   Ability4 (D) - Fade, shared
-//   Ability5 (F) - Scout Bird (Assault/Sniper/Shadow) or Detonate (Demolitionist)
-//   Ability6 (R) - Holy Arrow/Comet (Assault/Sniper/Demolitionist) or Grapple Volley (Shadow)
+//   Ability5 (F) - Scout Bird or Detonate
+//   Ability6 (R) - Holy Arrow / Grapple Volley
 "DOTAHeroes"
 {
 	//=================================================================================================================
-	// Assault - dossier: base hero model override npc_dota_hero_windrunner
+	// Assault - base hero npc_dota_hero_windrunner (the default forced hero)
 	//=================================================================================================================
-	"npc_dota_hero_windrunner_custom"
+	"npc_dota_hero_windrunner"
 	{
-		"override_hero"			"npc_dota_hero_windrunner"
 		"Ability1"				"archer_arrow"
 		"Ability2"				"archer_spread_shot"
 		"Ability3"				"archer_locate"
@@ -36,11 +43,10 @@
 	}
 
 	//=================================================================================================================
-	// Sniper - dossier: base hero model override npc_dota_hero_mirana
+	// Sniper - base hero npc_dota_hero_mirana
 	//=================================================================================================================
-	"npc_dota_hero_mirana_custom"
+	"npc_dota_hero_mirana"
 	{
-		"override_hero"			"npc_dota_hero_mirana"
 		"Ability1"				"archer_arrow"
 		"Ability2"				"archer_sniper_shot"
 		"Ability3"				"archer_locate"
@@ -58,11 +64,10 @@
 	}
 
 	//=================================================================================================================
-	// Shadow - dossier: base hero model override npc_dota_hero_drow_ranger
+	// Shadow - base hero npc_dota_hero_drow_ranger
 	//=================================================================================================================
-	"npc_dota_hero_drow_ranger_custom"
+	"npc_dota_hero_drow_ranger"
 	{
-		"override_hero"			"npc_dota_hero_drow_ranger"
 		"Ability1"				"archer_arrow"
 		"Ability2"				"archer_hook"
 		"Ability3"				"archer_locate"
@@ -80,11 +85,10 @@
 	}
 
 	//=================================================================================================================
-	// Demolitionist - dossier: base hero model override npc_dota_hero_clinkz
+	// Demolitionist - base hero npc_dota_hero_clinkz
 	//=================================================================================================================
-	"npc_dota_hero_clinkz_custom"
+	"npc_dota_hero_clinkz"
 	{
-		"override_hero"			"npc_dota_hero_clinkz"
 		"Ability1"				"archer_arrow"
 		"Ability2"				"archer_explosive_arrow"
 		"Ability3"				"archer_locate"
@@ -102,11 +106,11 @@
 	}
 
 	//=================================================================================================================
-	// Ranger - Bronze unlock (design spec sec. 3): wide-fan volley archer
+	// Ranger - Bronze unlock (design spec sec. 3): wide-fan volley archer.
+	// Base hero npc_dota_hero_hoodwink.
 	//=================================================================================================================
-	"npc_dota_hero_ranger_custom"
+	"npc_dota_hero_hoodwink"
 	{
-		"override_hero"			"npc_dota_hero_hoodwink"
 		"Ability1"				"archer_arrow"
 		"Ability2"				"archer_spread_shot_volley"
 		"Ability3"				"archer_locate"
@@ -124,11 +128,12 @@
 	}
 
 	//=================================================================================================================
-	// Trapper - Gold unlock (design spec sec. 3): mine-field control archer
+	// Trapper - Gold unlock (design spec sec. 3): mine-field control archer.
+	// Base hero npc_dota_hero_medusa (moved off clinkz — Demolitionist owns it;
+	// distinct bases are required so each class keeps its own ability set).
 	//=================================================================================================================
-	"npc_dota_hero_trapper_custom"
+	"npc_dota_hero_medusa"
 	{
-		"override_hero"			"npc_dota_hero_clinkz"
 		"Ability1"				"archer_arrow"
 		"Ability2"				"archer_explosive_arrow"
 		"Ability3"				"archer_locate"
@@ -146,11 +151,11 @@
 	}
 
 	//=================================================================================================================
-	// Deadeye - Diamond unlock (design spec sec. 3): extreme-range sniper archer
+	// Deadeye - Diamond unlock (design spec sec. 3): extreme-range sniper archer.
+	// Base hero npc_dota_hero_sniper.
 	//=================================================================================================================
-	"npc_dota_hero_deadeye_custom"
+	"npc_dota_hero_sniper"
 	{
-		"override_hero"			"npc_dota_hero_sniper"
 		"Ability1"				"archer_arrow"
 		"Ability2"				"archer_sniper_shot_deadeye"
 		"Ability3"				"archer_locate"

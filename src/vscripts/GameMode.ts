@@ -160,13 +160,14 @@ export class GameMode {
         // Skip the stock hero grid entirely — everyone spawns as the default
         // archer and re-classes in-game through ClassSelect.
         //
-        // IMPORTANT: this must be a BASE hero name. Passing a custom-named
-        // hero ("npc_dota_hero_windrunner_custom") silently fails to resolve:
-        // the grid then appears anyway (unclickable, 30s vestigial timer) and
-        // the engine random-assigns a stock hero at timeout (seen live on
-        // 2026-07-05: Carlos got Invoker). Forcing the base windrunner skips
-        // the grid instantly; the HeroPick post-spawn net immediately swaps
-        // the spawned base hero onto the default archer.
+        // IMPORTANT: this must be a BASE hero name. A custom-named hero
+        // ("npc_dota_hero_windrunner_custom") silently fails to resolve: the
+        // grid appears anyway (unclickable, 30s vestigial timer) and the engine
+        // random-assigns a stock hero at timeout (seen live 2026-07-05: Carlos
+        // got Invoker). Every class now OVERRIDES a base hero in place
+        // (npc_heroes_custom.txt), so base windrunner IS the Assault archer —
+        // forcing it skips the grid AND lands the player on a real archer with
+        // no post-spawn swap. ClassSelect re-classes to other base heroes later.
         mode.SetCustomGameForceHero("npc_dota_hero_windrunner");
         mode.SetFixedRespawnTime(RESPAWN_SECONDS);
         mode.SetAnnouncerDisabled(true);
