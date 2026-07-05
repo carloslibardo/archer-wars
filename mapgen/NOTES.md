@@ -1,13 +1,38 @@
 # mapgen notes
 
-## Status: BLOCKED-ON-E1 for the real seed
+## Status: E1 LANDED — real seed committed, pipeline proven on VM
 
-Task E1 (VM `dmxconvert` export of the template map) has not landed, so this
-lane was developed in **fixture mode** per the plan: `seed/fixture.vmap.txt` is
-a minimal hand-written keyvalues2 vmap that `datamodel.py` parses cleanly.
-When `seed/seed.vmap.txt` lands, `test_genmap.py` automatically prefers it —
-re-run the test and re-verify the element/attribute findings below against the
-real export.
+`seed/seed.vmap.txt` is the real `content/maps/archer_wars.vmap` exported on
+the VM: `dmxconvert -i archer_wars.vmap -o seed.vmap.txt -oe keyvalues2`
+(binary dmx 9 / vmap 20 → keyvalues2 4 / vmap 40). Full round-trip proven
+2026-07-05: `datamodel.py` parse → mutate → write kv2 → `dmxconvert -oe
+binary` → `resourcecompiler` = **56 compiled / 0 failed** → playable vpk.
+No Hammer GUI anywhere in the loop.
+
+## Terrain schema (the real find): CDmeDotaTileGrid
+
+Dota terrain is NOT freeform mesh — it's a tile grid. Under
+`world.children[CMapDotaTileGrid]` sits an element attr `tileGridData`
+(`CDmeDotaTileGrid`) with plain arrays:
+
+| attr | size | meaning |
+|------|------|---------|
+| `gridWidth`/`gridHeight` | 64×64 | cells of 256u; grid spans −8192..8192, origin attr on the node |
+| `verticesHeight` | int[65×65=4225] | height LEVEL per vertex (seed: all 0 = flat) |
+| `verticesWater` | bool[4225] | water per vertex (seed: all false) |
+| `cellConfiguration` | int[3×4096] | uniform (2,5292,−1) in seed — leave untouched |
+| `cellsTileSet`/`cellsOrientation`/`cellsHidden` | 4096 | uniform 0/0/false |
+| `edgesPath` | bool[8320] | path edges |
+| `objects*` (8 arrays) | 66049 (257²) | decoration grid: props/plants/trees/rotation |
+
+Terrain generation = computing `verticesHeight` + `verticesWater` from
+`arena.json` radii. `spike_terrain.py` does exactly this (plateau=2, rim=3,
+moat water minus ramp arcs).
+
+## Historical: fixture mode (pre-E1)
+
+`seed/fixture.vmap.txt` is the minimal hand-written kv2 vmap this lane used
+before the real seed landed. Kept for fast parser tests.
 
 ## Element structure (fixture; mirrors documented Source-2 vmap conventions)
 
@@ -45,22 +70,19 @@ CMapRootElement                      (dm.root)
   `_users` from the root graph at write time, so appended elements serialize
   inline.
 
-## Known round-trip drift (re-check against the real seed in E3)
+## Round-trip drift — status after E1/E3 verification
 
-Output is NOT byte-faithful to the seed; datamodel.py normalizes on re-emit:
+Output is NOT byte-faithful to the seed, but every blocking drift is FIXED
+(datamodel.py patched 2026-07-05; dmxconvert+resourcecompiler accept output):
 
-1. **`qangle`**: real Hammer exports type entity angles as `"qangle"`, which
-   this datamodel.py does not know — `read_value` returns `None` and the
-   attribute is silently dropped. The fixture uses `"angle"` to round-trip.
-   If the real seed uses `qangle`, patch `read_value`/`_dmxtypes_str` to alias
-   `qangle` → `Angle` before trusting output.
-2. **`uint64` → `int`**: parsed `uint64` values come back as plain Python
-   `int` and re-emit as `"int"` (e.g. `referenceID`). Generated spawns use
-   `datamodel.UInt64` so they emit `"uint64"`, but pre-existing rows drift.
-3. **Float formatting**: `"0 0 256"` re-emits as `"0.0 0.0 256.0"`; `0x0`
-   re-emits as `0`.
-4. **Empty names**: `"name" "string" ""` re-emits as unquoted `"name" string`
-   (value None); the parser accepts it back, but the empty string is lost.
-
-`resourcecompiler` on the VM (Task E3) is the true schema gate; if it rejects
-the generated map, diff generated text vs seed for the drift classes above.
+1. **`qangle`** — FIXED: `QAngle(Angle)` registered as kv2 type `"qangle"`;
+   entity/sun angles (e.g. env_global_light `66 330 0`) now round-trip.
+   Fixture-era `"angle"` also still works.
+2. **None values** — FIXED: `_make_attr_str` now emits `"name" "string" ""` /
+   `"target" "element" ""`; the previous bare `"name" string` form made
+   dmxconvert abort with "Expecting attribute type".
+3. **`uint64` → `int`**: still drifts (referenceID re-emits as int) —
+   dmxconvert accepts it; harmless.
+4. **Float formatting**: `"0 0 256"` → `"0.0 0.0 256.0"` — harmless.
+5. **`$prefix_element$` thumbnail**: dropped on re-emit (asset preview JPEG,
+   ~4MB) — harmless, editor-only cosmetics.
