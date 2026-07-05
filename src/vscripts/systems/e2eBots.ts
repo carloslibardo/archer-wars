@@ -6,11 +6,15 @@
  *    loop run unattended inside a headless smoke test.
  *
  *  - fill mode (`startFill()`): real matches. War3-style arena fill — when the
- *    lobby has empty FFA slots (and `archer_wars_fill_bots` is enabled,
+ *    lobby has empty FFA teams (and `archer_wars_fill_bots` is enabled,
  *    default on) bots populate them so a solo/duo lobby still gets a live
- *    arena. Bots never earn ranked stats (they are fake clients — the
- *    progression report only collects humans) and a 1-human match is
- *    unranked by the backend gate anyway.
+ *    arena. Seated at the horn via GameRules.AddBotPlayerWithEntityScript —
+ *    the cheat-free API — because `dota_create_fake_clients` is cheat-gated:
+ *    fine in tools mode (sv_cheats on) but silently ignored on retail clients
+ *    (verified live 2026-07-05: "seating fill bots" logged, zero FakeClient
+ *    joins, engine started with 0 agents). Bots never earn ranked stats (they
+ *    are fake clients — the progression report only collects humans) and a
+ *    1-human match is unranked by the backend gate anyway.
  *
  * The think loop ONLY ever drives fake clients — human heroes are never
  * order-driven, in either mode.
@@ -23,12 +27,12 @@
  *                          matches; 0 disables
  */
 import { heroForPlayer } from "../lib/heroResolve";
+import { pickAvailable } from "../lib/pickAvailable";
 import { ClassSelect } from "./classSelect";
 import { ShopZone } from "./shopZone";
 import { BotEngine } from "../bots/botEngine";
 
 const MAX_PLAYER_SLOTS = 24;
-const FFA_SLOTS = 10;
 const SEARCH_RADIUS = 6000;
 
 export function e2eEnabled(): boolean {
@@ -63,19 +67,23 @@ export function e2eKillTarget(fallback: number): number {
 export class E2EBots {
     private seated = false;
     private started = false;
-    // Fill-mode cap on how many fake clients get a class + engine driver.
-    // -1 = every empty slot (e2e harness + the "fill all" default). Set from
-    // the host-chosen `archer_wars_bot_count` convar in startFill().
-    private botLimit = -1;
+    // PlayerIDs of the bots startFill() seated — the exact set to class +
+    // drive. Empty in e2e mode, where botsToDrive falls back to scanning for
+    // the console-seated fake clients.
+    private fillBotIds: PlayerID[] = [];
 
     constructor(
         private readonly classSelect: ClassSelect,
         private readonly shopZone: ShopZone,
+        // The 10 single-slot FFA teams (GameMode.ts FFA_TEAMS). Injected
+        // because the ambient DotaTeam enum can't live in a vitest-covered
+        // module (see lib/pickAvailable.ts) and GameMode already imports us.
+        private readonly ffaTeams: readonly DotaTeam[],
     ) {}
 
     /**
-     * Seat fake clients EARLY — during CUSTOM_GAME_SETUP, before hero
-     * selection. This timing is essential: SetCustomGameForceHero only
+     * e2e-only: seat fake clients EARLY — during CUSTOM_GAME_SETUP, before
+     * hero selection. This timing is essential: SetCustomGameForceHero only
      * assigns a hero to players that are present when hero-selection runs.
      * Fake clients seated later (at GAME_IN_PROGRESS) never get a hero —
      * CreateHeroForPlayer on them is rejected by the engine ("PR:SetSelectedHero
@@ -88,14 +96,16 @@ export class E2EBots {
      * client in this laneless 10-team FFA map (process exits mid-frame at
      * GAME_IN_PROGRESS, no Lua traceback). Fake clients skip all bot AI; our
      * own driver moves them once the match is live.
+     *
+     * Real-match fill does NOT seat here: `dota_create_fake_clients` is
+     * cheat-gated and silently ignored on retail clients — startFill() seats
+     * via AddBotPlayerWithEntityScript instead, which needs neither cheats
+     * nor early timing (it creates the hero itself).
      */
     public seatEarly(): void {
-        if (this.seated) return;
-        const wantE2E = e2eEnabled();
-        const wantFill = !wantE2E && fillBotsEnabled() && this.seatedCount() < FFA_SLOTS;
-        if (!wantE2E && !wantFill) return;
+        if (this.seated || !e2eEnabled()) return;
         this.seated = true;
-        print(wantE2E ? "[E2E] seating fake clients during setup" : "[BOTS] seating fill bots during setup");
+        print("[E2E] seating fake clients during setup");
         SendToServerConsole("dota_create_fake_clients");
     }
 
@@ -114,43 +124,72 @@ export class E2EBots {
     }
 
     /**
-     * Real-match arena fill (War3 style): drive the bots seated during setup
+     * Real-match arena fill (War3 style), engaged at GAME_IN_PROGRESS. Seats
+     * bots via GameRules.AddBotPlayerWithEntityScript — the cheat-free API
+     * that creates the bot player AND its hero in one call — then drives them
      * with the real BotEngine (difficulty-aware FSM + dodge + kits).
-     * Idempotent with start() — e2e takes precedence.
+     *
+     * Seating at the horn (not during setup) means the host's bot-setup panel
+     * choices are already final, so exactly the chosen number of bots exist —
+     * the old dota_create_fake_clients flow seated every empty slot before
+     * the panel could cap it (surplus bots idled at spawn), and was silently
+     * cheat-gated off on retail clients anyway. Idempotent with start() —
+     * e2e takes precedence.
      */
     public startFill(): void {
         if (this.started) return;
         if (e2eEnabled()) return; // start() owns e2e runs
-        if (!this.seated) return; // nothing seated during setup → nothing to drive
+        if (!fillBotsEnabled()) return;
+
+        const usedTeams: DotaTeam[] = [];
+        for (let id = 0; id < MAX_PLAYER_SLOTS; id++) {
+            const playerId = id as PlayerID;
+            if (!PlayerResource.IsValidPlayerID(playerId)) continue;
+            usedTeams.push(PlayerResource.GetTeam(playerId));
+        }
+        const teams = pickAvailable(this.ffaTeams, usedTeams, chosenBotCount());
+        if (teams.length === 0) {
+            print("[BOTS] no arena fill (bot count 0 or no empty FFA team)");
+            return;
+        }
         this.started = true;
-        // Host-chosen count caps how many of the already-seated fake clients we
-        // class + drive. Bots are seated en masse during CUSTOM_GAME_SETUP (see
-        // seatEarly — late CreateHeroForPlayer is rejected), which is BEFORE the
-        // host's bot-setup panel is shown, so the panel choice can only limit
-        // driving, not seating. -1 (default) drives every seated bot; N drives
-        // the first N (surplus fake clients stay idle at spawn — known
-        // limitation, tracked for a follow-up kick pass).
-        this.botLimit = chosenBotCount();
-        print(`[BOTS] driving ${this.botLimit < 0 ? "all" : this.botLimit} arena-fill bot(s)`);
+        for (let i = 0; i < teams.length; i++) {
+            // Base hero only — assignClasses swaps it a second later through
+            // the same ReplaceHeroWith path humans use, so class kits, tier
+            // gates and the heroPick safety net all apply identically.
+            const hero = GameRules.AddBotPlayerWithEntityScript(
+                "npc_dota_hero_windrunner",
+                `Archer Bot ${i + 1}`,
+                teams[i],
+                "",
+                false,
+            );
+            if (hero) {
+                this.fillBotIds.push(hero.GetPlayerOwnerID());
+            } else {
+                print(`[BOTS] AddBotPlayerWithEntityScript returned nothing for team ${teams[i]}`);
+            }
+        }
+        print(`[BOTS] seated ${this.fillBotIds.length}/${teams.length} arena-fill bot(s)`);
+        if (this.fillBotIds.length === 0) return;
         Timers.CreateTimer(1, () => this.assignClasses());
         Timers.CreateTimer(2, () => this.driveWithEngine());
     }
 
     /**
-     * Fake-client PlayerIDs to class + drive, capped to the host-chosen fill
-     * limit. `botLimit < 0` (e2e harness + the "fill all" default) returns every
-     * fake client; a non-negative limit keeps only the first N so the host gets
-     * the bot count they asked for. Humans are always skipped — the think /
-     * engine loops never drive a human hero.
+     * PlayerIDs to class + drive. Fill mode returns the exact players it
+     * seated; the e2e harness discovers its console-seated fake clients by
+     * scanning. Humans are never included — the think / engine loops never
+     * drive a human hero.
      */
     private botsToDrive(): PlayerID[] {
+        if (this.fillBotIds.length > 0) return this.fillBotIds;
         const ids: PlayerID[] = [];
         for (let id = 0; id < MAX_PLAYER_SLOTS; id++) {
             const playerId = id as PlayerID;
             if (!PlayerResource.IsValidPlayerID(playerId)) continue;
             if (!PlayerResource.IsFakeClient(playerId)) continue; // never drive humans
             ids.push(playerId);
-            if (this.botLimit >= 0 && ids.length >= this.botLimit) break;
         }
         return ids;
     }
@@ -164,14 +203,6 @@ export class E2EBots {
         engine.start();
     }
 
-    private seatedCount(): number {
-        let count = 0;
-        for (let id = 0; id < MAX_PLAYER_SLOTS; id++) {
-            if (PlayerResource.IsValidPlayerID(id as PlayerID)) count++;
-        }
-        return count;
-    }
-
     private assignClasses(): void {
         // Only the fake clients we intend to keep (botsToDrive) get a class;
         // humans pick their own via the overlay. In fill mode this caps the
@@ -179,7 +210,7 @@ export class E2EBots {
         for (const playerId of this.botsToDrive()) {
             this.classSelect.autoPickRandom(playerId);
         }
-        print("[E2E] classes auto-assigned");
+        print("[BOTS] classes auto-assigned");
     }
 
     private think(): number {

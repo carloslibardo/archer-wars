@@ -96,7 +96,7 @@ export class GameMode {
     private progression = new Progression(this.score);
     private classSelect = new ClassSelect(this.progression);
     private autoLevel = new AutoLevel();
-    private e2eBots = new E2EBots(this.classSelect, this.shopZone);
+    private e2eBots = new E2EBots(this.classSelect, this.shopZone, FFA_TEAMS);
 
     public static Precache(this: void, context: CScriptPrecacheContext) {
         // All paths verified to load in the headless smoke. The original
@@ -224,10 +224,13 @@ export class GameMode {
             // to choose — finish setup quickly and let the engine auto-assign
             // everyone (players saw a vestigial Radiant/Dire picker before).
             //
-            // Seat bots HERE, before hero-selection, so SetCustomGameForceHero
-            // assigns each one a hero the normal way — fake clients seated
-            // after selection are rejected by CreateHeroForPlayer ("bogus
-            // player id") and end up heroless. Seat first, then finish setup.
+            // Seat e2e fake clients HERE, before hero-selection, so
+            // SetCustomGameForceHero assigns each one a hero the normal way —
+            // fake clients seated after selection are rejected by
+            // CreateHeroForPlayer ("bogus player id") and end up heroless.
+            // Real-match arena fill seats at the horn instead (e2eBots.startFill
+            // — AddBotPlayerWithEntityScript creates the hero itself, and the
+            // host's bot-panel choices are final by then).
             this.e2eBots.seatEarly();
             Timers.CreateTimer(IsInToolsMode() ? 3 : 5, () => {
                 GameRules.FinishCustomGameSetup();
