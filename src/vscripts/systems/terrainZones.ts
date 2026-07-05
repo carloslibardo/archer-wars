@@ -5,16 +5,16 @@
  * GetSelectedHeroEntity (nil for fake-client bots).
  */
 export class TerrainZones {
-  constructor() {
-    if (!IsServer()) return;
-    ListenToGameEvent("npc_spawned", event => this.onSpawn(event), undefined);
-  }
-
-  private onSpawn(event: NpcSpawnedEvent): void {
-    const unit = EntIndexToHScript(event.entindex) as CDOTA_BaseNPC | undefined;
-    if (!unit || !unit.IsRealHero()) return;
-    if (!unit.HasModifier("modifier_terrain_tracker")) {
-      unit.AddNewModifier(unit, undefined, "modifier_terrain_tracker", {});
+    constructor() {
+        if (!IsServer()) return;
+        ListenToGameEvent("npc_spawned", event => this.onSpawn(event), undefined);
     }
-  }
+
+    private onSpawn(event: NpcSpawnedEvent): void {
+        const unit = EntIndexToHScript(event.entindex) as CDOTA_BaseNPC | undefined;
+        if (!unit || !unit.IsRealHero()) return;
+        if (!unit.HasModifier("modifier_terrain_tracker")) {
+            unit.AddNewModifier(unit, undefined, "modifier_terrain_tracker", {});
+        }
+    }
 }
