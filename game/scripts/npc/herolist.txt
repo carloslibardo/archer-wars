@@ -1,0 +1,16 @@
+// Enables the custom archer heroes for this custom game. Without a
+// herolist entry, an override_hero custom hero parses in
+// npc_heroes_custom.txt (its name is accepted for selection) but is NOT a
+// spawnable unit -- CreateHeroForPlayer/ReplaceHeroWith reject it as
+// "unit ... is invalid" (Archer Wars smokes 8-11: 0 heroes ever spawned).
+// Value "1" = enabled. All 4 base archers + 3 tier-unlock archers.
+"CustomHeroList"
+{
+	"npc_dota_hero_windrunner_custom"		"1"
+	"npc_dota_hero_mirana_custom"			"1"
+	"npc_dota_hero_drow_ranger_custom"		"1"
+	"npc_dota_hero_clinkz_custom"			"1"
+	"npc_dota_hero_ranger_custom"			"1"
+	"npc_dota_hero_trapper_custom"			"1"
+	"npc_dota_hero_deadeye_custom"			"1"
+}

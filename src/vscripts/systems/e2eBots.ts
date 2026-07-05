@@ -96,16 +96,20 @@ export class E2EBots {
         const at = Vector(0, 0, 128);
         for (const name of ["npc_dota_hero_windrunner", "npc_dota_hero_windrunner_custom"]) {
             let ent: CDOTA_BaseNPC | undefined;
+            let threw = "";
             try {
                 ent = CreateUnitByName(name, at, true, undefined, undefined, DotaTeam.GOODGUYS);
             } catch (e) {
-                print(`[PROBE] CreateUnitByName('${name}') THREW: ${e}`);
-                continue;
+                threw = tostring(e);
             }
-            const idx = ent ? ent.GetEntityIndex() : -1;
-            const real = ent ? ent.IsRealHero() : false;
-            print(`[PROBE] CreateUnitByName('${name}') -> entindex=${idx} isRealHero=${real}`);
-            if (ent) ent.RemoveSelf();
+            if (threw !== "") {
+                print(`[PROBE] CreateUnitByName('${name}') THREW: ${threw}`);
+            } else {
+                const idx = ent ? ent.GetEntityIndex() : -1;
+                const real = ent ? ent.IsRealHero() : false;
+                print(`[PROBE] CreateUnitByName('${name}') -> entindex=${idx} isRealHero=${real}`);
+                if (ent) ent.RemoveSelf();
+            }
         }
     }
 
