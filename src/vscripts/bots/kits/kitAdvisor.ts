@@ -1,48 +1,21 @@
-import { Vec2 } from "../vec";
 import { adviseAssault } from "./assault";
 import { adviseDemolitionist } from "./demolitionist";
 import { adviseShadow } from "./shadow";
 import { adviseSniper } from "./sniper";
+import { AbilityState, CastPlan, ClassAdvisor, KitContext, isCastable } from "./kitContext";
 
 /**
  * Per-class ability decisions for the ENGAGE state (design spec §Kit
  * advisors). Pure: context and ability castability arrive as plain data;
  * the returned CastPlan is executed by botAgent. Kit usage is gated by the
  * difficulty tier (kitTier 0 = basic arrow only, so no plan at all).
+ *
+ * The shared data surface (types + isCastable) lives in the leaf module
+ * ./kitContext to avoid a kitAdvisor <-> kit require cycle; re-exported here
+ * so existing importers (botAgent, kit tests) keep importing from kitAdvisor.
  */
-export interface KitTarget {
-    pos: Vec2;
-    hpPct: number;
-    distance: number;
-    stationary: boolean;
-}
-
-export interface KitContext {
-    selfHpPct: number;
-    target?: KitTarget;
-    /** Visible enemies within 350 units of the target (spread-shot value). */
-    clusterCount: number;
-    /** Own explosive charges planted near the target (Demolitionist combo). */
-    plantedCharges: number;
-    kitTier: 0 | 1 | 2 | 3;
-}
-
-export interface AbilityState {
-    name: string;
-    castable: boolean;
-}
-
-export interface CastPlan {
-    abilityName: string;
-    /** Point cast when set; no-target cast when omitted. */
-    targetPos?: Vec2;
-}
-
-export type ClassAdvisor = (ctx: KitContext, abilities: AbilityState[]) => CastPlan | undefined;
-
-export function isCastable(abilities: AbilityState[], name: string): boolean {
-    return abilities.some(a => a.name === name && a.castable);
-}
+export type { AbilityState, CastPlan, ClassAdvisor, KitContext, KitTarget } from "./kitContext";
+export { isCastable } from "./kitContext";
 
 const HOLY_ARROW_FINISH_HP = 0.35;
 const HOLY_ARROW_MAX_RANGE = 1800;

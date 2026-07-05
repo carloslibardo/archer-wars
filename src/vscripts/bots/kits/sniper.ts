@@ -1,4 +1,4 @@
-import { AbilityState, CastPlan, KitContext, isCastable } from "./kitAdvisor";
+import { AbilityState, CastPlan, KitContext, isCastable } from "./kitContext";
 
 /** Sniper Shot: high damage, long range — best on stationary or distant targets. */
 const SNIPE_MIN_RANGE = 1400;

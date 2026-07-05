@@ -1,4 +1,4 @@
-import { AbilityState, CastPlan, KitContext, isCastable } from "./kitAdvisor";
+import { AbilityState, CastPlan, KitContext, isCastable } from "./kitContext";
 
 /**
  * Seed Explosive Arrows during the orbit, then Detonate once the target is

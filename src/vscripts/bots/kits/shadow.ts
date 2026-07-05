@@ -1,4 +1,4 @@
-import { AbilityState, CastPlan, KitContext, isCastable } from "./kitAdvisor";
+import { AbilityState, CastPlan, KitContext, isCastable } from "./kitContext";
 
 /** Grapple hook: pull a target out of position — only useful in the mid band. */
 const HOOK_MIN_RANGE = 600;

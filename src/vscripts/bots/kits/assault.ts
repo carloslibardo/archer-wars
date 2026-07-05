@@ -1,4 +1,4 @@
-import { AbilityState, CastPlan, KitContext, isCastable } from "./kitAdvisor";
+import { AbilityState, CastPlan, KitContext, isCastable } from "./kitContext";
 
 /** Spread Shot: 3-arrow frontal cone — worth it up close or into a cluster. */
 const SPREAD_MAX_RANGE = 900;
