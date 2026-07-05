@@ -22,12 +22,14 @@ export interface DifficultyParams {
     fadeRule: "never" | "lowHp" | "bigThreat" | "optimal";
     /** 0 basic arrow only, 1 + class ability, 2 full kit, 3 full kit + combos. */
     kitTier: 0 | 1 | 2 | 3;
-    shoppingTier: "none" | "basic" | "full";
+    shoppingTier: "none" | "basic" | "full" | "fullActives";
     locateRule: "never" | "offCooldown" | "noVisibleEnemy" | "hunting";
     /** Retreat when HP fraction drops to this. */
     retreatHpPct: number;
     /** Unfair: threshold shifts up when outnumbered (botAgent.nextState). */
     dynamicRetreat: boolean;
+    /** Unfair only: cast item actives (e.g. Burst Gem on retreat). */
+    useItemActives: boolean;
 }
 
 export const DIFFICULTY_TIERS: Record<BotDifficulty, DifficultyParams> = {
@@ -43,6 +45,7 @@ export const DIFFICULTY_TIERS: Record<BotDifficulty, DifficultyParams> = {
         locateRule: "never",
         retreatHpPct: 0.15,
         dynamicRetreat: false,
+        useItemActives: false,
     },
     medium: {
         name: "medium",
@@ -56,6 +59,7 @@ export const DIFFICULTY_TIERS: Record<BotDifficulty, DifficultyParams> = {
         locateRule: "offCooldown",
         retreatHpPct: 0.25,
         dynamicRetreat: false,
+        useItemActives: false,
     },
     hard: {
         name: "hard",
@@ -69,6 +73,7 @@ export const DIFFICULTY_TIERS: Record<BotDifficulty, DifficultyParams> = {
         locateRule: "noVisibleEnemy",
         retreatHpPct: 0.35,
         dynamicRetreat: false,
+        useItemActives: false,
     },
     unfair: {
         name: "unfair",
@@ -78,10 +83,11 @@ export const DIFFICULTY_TIERS: Record<BotDifficulty, DifficultyParams> = {
         dodgeChance: 0.9,
         fadeRule: "optimal",
         kitTier: 3,
-        shoppingTier: "full",
+        shoppingTier: "fullActives",
         locateRule: "hunting",
         retreatHpPct: 0.35,
         dynamicRetreat: true,
+        useItemActives: true,
     },
 };
 
@@ -99,9 +105,10 @@ export const E2E_SMOKE_PROFILE: DifficultyParams = {
     fadeRule: "never",
     kitTier: 1,
     shoppingTier: "none",
-    locateRule: "never",
+    locateRule: "hunting",
     retreatHpPct: 0,
     dynamicRetreat: false,
+    useItemActives: false,
 };
 
 export function difficultyFromConvar(value: number): DifficultyParams {

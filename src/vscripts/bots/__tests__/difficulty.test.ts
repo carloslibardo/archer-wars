@@ -26,6 +26,14 @@ describe("difficulty tiers", () => {
     expect(DIFFICULTY_TIERS.easy.shoppingTier).toBe("none");
     expect(DIFFICULTY_TIERS.medium.shoppingTier).toBe("basic");
     expect(DIFFICULTY_TIERS.hard.shoppingTier).toBe("full");
+    expect(DIFFICULTY_TIERS.unfair.shoppingTier).toBe("fullActives");
+  });
+
+  it("gates item actives to unfair only", () => {
+    expect(DIFFICULTY_TIERS.easy.useItemActives).toBe(false);
+    expect(DIFFICULTY_TIERS.medium.useItemActives).toBe(false);
+    expect(DIFFICULTY_TIERS.hard.useItemActives).toBe(false);
+    expect(DIFFICULTY_TIERS.unfair.useItemActives).toBe(true);
   });
 
   it("gets strictly better tier over tier", () => {
@@ -60,5 +68,9 @@ describe("difficulty tiers", () => {
     expect(E2E_SMOKE_PROFILE.dodgeChance).toBe(0);
     expect(E2E_SMOKE_PROFILE.shoppingTier).toBe("none");
     expect(E2E_SMOKE_PROFILE.reactionMs).toBe(0);
+  });
+
+  it("smoke profile hunts targets through fog deterministically", () => {
+    expect(E2E_SMOKE_PROFILE.locateRule).toBe("hunting");
   });
 });

@@ -71,6 +71,17 @@ describe("sniper", () => {
   it("holds on a close moving target", () => {
     expect(adviseKit(SNIPER, ctx(), allCastable("archer_sniper_shot"))).toBeUndefined();
   });
+
+  it("sends the hawk toward the target when no snipe window and kitTier >= 2", () => {
+    const plan = adviseKit(SNIPER, ctx({ kitTier: 2 }), allCastable("archer_sniper_shot", "archer_scout_bird"));
+    expect(plan?.abilityName).toBe("archer_scout_bird");
+    expect(plan?.targetPos).toEqual({ x: 800, y: 0 });
+  });
+
+  it("does not send the hawk below kitTier 2", () => {
+    const plan = adviseKit(SNIPER, ctx({ kitTier: 1 }), allCastable("archer_sniper_shot", "archer_scout_bird"));
+    expect(plan).toBeUndefined();
+  });
 });
 
 describe("shadow", () => {
