@@ -2,6 +2,7 @@ import { BaseAbility, registerAbility } from "../lib/dota_ts_adapter";
 import { resolveArrowHit } from "../lib/arrowHitPipeline";
 import { arrowSpeedBuff } from "../lib/arrowSpeedBuff";
 import { trackArrowLaunch } from "../bots/threatRegistrySingleton";
+import { terrainLaunchAdjust } from "../lib/arenaManifest";
 
 /**
  * Assault's Spread Shot — dossier: "3-arrow frontal cone" (Ability3 in the
@@ -32,26 +33,32 @@ export class archer_spread_shot extends BaseAbility {
         const baseDir = baseDiff.Normalized();
         // Raiju's Longbow's lightning proc may have sped up this cast — consumed
         // once and shared across all 3 cone arrows of this single shot.
-        const speed = this.GetSpecialValueFor("speed") * arrowSpeedBuff.consume(caster.entindex());
+        const baseSpeed = this.GetSpecialValueFor("speed") * arrowSpeedBuff.consume(caster.entindex());
         const range = this.GetSpecialValueFor("range");
 
         for (const angleDeg of SPREAD_ANGLES_DEGREES) {
             const dir = rotateFlatDirection(baseDir, angleDeg);
+            const adj = terrainLaunchAdjust({
+                origin: [origin.x, origin.y],
+                dir: [dir.x, dir.y],
+                range,
+                speed: baseSpeed,
+            });
             ProjectileManager.CreateLinearProjectile({
                 Ability: this,
                 Source: caster,
                 EffectName: "particles/units/heroes/hero_windrunner/windrunner_spell_powershot.vpcf",
                 vSpawnOrigin: (origin + dir * 60) as Vector,
-                fDistance: range,
+                fDistance: adj.distance,
                 fStartRadius: 65,
                 fEndRadius: 65,
-                vVelocity: (dir * speed) as Vector,
+                vVelocity: (dir * adj.speed) as Vector,
                 iUnitTargetTeam: UnitTargetTeam.ENEMY,
                 iUnitTargetType: UnitTargetType.HERO,
                 bProvidesVision: true,
                 iVisionRadius: 200,
             });
-            trackArrowLaunch({ ability: this, caster, abilityName: "archer_spread_shot", origin, dir, radius: 65, speed });
+            trackArrowLaunch({ ability: this, caster, abilityName: "archer_spread_shot", origin, dir, radius: 65, speed: adj.speed });
         }
         caster.EmitSound("Hero_WindRunner.Powershot");
     }

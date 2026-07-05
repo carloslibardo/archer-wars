@@ -2,6 +2,7 @@ import { BaseAbility, registerAbility } from "../lib/dota_ts_adapter";
 import { resolveArrowHit } from "../lib/arrowHitPipeline";
 import { arrowSpeedBuff } from "../lib/arrowSpeedBuff";
 import { trackArrowLaunch } from "../bots/threatRegistrySingleton";
+import { terrainLaunchAdjust } from "../lib/arenaManifest";
 
 @registerAbility()
 export class archer_arrow extends BaseAbility {
@@ -13,22 +14,29 @@ export class archer_arrow extends BaseAbility {
         diff.z = 0;
         const dir = diff.Normalized();
         // Raiju's Longbow's lightning proc may have sped up this arrow (consumed once per shot).
-        const speed = this.GetSpecialValueFor("speed") * arrowSpeedBuff.consume(caster.entindex());
+        const baseSpeed = this.GetSpecialValueFor("speed") * arrowSpeedBuff.consume(caster.entindex());
+        const range = this.GetSpecialValueFor("range");
+        const adj = terrainLaunchAdjust({
+            origin: [origin.x, origin.y],
+            dir: [dir.x, dir.y],
+            range,
+            speed: baseSpeed,
+        });
         ProjectileManager.CreateLinearProjectile({
             Ability: this,
             Source: caster,
             EffectName: "particles/units/heroes/hero_windrunner/windrunner_spell_powershot.vpcf",
             vSpawnOrigin: (origin + dir * 60) as Vector,
-            fDistance: this.GetSpecialValueFor("range"),
+            fDistance: adj.distance,
             fStartRadius: 70,
             fEndRadius: 70,
-            vVelocity: (dir * speed) as Vector,
+            vVelocity: (dir * adj.speed) as Vector,
             iUnitTargetTeam: UnitTargetTeam.ENEMY,
             iUnitTargetType: UnitTargetType.HERO,
             bProvidesVision: true,
             iVisionRadius: 200,
         });
-        trackArrowLaunch({ ability: this, caster, abilityName: "archer_arrow", origin, dir, radius: 70, speed });
+        trackArrowLaunch({ ability: this, caster, abilityName: "archer_arrow", origin, dir, radius: 70, speed: adj.speed });
         caster.EmitSound("Hero_WindRunner.Powershot");
     }
 
