@@ -26,8 +26,9 @@ Dota terrain is NOT freeform mesh — it's a tile grid. Under
 | `objects*` (8 arrays) | 66049 (257²) | decoration grid: props/plants/trees/rotation |
 
 Terrain generation = computing `verticesHeight` + `verticesWater` from
-`arena.json` radii. `spike_terrain.py` does exactly this (plateau=2, rim=3,
-moat water minus ramp arcs).
+`arena.json` radii. `terrain.py` (`paint_terrain`) does exactly this
+(plateau=2, rim=3, moat water minus ramp arcs), driven by
+`genmap.py --terrain`.
 
 ## Build pipeline (proven green end-to-end, 2026-07-05)
 
@@ -107,8 +108,9 @@ CMapRootElement                      (dm.root)
 
 - Source: Artfunkel/BlenderSourceTools `io_scene_valvesource/datamodel.py`
   (MIT, license header kept). Vendored byte-exact, BOM included.
-- `datamodel.QAngle` does **not** exist; the kv2 `"angle"` type is
-  `datamodel.Angle`. (Plan's sample code adapted accordingly.)
+- `datamodel.QAngle` was added by our 2026-07-05 patch (kv2 type `"qangle"`,
+  subclass of `Angle`) — upstream has only `Angle` (`"angle"`). Generated
+  entity angles must use `QAngle` (drift item 6 below).
 - kv2 parser requires `"id" "elementid" "<uuid>"` as the FIRST line inside
   every `{ }` block — attribute lines before `id` are silently dropped.
 - Supported write encodings: `keyvalues2` versions 1–4 (we write 4).
