@@ -104,20 +104,28 @@ describe("arena.json export contract", () => {
     expect(ARENA.spawnRadius).toBeLessThan(ARENA.rim.inner);
   });
 
-  // Boundary-pinning: later tasks AND the Python generator inherit these exact
-  // radii as ground truth, so pin each seam. Probe just inside each band with an
-  // off-ramp angle (angle 0 is a dry ramp corridor) so ramps don't mask water.
-  it("pins the exact zone boundary radii", () => {
-    const off = (2 * Math.PI) / ARENA.ramps.count / 2;
-    const at = (r: number): [number, number] => [r * Math.cos(off), r * Math.sin(off)];
-    const eps = 1;
-    expect(zoneAt(at(ARENA.plateau.radius - eps))).toBe("plateau");                  // 1399
-    expect(zoneAt(at(ARENA.plateau.radius + eps))).toBe("cliff");                    // 1401
-    expect(zoneAt(at(ARENA.plateau.radius + ARENA.plateau.cliffBand + eps))).toBe("field"); // 1601
-    expect(zoneAt(at(ARENA.moat.inner + eps))).toBe("deep");                         // 1901
-    expect(zoneAt(at(ARENA.moat.outer - ARENA.moat.shallowBand + eps))).toBe("shallow"); // 2251
-    expect(zoneAt(at(ARENA.moat.outer + eps))).toBe("field");                        // 2501
-    expect(zoneAt(at(ARENA.rim.inner + eps))).toBe("rim");                           // 3201
-    expect(zoneAt(at(ARENA.rim.outer + eps))).toBe("field");                         // 3601 (outside)
+  it("pins the exact zone boundary radii (guards against silent constant drift)", () => {
+    // Literal pins: changing any of these ARENA constants forces a conscious test
+    // update AND a re-export of mapgen/arena.json (the generator's ground truth).
+    expect(ARENA.plateau.radius).toBe(1400);
+    expect(ARENA.plateau.cliffBand).toBe(200);
+    expect(ARENA.moat.inner).toBe(1900);
+    expect(ARENA.moat.outer).toBe(2500);
+    expect(ARENA.moat.shallowBand).toBe(250);
+    expect(ARENA.rim.inner).toBe(3200);
+    expect(ARENA.rim.outer).toBe(3600);
+
+    // Inclusivity pins: probe EXACTLY on each seam using axis coordinates so the
+    // radius is an exact integer (cos/sin would drift it a hair off the seam and
+    // flip the result). Non-moat seams use +x (r < moat.inner or > moat.outer, so
+    // not a ramp); moat seams use -x (angle 180° is off-ramp) so a ramp can't mask
+    // the water band. A <=/< flip in zoneAt flips one of these and fails the test.
+    expect(zoneAt([1400, 0])).toBe("plateau");   // r == plateau.radius (<=)
+    expect(zoneAt([1600, 0])).toBe("cliff");     // r == plateau.radius + cliffBand (<=)
+    expect(zoneAt([-1900, 0])).toBe("deep");     // r == moat.inner → first water band
+    expect(zoneAt([-2250, 0])).toBe("shallow");  // r == deep/shallow seam
+    expect(zoneAt([-2500, 0])).toBe("field");    // r == moat.outer → exits water
+    expect(zoneAt([3200, 0])).toBe("rim");       // r == rim.inner
+    expect(zoneAt([3600, 0])).toBe("field");     // r == rim.outer → outside arena
   });
 });
