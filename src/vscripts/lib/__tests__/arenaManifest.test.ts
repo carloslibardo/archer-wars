@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { ARENA, distFromCenter, angleOf, isOnRamp, zoneAt, heightAt } from "../arenaManifest";
+import { currentVectorAt, segmentCrossesWater } from "../arenaManifest";
 
 describe("arena geometry", () => {
   it("classifies concentric zones by radius", () => {
@@ -39,5 +40,27 @@ describe("arena geometry", () => {
     expect(angleOf([0, 1])).toBeCloseTo(Math.PI / 2);
     expect(angleOf([-1, 0])).toBeCloseTo(Math.PI);
     expect(angleOf([0, -1])).toBeCloseTo(3 * Math.PI / 2);
+  });
+});
+
+describe("river flow", () => {
+  // Angle 0 sits on ramp 0's center (dry passable bridge). Probe water at an
+  // off-ramp (half-segment) angle so points classify as shallow/deep, not field.
+  const off = (2 * Math.PI) / ARENA.ramps.count / 2;
+  const atOff = (r: number): [number, number] => [r * Math.cos(off), r * Math.sin(off)];
+
+  it("pushes tangentially (clockwise) at current speed, only in water", () => {
+    expect(currentVectorAt([1750, 0])).toEqual([0, 0]);              // inner field ring: no flow
+    const shallow = atOff(2400);
+    const cur = currentVectorAt(shallow);
+    expect(Math.hypot(...cur)).toBeCloseTo(ARENA.river.currentSpeed);           // full current speed
+    expect(cur[0] * shallow[0] + cur[1] * shallow[1]).toBeCloseTo(0);           // tangential (perp to radial)
+    expect(shallow[0] * cur[1] - shallow[1] * cur[0]).toBeLessThan(0);          // clockwise
+    expect(Math.hypot(...currentVectorAt(atOff(2100)))).toBeCloseTo(ARENA.river.currentSpeed); // deep
+  });
+
+  it("detects a shot that crosses the moat", () => {
+    expect(segmentCrossesWater([0, 0], [1500, 0])).toBe(false);     // plateau→cliff, no water
+    expect(segmentCrossesWater(atOff(3000), [0, 0])).toBe(true);    // off-ramp spawn→center crosses moat
   });
 });

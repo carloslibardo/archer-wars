@@ -79,3 +79,28 @@ export function heightAt(p: Vec2): number {
     default: return ARENA.field.z;
   }
 }
+
+/** Clockwise tangent × currentSpeed while in water; zero on dry land. */
+export function currentVectorAt(p: Vec2): Vec2 {
+  const z = zoneAt(p);
+  if (z !== "shallow" && z !== "deep") return [0, 0];
+  const dx = p[0] - ARENA.center[0];
+  const dy = p[1] - ARENA.center[1];
+  const r = Math.sqrt(dx * dx + dy * dy) || 1; // Math.hypot is unsupported by TSTL
+  const rx = dx / r;
+  const ry = dy / r;
+  const s = ARENA.river.currentSpeed;
+  return [ry * s, -rx * s]; // rotate radial -90° → clockwise
+}
+
+/** Samples a straight segment; true if any sample is in the moat. */
+export function segmentCrossesWater(a: Vec2, b: Vec2): boolean {
+  const steps = 24;
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    const p: Vec2 = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+    const z = zoneAt(p);
+    if (z === "shallow" || z === "deep") return true;
+  }
+  return false;
+}
