@@ -1,4 +1,4 @@
-// Archer Wars — English localization.
+﻿// Archer Wars — English localization.
 // Fixes the `#addon_game_name` unlocalized warning surfaced by the headless
 // smoke test and gives the 4 archers, their abilities, and shop items readable
 // display names. Names follow the research dossier

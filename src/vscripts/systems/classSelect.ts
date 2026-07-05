@@ -41,19 +41,29 @@ export class ClassSelect {
 
         this.locked.add(playerId);
 
-        const current = PlayerResource.GetSelectedHeroEntity(playerId);
-        if (!current) {
-            // Late joiners have NO hero to replace: the instant grid skip
-            // (SetCustomGameForceHero + 0s selection) closes hero assignment
-            // before bot fill (`dota_bot_populate` at GAME_IN_PROGRESS) seats
-            // its bots, and ReplaceHeroWith on a heroless player is a silent
-            // no-op (run 6: 9 locks, 0 heroes, "driving 0 archer(s)").
-            const owner = PlayerResource.GetPlayer(playerId);
-            if (owner) CreateHeroForPlayer(heroName, owner);
-        } else if (current.GetUnitName() !== heroName) {
-            const gold = PlayerResource.GetGold(playerId);
-            PlayerResource.ReplaceHeroWith(playerId, heroName, gold, 0);
-        }
+        // Custom heroes must be runtime-precached per player before spawning —
+        // ReplaceHeroWith/CreateHeroForPlayer on an un-precached custom hero
+        // fail with "unit ... is invalid" (map-load PrecacheUnitByNameSync is
+        // not sufficient; verified live in smokes 8-9, 2026-07-05).
+        PrecacheUnitByNameAsync(heroName, () => {
+            const current = PlayerResource.GetSelectedHeroEntity(playerId);
+            if (!current) {
+                // Late joiners have NO hero to replace: the instant grid skip
+                // (SetCustomGameForceHero + 0s selection) closes hero assignment
+                // before bot fill (`dota_bot_populate` at GAME_IN_PROGRESS) seats
+                // its bots, and ReplaceHeroWith on a heroless player is a silent
+                // no-op (run 6: 9 locks, 0 heroes, "driving 0 archer(s)").
+                const owner = PlayerResource.GetPlayer(playerId);
+                if (owner) {
+                    print(`ClassSelect: spawning '${heroName}' for heroless player ${playerId}`);
+                    CreateHeroForPlayer(heroName, owner);
+                }
+            } else if (current.GetUnitName() !== heroName) {
+                const gold = PlayerResource.GetGold(playerId);
+                print(`ClassSelect: replacing hero with '${heroName}' for player ${playerId}`);
+                PlayerResource.ReplaceHeroWith(playerId, heroName, gold, 0);
+            }
+        }, playerId);
         print(`ClassSelect: player ${playerId} locked class '${heroName}'`);
 
         // Durable state for the overlay — survives the client loading after

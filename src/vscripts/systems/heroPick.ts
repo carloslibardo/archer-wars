@@ -46,7 +46,15 @@ export class HeroPick {
         if (playerId === undefined || playerId === -1) return;
 
         print(`HeroPick: disallowed hero '${unitName}' for player ${playerId}, forcing '${this.fallbackHero}'`);
-        PlayerResource.ReplaceHeroWith(playerId, this.fallbackHero, 0, 0);
+        // Custom heroes must be runtime-precached per player before the swap —
+        // ReplaceHeroWith on an un-precached custom hero fails with
+        // "unit ... is invalid" (map-load PrecacheUnitByNameSync is not
+        // sufficient; verified live in smokes 8-9, 2026-07-05).
+        const fallbackHero = this.fallbackHero;
+        PrecacheUnitByNameAsync(fallbackHero, () => {
+            print(`HeroPick: precached '${fallbackHero}', replacing for player ${playerId}`);
+            PlayerResource.ReplaceHeroWith(playerId, fallbackHero, 0, 0);
+        }, playerId);
 
         const player = PlayerResource.GetPlayer(playerId);
         if (player) {
