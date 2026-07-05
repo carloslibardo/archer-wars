@@ -111,11 +111,14 @@ export function difficultyFromConvar(value: number): DifficultyParams {
 
 /** Parses "-difficulty easy|medium|hard|unfair" (case/whitespace tolerant). */
 export function parseDifficultyCommand(text: string): BotDifficulty | undefined {
+    const prefix = "-difficulty";
     const normalized = text.trim().toLowerCase();
-    if (!normalized.startsWith("-difficulty")) return undefined;
+    if (!normalized.startsWith(prefix)) return undefined;
 
-    const tierStr = normalized.slice(11).trim();
-    if (!tierStr) return undefined;
+    // Require at least one whitespace separator between command and tier.
+    const rest = normalized.slice(prefix.length);
+    const tierStr = rest.trim();
+    if (rest === tierStr || !tierStr) return undefined;
 
     // Ensure it's a single word (no spaces)
     if (tierStr.includes(" ")) return undefined;

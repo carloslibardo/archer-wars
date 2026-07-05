@@ -51,6 +51,7 @@ describe("difficulty tiers", () => {
     expect(parseDifficultyCommand("-difficulty hard")).toBe("hard");
     expect(parseDifficultyCommand("  -DIFFICULTY Unfair  ")).toBe("unfair");
     expect(parseDifficultyCommand("-difficulty banana")).toBeUndefined();
+    expect(parseDifficultyCommand("-difficultyhard")).toBeUndefined();
     expect(parseDifficultyCommand("gg")).toBeUndefined();
   });
 
