@@ -1,32 +1,34 @@
 /**
- * Bot harness with two entry points sharing one driver:
+ * Bot harness with two entry points sharing one driver (the real BotEngine):
  *
  *  - e2e mode (`start()`): tools-only + `archer_wars_e2e` convar. Fills the
- *    lobby and lets the full spawn -> arrow -> kill -> score -> respawn -> win
- *    loop run unattended inside a headless smoke test.
+ *    lobby and runs the full spawn -> arrow -> kill -> score -> respawn ->
+ *    win loop unattended inside a headless smoke test. Uses the
+ *    deterministic E2E_SMOKE_PROFILE (max aggression, no dodge/shop/retreat)
+ *    so runs stay bounded while still exercising real aim + kit casts.
  *
- *  - fill mode (`startFill()`): real matches. War3-style arena fill — when the
- *    lobby has empty FFA slots (and `archer_wars_fill_bots` is enabled,
- *    default on) bots populate them so a solo/duo lobby still gets a live
- *    arena. Bots never earn ranked stats (they are fake clients — the
- *    progression report only collects humans) and a 1-human match is
- *    unranked by the backend gate anyway.
+ *  - fill mode (`startFill()`): real matches. War3-style arena fill — when
+ *    the lobby has empty FFA slots (and `archer_wars_fill_bots` is enabled,
+ *    default on) bots populate them, driven at the host-selected difficulty
+ *    (`archer_wars_bot_difficulty`, or the pre-horn `-difficulty` chat
+ *    command). Bots never earn ranked stats (fake clients).
  *
- * The think loop ONLY ever drives fake clients — human heroes are never
+ * The engine ONLY ever drives fake clients — human heroes are never
  * order-driven, in either mode.
  *
  * Convars:
- *   archer_wars_e2e        1 to engage the e2e harness (default 0, tools only)
- *   archer_wars_e2e_kills  win threshold override for bounded smoke runs
- *                          (default 0 = use the real KILLS_TO_WIN)
- *   archer_wars_fill_bots  1 (default) to fill empty slots with bots in real
- *                          matches; 0 disables
+ *   archer_wars_e2e             1 to engage the e2e harness (default 0, tools only)
+ *   archer_wars_e2e_kills       win threshold override for bounded smoke runs
+ *   archer_wars_fill_bots       1 (default) to fill empty slots in real matches
+ *   archer_wars_bot_difficulty  0 easy / 1 medium (default) / 2 hard / 3 unfair
  */
+import { BotEngine } from "../bots/botEngine";
+import { E2E_SMOKE_PROFILE } from "../bots/difficulty";
 import { ClassSelect } from "./classSelect";
+import { ShopZone } from "./shopZone";
 
 const MAX_PLAYER_SLOTS = 24;
 const FFA_SLOTS = 10;
-const SEARCH_RADIUS = 6000;
 
 export function e2eEnabled(): boolean {
     return IsInToolsMode() && (Convars.GetInt("archer_wars_e2e") ?? 0) > 0;
@@ -49,7 +51,10 @@ export function e2eKillTarget(fallback: number): number {
 export class E2EBots {
     private started = false;
 
-    constructor(private readonly classSelect: ClassSelect) {}
+    constructor(
+        private readonly classSelect: ClassSelect,
+        private readonly shopZone: ShopZone,
+    ) {}
 
     /** e2e harness entry (tools + convar). Idempotent. */
     public start(): void {
@@ -80,11 +85,8 @@ export class E2EBots {
         // auto-picking a random archer for each fake client.
         SendToServerConsole("dota_bot_populate");
         // Give the engine a few seconds to seat bots + spawn heroes.
-        // Separate timers: class assignment is one-shot; the drive loop
-        // reschedules itself by RETURNING think()'s value (1) — swallowing
-        // that return runs the loop exactly once.
         Timers.CreateTimer(5, () => this.assignClasses());
-        Timers.CreateTimer(6, () => this.think());
+        Timers.CreateTimer(6, () => this.driveWithEngine());
     }
 
     private seatedCount(): number {
@@ -107,52 +109,14 @@ export class E2EBots {
         print("[E2E] classes auto-assigned");
     }
 
-    private think(): number {
-        const heroes = this.aliveBotHeroes();
-        if (e2eEnabled()) print(`[E2E] driving ${heroes.length} archer(s)`);
-        for (const hero of heroes) {
-            const enemy = this.nearestEnemy(hero);
-            if (!enemy) continue;
-            // Reliable damage: homing auto-attack drives the kill loop even
-            // when skillshots miss a moving target.
-            hero.MoveToTargetToAttack(enemy);
-            // Exercise the real skillshot code path when it is off cooldown.
-            const arrow = hero.FindAbilityByName("archer_arrow");
-            if (arrow && arrow.IsFullyCastable()) {
-                hero.CastAbilityOnPosition(enemy.GetAbsOrigin(), arrow, hero.GetPlayerOwnerID());
-            }
-        }
-        return 1; // re-drive every second
-    }
-
-    /** Alive heroes owned by FAKE CLIENTS only — never drive a human's hero. */
-    private aliveBotHeroes(): CDOTA_BaseNPC_Hero[] {
-        const heroes: CDOTA_BaseNPC_Hero[] = [];
+    private driveWithEngine(): void {
+        const engine = new BotEngine(this.shopZone, e2eEnabled() ? E2E_SMOKE_PROFILE : undefined);
         for (let id = 0; id < MAX_PLAYER_SLOTS; id++) {
             const playerId = id as PlayerID;
             if (!PlayerResource.IsValidPlayerID(playerId)) continue;
-            if (!PlayerResource.IsFakeClient(playerId)) continue;
-            const hero = PlayerResource.GetSelectedHeroEntity(playerId);
-            if (hero && hero.IsAlive()) heroes.push(hero);
+            if (!PlayerResource.IsFakeClient(playerId)) continue; // never drive humans
+            engine.addBot(playerId);
         }
-        return heroes;
-    }
-
-    private nearestEnemy(hero: CDOTA_BaseNPC): CDOTA_BaseNPC | undefined {
-        const found = FindUnitsInRadius(
-            hero.GetTeamNumber(),
-            hero.GetAbsOrigin(),
-            undefined,
-            SEARCH_RADIUS,
-            UnitTargetTeam.ENEMY,
-            UnitTargetType.HERO,
-            UnitTargetFlags.NONE,
-            FindOrder.CLOSEST,
-            false,
-        );
-        for (const unit of found) {
-            if (unit.IsAlive() && unit.GetPlayerOwnerID() !== hero.GetPlayerOwnerID()) return unit;
-        }
-        return undefined;
+        engine.start();
     }
 }
