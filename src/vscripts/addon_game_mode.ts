@@ -1,3 +1,4 @@
+import "./lib/debugPolyfill"; // MUST be first — see file header (retail macOS has no Lua debug lib)
 import "./lib/timers";
 import { GameMode } from "./GameMode";
 

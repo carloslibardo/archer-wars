@@ -1,3 +1,8 @@
+// The engine can load ability/modifier scripts directly (KV ScriptFile)
+// without going through addon_game_mode — make sure the shim is in place
+// before any error handler here runs on retail macOS.
+import "./debugPolyfill";
+
 export interface BaseAbility extends CDOTA_Ability_Lua {}
 export class BaseAbility {}
 
@@ -67,7 +72,12 @@ export const registerModifier = (name?: string) => (modifier: new () => CDOTA_Mo
     }
 
     const [env, source] = getFileScope();
-    const [fileName] = string.gsub(source, ".*scripts[\\/]vscripts[\\/]", "");
+    // No `debug` lib (retail macOS) → source unknowable; every modifier here
+    // lives in a file named exactly after its class, so derive the path.
+    const [fileName] =
+        source === "unknown"
+            ? [`modifiers/${name}`]
+            : string.gsub(source, ".*scripts[\\/]vscripts[\\/]", "");
 
     env[name] = {};
 
@@ -119,15 +129,36 @@ function clearTable(table: object) {
 }
 
 function getFileScope(): [any, string] {
-    let level = 1;
-    while (true) {
-        const info = debug.getinfo(level, "S");
-        if (info && info.what === "main") {
-            return [getfenv(level), info.source!];
-        }
+    // Check getinfo specifically: lib/debugPolyfill.ts installs a partial
+    // `debug` (traceback only) on retail macOS where the real lib is absent.
+    if (debug !== undefined && debug.getinfo !== undefined) {
+        let level = 1;
+        while (true) {
+            const info = debug.getinfo(level, "S");
+            if (info && info.what === "main") {
+                return [getfenv(level), info.source!];
+            }
 
+            level += 1;
+        }
+    }
+    // The retail macOS client ships Lua WITHOUT the `debug` library (tools
+    // mode and Windows keep it), so debug.getinfo crashes there — seen live
+    // 2026-07-05: every ability/modifier registration died at load, taking
+    // the whole addon with it. Fallback: walk the stack with pcall(getfenv).
+    // A sandboxed file scope is the deepest env that isn't _G; when scripts
+    // run unsandboxed every frame's env IS _G and _G is the right answer.
+    // Source is unknowable without `debug` — registerModifier falls back to
+    // the name==filename convention instead.
+    let level = 2;
+    let candidate: any = undefined;
+    while (true) {
+        const [ok, env] = pcall(() => getfenv(level + 1));
+        if (!ok) break;
+        if (env !== _G) candidate = env;
         level += 1;
     }
+    return [candidate ?? _G, "unknown"];
 }
 
 function toDotaClassInstance(instance: any, table: new () => any) {
