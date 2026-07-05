@@ -70,5 +70,5 @@ export function adviseKit(heroUnitName: string, ctx: KitContext, abilities: Abil
     }
 
     const advisor = KIT_BY_HERO[heroUnitName];
-    return advisor ? advisor(ctx, abilities) : undefined;
+    return advisor !== undefined ? advisor(ctx, abilities) : undefined;
 }

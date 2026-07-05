@@ -15,7 +15,7 @@ export interface BotPersona {
 }
 
 /** Exact 32-bit integer multiply (Math.imul is unavailable under tstl). */
-function imul32(a: number, b: number): number {
+export function imul32(a: number, b: number): number {
     const aHi = (a >>> 16) & 0xffff;
     const aLo = a & 0xffff;
     const bHi = (b >>> 16) & 0xffff;

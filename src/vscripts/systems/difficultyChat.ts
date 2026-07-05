@@ -17,11 +17,11 @@ export class DifficultyChat {
     private onChat(event: PlayerChatEvent): void {
         const tier = parseDifficultyCommand(event.text);
         if (!tier) return;
+        if (event.playerid !== this.hostPlayerId()) return;
         if (GameRules.State_Get() > GameState.PRE_GAME) {
             GameRules.SendCustomMessage("Bot difficulty can only be changed before the horn.", 0, 0);
             return;
         }
-        if (event.playerid !== this.hostPlayerId()) return;
         Convars.SetInt("archer_wars_bot_difficulty", DIFFICULTY_ORDER.indexOf(tier));
         GameRules.SendCustomMessage(`Bot difficulty set to ${tier}.`, 0, 0);
         print(`[BOTS] difficulty set to ${tier} by host (player ${event.playerid})`);
