@@ -13,6 +13,7 @@ import { handleDeathDrops } from "./systems/deathDrops";
 import { E2EBots, e2eEnabled, e2eKillTarget } from "./systems/e2eBots";
 import { DifficultyChat } from "./systems/difficultyChat";
 import { BotSelect } from "./systems/botSelect";
+import { TerrainZones } from "./systems/terrainZones";
 
 // Abilities (imported for side-effect registration — TSTL only emits files
 // that are transitively reachable from the entry point).
@@ -63,6 +64,9 @@ import "./items/item_raiju_longbow";
 import "./modifiers/modifier_burning_arrow";
 import "./modifiers/modifier_frost_arrow";
 import "./modifiers/modifier_lightning_arrow";
+import "./modifiers/modifier_terrain_tracker";
+import "./modifiers/modifier_in_water";
+import "./modifiers/modifier_high_ground";
 
 declare global {
     interface CDOTAGameRules {
@@ -96,6 +100,7 @@ export class GameMode {
     private progression = new Progression(this.score);
     private classSelect = new ClassSelect(this.progression);
     private autoLevel = new AutoLevel();
+    private terrainZones = new TerrainZones();
     private e2eBots = new E2EBots(this.classSelect, this.shopZone, FFA_TEAMS);
 
     public static Precache(this: void, context: CScriptPrecacheContext) {
