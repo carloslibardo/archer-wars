@@ -42,6 +42,17 @@ function fillBotsEnabled(): boolean {
     return value === undefined || value > 0;
 }
 
+/**
+ * Host-chosen bot count from `archer_wars_bot_count` (set pre-horn by the
+ * bot-selection panel / systems/botSelect.ts). `-1` (default, or missing
+ * convar) means "fill every empty FFA slot" — the legacy behaviour. `0` means
+ * seat no bots; `N` means seat exactly N.
+ */
+function chosenBotCount(): number {
+    const value = Convars.GetInt("archer_wars_bot_count");
+    return value === undefined ? -1 : value;
+}
+
 /** Real win threshold unless a smaller smoke override is set via convar. */
 export function e2eKillTarget(fallback: number): number {
     if (!e2eEnabled()) return fallback;
@@ -52,6 +63,10 @@ export function e2eKillTarget(fallback: number): number {
 export class E2EBots {
     private seated = false;
     private started = false;
+    // Fill-mode cap on how many fake clients get a class + engine driver.
+    // -1 = every empty slot (e2e harness + the "fill all" default). Set from
+    // the host-chosen `archer_wars_bot_count` convar in startFill().
+    private botLimit = -1;
 
     constructor(
         private readonly classSelect: ClassSelect,
@@ -108,18 +123,42 @@ export class E2EBots {
         if (e2eEnabled()) return; // start() owns e2e runs
         if (!this.seated) return; // nothing seated during setup → nothing to drive
         this.started = true;
-        print("[BOTS] driving arena-fill bots");
+        // Host-chosen count caps how many of the already-seated fake clients we
+        // class + drive. Bots are seated en masse during CUSTOM_GAME_SETUP (see
+        // seatEarly — late CreateHeroForPlayer is rejected), which is BEFORE the
+        // host's bot-setup panel is shown, so the panel choice can only limit
+        // driving, not seating. -1 (default) drives every seated bot; N drives
+        // the first N (surplus fake clients stay idle at spawn — known
+        // limitation, tracked for a follow-up kick pass).
+        this.botLimit = chosenBotCount();
+        print(`[BOTS] driving ${this.botLimit < 0 ? "all" : this.botLimit} arena-fill bot(s)`);
         Timers.CreateTimer(1, () => this.assignClasses());
         Timers.CreateTimer(2, () => this.driveWithEngine());
+    }
+
+    /**
+     * Fake-client PlayerIDs to class + drive, capped to the host-chosen fill
+     * limit. `botLimit < 0` (e2e harness + the "fill all" default) returns every
+     * fake client; a non-negative limit keeps only the first N so the host gets
+     * the bot count they asked for. Humans are always skipped — the think /
+     * engine loops never drive a human hero.
+     */
+    private botsToDrive(): PlayerID[] {
+        const ids: PlayerID[] = [];
+        for (let id = 0; id < MAX_PLAYER_SLOTS; id++) {
+            const playerId = id as PlayerID;
+            if (!PlayerResource.IsValidPlayerID(playerId)) continue;
+            if (!PlayerResource.IsFakeClient(playerId)) continue; // never drive humans
+            ids.push(playerId);
+            if (this.botLimit >= 0 && ids.length >= this.botLimit) break;
+        }
+        return ids;
     }
 
     /** Real-match driver: one BotEngine agent per seated fake client. */
     private driveWithEngine(): void {
         const engine = new BotEngine(this.shopZone);
-        for (let id = 0; id < MAX_PLAYER_SLOTS; id++) {
-            const playerId = id as PlayerID;
-            if (!PlayerResource.IsValidPlayerID(playerId)) continue;
-            if (!PlayerResource.IsFakeClient(playerId)) continue; // never drive humans
+        for (const playerId of this.botsToDrive()) {
             engine.addBot(playerId);
         }
         engine.start();
@@ -134,12 +173,10 @@ export class E2EBots {
     }
 
     private assignClasses(): void {
-        for (let id = 0; id < MAX_PLAYER_SLOTS; id++) {
-            const playerId = id as PlayerID;
-            if (!PlayerResource.IsValidPlayerID(playerId)) continue;
-            // Humans pick their own class via the overlay — only fake
-            // clients get an auto-pick.
-            if (!PlayerResource.IsFakeClient(playerId)) continue;
+        // Only the fake clients we intend to keep (botsToDrive) get a class;
+        // humans pick their own via the overlay. In fill mode this caps the
+        // auto-picks at the host-chosen count so surplus slots are not driven.
+        for (const playerId of this.botsToDrive()) {
             this.classSelect.autoPickRandom(playerId);
         }
         print("[E2E] classes auto-assigned");

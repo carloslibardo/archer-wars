@@ -48,6 +48,19 @@ interface CustomNetTableDeclarations {
         string,
         { killsDelta: number; lifetimeKills: number; tier: string; tierUp: 0 | 1; nextTierName: string; nextTierAt: number }
     >;
+
+    /**
+     * Singleton (key "state") host-chosen bot config, written by
+     * `systems/botSelect.ts` on every host change + once at start. Mirror of the
+     * bot convars so the pre-game bot-setup panel (`panorama/botSelect.ts`)
+     * reflects server-confirmed state even if the HUD loads late. `fill` is
+     * stored as 0|1; `count` is -1 for the "fill all empty slots" default;
+     * `hostPlayerId` is -1 until a human connects.
+     */
+    archer_wars_bot_config: Record<
+        string,
+        { fill: number; count: number; difficulty: number; hostPlayerId: number }
+    >;
 }
 
 interface ShopCatalogEntry {

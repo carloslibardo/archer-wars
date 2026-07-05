@@ -12,6 +12,7 @@
         <include src="file://{resources}/scripts/custom_game/shopPanel.js" />
         <include src="file://{resources}/scripts/custom_game/heroPickHint.js" />
         <include src="file://{resources}/scripts/custom_game/classSelect.js" />
+        <include src="file://{resources}/scripts/custom_game/botSelect.js" />
         <include src="file://{resources}/scripts/custom_game/endScreen.js" />
     </scripts>
 
@@ -23,6 +24,7 @@
         <include src="file://{resources}/styles/custom_game/shopPanel.css" />
         <include src="file://{resources}/styles/custom_game/heroPickHint.css" />
         <include src="file://{resources}/styles/custom_game/classSelect.css" />
+        <include src="file://{resources}/styles/custom_game/botSelect.css" />
         <include src="file://{resources}/styles/custom_game/endScreen.css" />
     </styles>
 
@@ -122,6 +124,14 @@
             </Panel>
             <Label class="ClassSelect__Hint" text="Click a card to lock in your archer." hittest="false" />
         </Panel>
+
+        <!-- Host-only pre-game bot setup: fill toggle, count 0-9, difficulty.
+             Empty root — panorama/botSelect.ts builds every control dynamically
+             via $.CreatePanel (shopPanel.ts pattern) and gates visibility on the
+             hostPlayerId mirrored into the archer_wars_bot_config net table, so
+             non-host clients never see it. Shown from HERO_SELECTION until the
+             horn. -->
+        <Panel id="BotSelectPanel" class="BotSelect" visible="false" hittest="true" />
 
         <!-- Hidden until GameRules reaches POST_GAME; full-screen winner banner. -->
         <Panel id="EndScreenPanel" class="EndScreen" visible="false" hittest="true">

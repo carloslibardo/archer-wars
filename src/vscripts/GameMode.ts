@@ -12,6 +12,7 @@ import { AutoLevel } from "./systems/autoLevel";
 import { handleDeathDrops } from "./systems/deathDrops";
 import { E2EBots, e2eEnabled, e2eKillTarget } from "./systems/e2eBots";
 import { DifficultyChat } from "./systems/difficultyChat";
+import { BotSelect } from "./systems/botSelect";
 
 // Abilities (imported for side-effect registration — TSTL only emits files
 // that are transitively reachable from the entry point).
@@ -128,6 +129,7 @@ export class GameMode {
         Convars.RegisterConvar("archer_wars_e2e_kills", "0", "e2e win-threshold override (0 = real KILLS_TO_WIN)", ConVarFlags.NONE);
         Convars.RegisterConvar("archer_wars_fill_bots", "1", "Fill empty FFA slots with bots in real matches (1 = on)", ConVarFlags.NONE);
         Convars.RegisterConvar("archer_wars_bot_difficulty", "1", "Bot difficulty: 0 easy, 1 medium, 2 hard, 3 unfair", ConVarFlags.NONE);
+        Convars.RegisterConvar("archer_wars_bot_count", "-1", "Host-chosen bot count (-1 = fill all empty FFA slots, 0 = none)", ConVarFlags.NONE);
         // When the addon activates, create a new instance of this GameMode class.
         GameRules.Addon = new GameMode();
     }
@@ -146,6 +148,15 @@ export class GameMode {
         // Host pre-horn "-difficulty easy|medium|hard|unfair" all-chat command
         // sets the bot difficulty convar the BotEngine reads when it seats bots.
         new DifficultyChat();
+
+        // Host pre-horn bot-selection panel (fill / count / difficulty). Writes
+        // the convars e2eBots reads at GAME_IN_PROGRESS and mirrors the live
+        // config into the archer_wars_bot_config net table so the panel can
+        // reflect server state. The RegisterListener closures keep the instance
+        // alive (same fire-and-forget pattern as DifficultyChat); publish the
+        // initial row now so a late-loading HUD still finds the current config.
+        const botSelect = new BotSelect();
+        botSelect.publishConfig();
     }
 
     private configure(): void {

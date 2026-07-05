@@ -1,0 +1,165 @@
+/* Host-only pre-game bot-setup card (panorama/botSelect.ts). Compact panel,
+   top-center, shown from HERO_SELECTION until the horn (GAME_IN_PROGRESS).
+   Visible only to the host (first connected human); non-hosts never see it.
+   Gold/dark palette matches classSelect.css. */
+
+.BotSelect {
+    width: 520px;
+    horizontal-align: center;
+    margin-top: 110px;
+    padding: 22px 26px;
+    flow-children: down;
+    background-color: rgba(20, 20, 26, 0.95);
+    border: 2px solid rgba(120, 110, 90, 0.55);
+    border-radius: 10px;
+}
+
+.BotSelect__Title {
+    horizontal-align: center;
+    color: #e8c477;
+    font-size: 30px;
+    font-weight: bold;
+    letter-spacing: 2px;
+    text-shadow: 0px 2px 3px black;
+}
+
+.BotSelect__Subtitle {
+    horizontal-align: center;
+    margin-top: 4px;
+    color: #b9b2a3;
+    font-size: 15px;
+    text-shadow: 0px 1px 1px black;
+}
+
+.BotSelect__Row {
+    width: 100%;
+    margin-top: 20px;
+    flow-children: right;
+    vertical-align: center;
+}
+
+.BotSelect__RowLabel {
+    width: 230px;
+    vertical-align: center;
+    color: #f0e6d2;
+    font-size: 18px;
+    text-shadow: 0px 1px 1px black;
+}
+
+/* --- fill toggle --- */
+.BotSelect__Toggle {
+    width: 92px;
+    height: 40px;
+    vertical-align: center;
+    background-color: rgba(60, 40, 30, 0.9);
+    border: 2px solid rgba(120, 110, 90, 0.55);
+    border-radius: 6px;
+    transition-property: background-color, border;
+    transition-duration: 0.12s;
+}
+
+.BotSelect__Toggle:hover {
+    border: 2px solid #e8973c;
+}
+
+.BotSelect__Toggle_On {
+    background-color: rgba(40, 90, 46, 0.95);
+    border: 2px solid #6fbf73;
+}
+
+.BotSelect__ToggleLabel {
+    width: 100%;
+    horizontal-align: center;
+    vertical-align: center;
+    text-align: center;
+    color: #f0e6d2;
+    font-size: 18px;
+    font-weight: bold;
+}
+
+/* --- count stepper --- */
+.BotSelect__Stepper {
+    width: fit-children;
+    flow-children: right;
+    vertical-align: center;
+}
+
+.BotSelect__StepBtn {
+    width: 40px;
+    height: 40px;
+    background-color: rgba(40, 34, 26, 0.95);
+    border: 2px solid rgba(120, 110, 90, 0.55);
+    border-radius: 6px;
+    transition-property: background-color, border;
+    transition-duration: 0.12s;
+}
+
+.BotSelect__StepBtn:hover {
+    border: 2px solid #e8973c;
+    background-color: rgba(60, 48, 34, 0.98);
+}
+
+.BotSelect__StepBtn:disabled {
+    saturation: 0.2;
+    brightness: 0.5;
+}
+
+.BotSelect__StepBtnLabel {
+    width: 100%;
+    horizontal-align: center;
+    vertical-align: center;
+    text-align: center;
+    color: #f0e6d2;
+    font-size: 26px;
+    font-weight: bold;
+}
+
+.BotSelect__CountValue {
+    width: 56px;
+    vertical-align: center;
+    text-align: center;
+    color: #e8c477;
+    font-size: 26px;
+    font-weight: bold;
+    text-shadow: 0px 1px 2px black;
+}
+
+/* --- difficulty selector --- */
+.BotSelect__Diffs {
+    width: fit-children;
+    flow-children: right;
+    vertical-align: center;
+}
+
+.BotSelect__Diff {
+    width: fit-children;
+    height: 40px;
+    padding: 0px 12px;
+    margin-left: 6px;
+    background-color: rgba(40, 34, 26, 0.95);
+    border: 2px solid rgba(120, 110, 90, 0.55);
+    border-radius: 6px;
+    transition-property: background-color, border;
+    transition-duration: 0.12s;
+}
+
+.BotSelect__Diff:hover {
+    border: 2px solid #e8973c;
+}
+
+.BotSelect__Diff_Selected {
+    background-color: rgba(90, 62, 26, 0.98);
+    border: 2px solid #e8973c;
+}
+
+.BotSelect__Diff:disabled {
+    saturation: 0.2;
+    brightness: 0.5;
+}
+
+.BotSelect__DiffLabel {
+    vertical-align: center;
+    color: #f0e6d2;
+    font-size: 15px;
+    font-weight: bold;
+}
