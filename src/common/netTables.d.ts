@@ -19,6 +19,15 @@ interface CustomNetTableDeclarations {
      * Keyed by internal item name.
      */
     archer_wars_shop_catalog: Record<string, ShopCatalogEntry>;
+
+    /**
+     * Player id (stringified) -> locked archer class. Written by
+     * `systems/classSelect.ts` on pick. State (not a fire-once event) so the
+     * class-select overlay hides correctly even if the Panorama HUD loads
+     * after the `archer_wars_class_locked` event was sent (slow client load
+     * raced the event in the headless smoke).
+     */
+    archer_wars_class: Record<string, { heroName: string }>;
 }
 
 interface ShopCatalogEntry {

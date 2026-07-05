@@ -31,12 +31,26 @@
         });
     }
 
-    GameEvents.Subscribe("archer_wars_class_locked", () => {
+    function lockIn(): void {
         locked = true;
         panel!.visible = false;
+    }
+
+    GameEvents.Subscribe("archer_wars_class_locked", () => lockIn());
+
+    // Net-table backstop: the confirmation event is fire-once and can land
+    // before this HUD finishes loading (seen in the headless smoke), so the
+    // server also persists the lock as state — check it now and on change.
+    function checkLockedTable(): void {
+        const entry = CustomNetTables.GetTableValue("archer_wars_class", String(Players.GetLocalPlayer()));
+        if (entry) lockIn();
+    }
+    CustomNetTables.SubscribeNetTableListener("archer_wars_class", (_table, key) => {
+        if (key === String(Players.GetLocalPlayer())) lockIn();
     });
 
     function updateVisibility(): void {
+        checkLockedTable();
         const state = Game.GetState();
         panel!.visible =
             !locked &&

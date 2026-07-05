@@ -37,6 +37,10 @@ export class ClassSelect {
         }
         print(`ClassSelect: player ${playerId} locked class '${heroName}'`);
 
+        // Durable state for the overlay — survives the client loading after
+        // the one-shot confirmation event below has already fired.
+        CustomNetTables.SetTableValue("archer_wars_class", tostring(playerId), { heroName });
+
         const player = PlayerResource.GetPlayer(playerId);
         if (player) {
             CustomGameEventManager.Send_ServerToPlayer(player, "archer_wars_class_locked", { heroName });
