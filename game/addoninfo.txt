@@ -1,0 +1,18 @@
+"AddonInfo"
+{
+	// Archer Wars — custom game metadata read by the Dota 2 Workshop Tools
+	// and the Workshop publish flow. Default map is the FFA arena; teams/player
+	// counts mirror the 10-slot FFA configured in GameMode.ts.
+	"IsPlayable"		"1"
+	"DefaultMaxPlayers"	"10"
+	"MapSelectionGroups"
+	{
+		"0"
+		{
+			"name"		"Archer Wars"
+			"maps"		"archer_wars"
+		}
+	}
+	"maps"			"archer_wars"
+	"TeamCount"		"10"
+}
