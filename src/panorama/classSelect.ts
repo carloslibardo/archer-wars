@@ -64,5 +64,15 @@
     }
 
     GameEvents.Subscribe("dota_game_state_change", () => updateVisibility());
-    updateVisibility();
+
+    // Poll backstop: the lock can be written to the net table during a window
+    // with no `dota_game_state_change` (e.g. an auto-pick landing mid-PRE_GAME,
+    // seen in the headless smoke) and the subscribe listener can miss a write
+    // that lands before this HUD finishes loading. Re-evaluating on a light
+    // 0.25s schedule closes both races; it stops itself once the pick locks.
+    function poll(): void {
+        updateVisibility();
+        if (!locked) $.Schedule(0.25, poll);
+    }
+    poll();
 })();
