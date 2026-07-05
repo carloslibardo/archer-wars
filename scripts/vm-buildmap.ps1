@@ -1,5 +1,5 @@
-# scripts/vm-buildmap.ps1 — regenerate + compile the arena map from arena.json.
-# Runs over SSH (no GUI needed — resourcecompiler works headless for maps).
+# scripts/vm-buildmap.ps1 -- regenerate + compile the arena map from arena.json.
+# Runs over SSH (no GUI needed -- resourcecompiler works headless for maps).
 param(
   [string]$Dota  = "C:\steamcmd\steamapps\common\dota 2 beta",
   [string]$Repo  = "C:\aw\archer-wars",
@@ -7,7 +7,7 @@ param(
 )
 # Continue, not Stop: under Stop, any stderr line from the native tools below
 # (python/dmxconvert/resourcecompiler via 2>&1) is wrapped as a terminating
-# NativeCommandError and aborts before the $LASTEXITCODE gates run — the exit
+# NativeCommandError and aborts before the $LASTEXITCODE gates run -- the exit
 # codes are the real failure signal (same reasoning as vm-smoke.ps1).
 $ErrorActionPreference = "Continue"
 $win64   = Join-Path $Dota "game\bin\win64"

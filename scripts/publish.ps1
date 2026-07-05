@@ -4,14 +4,14 @@
 
 .DESCRIPTION
     Windows-only. Requires Dota 2 + Workshop Tools installed and a logged-in
-    Steam session. See docs/PUBLISHING.md for the full picture — the FIRST
+    Steam session. See docs/PUBLISHING.md for the full picture -- the FIRST
     publish must be done through the Workshop Tools GUI to create the item ID;
     this script handles build + cook and can UPDATE an existing item via
     steamcmd once you pass its -WorkshopId.
 
 .PARAMETER WorkshopId
     Published file ID of an existing Workshop item to update. Omit (or 0) to
-    stop after cook — you then upload via the GUI (needed for the very first
+    stop after cook -- you then upload via the GUI (needed for the very first
     publish, which mints the ID).
 
 .PARAMETER SteamUser
@@ -69,11 +69,11 @@ $Dota = Find-DotaRoot
 $RC   = Join-Path $Dota "game\bin\win64\resourcecompiler.exe"
 $ContentSrc = Join-Path $Dota "content\dota_addons\$Addon"
 $GameOut    = Join-Path $Dota "game\dota_addons\$Addon"
-if (-not (Test-Path $RC))         { throw "resourcecompiler.exe not found — install the Dota 2 Workshop Tools." }
-if (-not (Test-Path $ContentSrc)) { throw "Addon content not linked at $ContentSrc — run `bun install` first." }
+if (-not (Test-Path $RC))         { throw "resourcecompiler.exe not found -- install the Dota 2 Workshop Tools." }
+if (-not (Test-Path $ContentSrc)) { throw "Addon content not linked at $ContentSrc -- run `bun install` first." }
 
 Write-Host "==> Cook: compiling addon content via resourcecompiler" -ForegroundColor Cyan
-# Community-validated invocation — VALIDATE against your tools version before trusting in CI.
+# Community-validated invocation -- VALIDATE against your tools version before trusting in CI.
 & $RC -game (Join-Path $Dota "game\dota") -i "$ContentSrc\*" -r
 if ($LASTEXITCODE -ne 0) { throw "resourcecompiler failed ($LASTEXITCODE)" }
 Write-Host "Cook OK. Cooked addon at $GameOut" -ForegroundColor Green
@@ -83,7 +83,7 @@ if ($WorkshopId -le 0) {
 
 Build + cook complete. No -WorkshopId given, so stopping here.
 Next: open the Workshop Tools (bun run launch) and use the GUI Publish button.
-First publish MINTS the item ID — record it (docs/PUBLISHING.md) to enable
+First publish MINTS the item ID -- record it (docs/PUBLISHING.md) to enable
 scripted updates on later runs.
 "@ -ForegroundColor Yellow
     return

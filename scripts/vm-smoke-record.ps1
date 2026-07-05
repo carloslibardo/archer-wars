@@ -2,7 +2,7 @@
 # with the bot harness, scan console log) PLUS a full-desktop ffmpeg screen
 # recording of the match for visual analysis. Output: C:\aw-record.mp4.
 #
-# Must run INSIDE the active console session (session 1) — drive it via the
+# Must run INSIDE the active console session (session 1) -- drive it via the
 # aw_smoke_rec scheduled task (Interactive principal), never over SSH.
 param(
   [string]$Dota   = "C:\steamcmd\steamapps\common\dota 2 beta",
@@ -50,7 +50,7 @@ $proc = Start-Process -FilePath (Join-Path $win64 "dota2.exe") -ArgumentList $ar
 # Keep the GAME window in the foreground: tools mode also opens the Asset
 # Browser, which otherwise sits on top and is all the recording sees. The
 # game window class is NOT "SDL_app" on Windows (FindWindowW by class returns
-# 0 — verified run 5), so find both windows by TITLE: minimize "Asset
+# 0 -- verified run 5), so find both windows by TITLE: minimize "Asset
 # Browser", pin "Dota 2" topmost.
 Add-Type @"
 using System;
@@ -58,7 +58,7 @@ using System.Runtime.InteropServices;
 public static class AWWin {
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
   // CharSet.Unicode is REQUIRED: default ANSI marshaling silently breaks the
-  // W-suffixed API (title never matches, returns 0 — verified run 6).
+  // W-suffixed API (title never matches, returns 0 -- verified run 6).
   [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern IntPtr FindWindowW(string cls, string title);
   [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hWnd, int cmd);
   [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr hWnd, IntPtr after, int x, int y, int w, int h, uint flags);
