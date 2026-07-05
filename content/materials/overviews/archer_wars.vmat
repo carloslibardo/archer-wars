@@ -6,5 +6,5 @@
 "Layer0"
 {
 	"shader"	"ui.vfx"
-	"g_tColor"	"materials/overviews/archer_wars.tga"
+	"g_tColor"	"materials/overviews/archer_wars.vtex"
 }
