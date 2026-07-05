@@ -1,0 +1,17 @@
+//
+// <key>	<value>
+// Hero		currently on/off, will be # of instances (-1 = infinite)
+//
+// The 7 archers ARE these base heroes, overridden in place in
+// npc_heroes_custom.txt (OAA pattern). CustomHeroList enables them for the
+// game. One distinct base per archer.
+"CustomHeroList"
+{
+	"npc_dota_hero_windrunner"		"1"	// Assault
+	"npc_dota_hero_mirana"			"1"	// Sniper
+	"npc_dota_hero_drow_ranger"		"1"	// Shadow
+	"npc_dota_hero_clinkz"			"1"	// Demolitionist
+	"npc_dota_hero_hoodwink"		"1"	// Ranger (Bronze)
+	"npc_dota_hero_medusa"			"1"	// Trapper (Gold)
+	"npc_dota_hero_sniper"			"1"	// Deadeye (Diamond)
+}

@@ -30,7 +30,7 @@
 	}
 
 	//=================================================================================================================
-	// Assault's signature arrow (W) — dossier: "Spread Shot (3-arrow frontal cone)"
+	// Assault's signature arrow (W) - dossier: "Spread Shot (3-arrow frontal cone)"
 	//=================================================================================================================
 	"archer_spread_shot"
 	{
@@ -54,7 +54,7 @@
 	}
 
 	//=================================================================================================================
-	// Sniper's signature arrow (W) — dossier: "Sniper Arrow (long range...)"
+	// Sniper's signature arrow (W) - dossier: "Sniper Arrow (long range...)"
 	//=================================================================================================================
 	"archer_sniper_shot"
 	{
@@ -77,7 +77,7 @@
 		}
 	}
 
-	// Ranger W (Bronze class): Spread Shot variant — wider fan, more arrows,
+	// Ranger W (Bronze class): Spread Shot variant - wider fan, more arrows,
 	// less per-arrow damage. Same ScriptFile; the TS class is re-registered
 	// under this name in src/vscripts/abilities/variants.ts.
 	"archer_spread_shot_volley"
@@ -101,7 +101,7 @@
 		}
 	}
 
-	// Deadeye W (Diamond class): Sniper Shot variant — the "big range arrow";
+	// Deadeye W (Diamond class): Sniper Shot variant - the "big range arrow";
 	// hits from over a screen away, slow cooldown.
 	"archer_sniper_shot_deadeye"
 	{
@@ -125,7 +125,7 @@
 	}
 
 	//=================================================================================================================
-	// Shadow's signature arrow (W) — DESIGN-FRESH point-target grapple (see abilities/archer_hook.ts)
+	// Shadow's signature arrow (W) - DESIGN-FRESH point-target grapple (see abilities/archer_hook.ts)
 	//=================================================================================================================
 	"archer_hook"
 	{
@@ -149,7 +149,7 @@
 	}
 
 	//=================================================================================================================
-	// Demolitionist's signature arrow (W) — dossier: "Explosive Arrow"
+	// Demolitionist's signature arrow (W) - dossier: "Explosive Arrow"
 	//=================================================================================================================
 	"archer_explosive_arrow"
 	{
@@ -173,7 +173,7 @@
 	}
 
 	//=================================================================================================================
-	// Shared kit: Locate (E, all 4 archers) — anti-hide radar pulse
+	// Shared kit: Locate (E, all 4 archers) - anti-hide radar pulse
 	//=================================================================================================================
 	"archer_locate"
 	{
@@ -193,7 +193,7 @@
 	}
 
 	//=================================================================================================================
-	// Shared kit: Fade (D, all 4 archers) — brief dodge/invisibility
+	// Shared kit: Fade (D, all 4 archers) - brief dodge/invisibility
 	//=================================================================================================================
 	"archer_fade"
 	{
@@ -212,7 +212,7 @@
 	}
 
 	//=================================================================================================================
-	// Shared kit: Scout Bird (F) — Assault/Sniper/Shadow only, see archer_scout_bird.ts
+	// Shared kit: Scout Bird (F) - Assault/Sniper/Shadow only, see archer_scout_bird.ts
 	//=================================================================================================================
 	"archer_scout_bird"
 	{
@@ -233,7 +233,7 @@
 	}
 
 	//=================================================================================================================
-	// Demolitionist's Detonate (F, replaces Scout Bird) — dossier: "detonates all previously-fired arrows"
+	// Demolitionist's Detonate (F, replaces Scout Bird) - dossier: "detonates all previously-fired arrows"
 	//=================================================================================================================
 	"archer_detonate"
 	{
@@ -253,7 +253,7 @@
 	}
 
 	//=================================================================================================================
-	// Ultimate (R) — Assault/Sniper/Demolitionist — dossier: "Holy Arrow / COMET ARROW"
+	// Ultimate (R) - Assault/Sniper/Demolitionist - dossier: "Holy Arrow / COMET ARROW"
 	//=================================================================================================================
 	"archer_holy_arrow"
 	{
@@ -275,7 +275,7 @@
 	}
 
 	//=================================================================================================================
-	// Ultimate (R) — Shadow only — DESIGN-FRESH, see archer_grapple_volley.ts
+	// Ultimate (R) - Shadow only - DESIGN-FRESH, see archer_grapple_volley.ts
 	//=================================================================================================================
 	"archer_grapple_volley"
 	{
