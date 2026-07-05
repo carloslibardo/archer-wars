@@ -18,6 +18,15 @@ export const ALLOWED_ARCHER_HEROES = [
     "npc_dota_hero_clinkz_custom",
 ] as const;
 
+/** Tier-locked classes (design spec §3) — allowed to EXIST as heroes; pick
+ * gating happens in ClassSelect via Progression. HeroPick's post-spawn net
+ * must not force-swap them away. */
+export const TIER_LOCKED_HERO_LIST = [
+    "npc_dota_hero_ranger_custom",
+    "npc_dota_hero_trapper_custom",
+    "npc_dota_hero_deadeye_custom",
+] as const;
+
 export class HeroPick {
     constructor(private readonly fallbackHero: string = ALLOWED_ARCHER_HEROES[0]) {
         ListenToGameEvent("npc_spawned", event => this.onNpcSpawned(event), undefined);
@@ -28,7 +37,10 @@ export class HeroPick {
         if (!unit || !unit.IsRealHero()) return;
 
         const unitName = unit.GetUnitName();
-        if ((ALLOWED_ARCHER_HEROES as readonly string[]).includes(unitName)) return;
+        if (
+            (ALLOWED_ARCHER_HEROES as readonly string[]).includes(unitName) ||
+            (TIER_LOCKED_HERO_LIST as readonly string[]).includes(unitName)
+        ) return;
 
         const playerId = unit.GetPlayerOwnerID();
         if (playerId === undefined || playerId === -1) return;

@@ -74,6 +74,53 @@
 		}
 	}
 
+	// Ranger W (Bronze class): Spread Shot variant — wider fan, more arrows,
+	// less per-arrow damage. Same ScriptFile; the TS class is re-registered
+	// under this name in src/vscripts/abilities/variants.ts.
+	"archer_spread_shot_volley"
+	{
+		"BaseClass"						"ability_lua"
+		"ScriptFile"					"abilities/variants"
+		"AbilityBehavior"				"DOTA_ABILITY_BEHAVIOR_POINT | DOTA_ABILITY_BEHAVIOR_IGNORE_BACKSWING"
+		"AbilityUnitTargetTeam"			"DOTA_UNIT_TARGET_TEAM_ENEMY"
+		"AbilityUnitTargetType"			"DOTA_UNIT_TARGET_HERO"
+		"AbilityTextureName"			"windrunner_powershot"
+		"AbilityCastRange"				"1100"
+		"AbilityCastPoint"				"0.3"
+		"AbilityCooldown"				"7"
+		"AbilityManaCost"				"80 90 100 110"
+		"MaxLevel"						"4"
+		"AbilityValues"
+		{
+			"damage"					"110 160 210 260"
+			"speed"						"1600"
+			"range"						"1100"
+		}
+	}
+
+	// Deadeye W (Diamond class): Sniper Shot variant — the "big range arrow";
+	// hits from over a screen away, slow cooldown.
+	"archer_sniper_shot_deadeye"
+	{
+		"BaseClass"						"ability_lua"
+		"ScriptFile"					"abilities/variants"
+		"AbilityBehavior"				"DOTA_ABILITY_BEHAVIOR_POINT | DOTA_ABILITY_BEHAVIOR_IGNORE_BACKSWING"
+		"AbilityUnitTargetTeam"			"DOTA_UNIT_TARGET_TEAM_ENEMY"
+		"AbilityUnitTargetType"			"DOTA_UNIT_TARGET_HERO"
+		"AbilityTextureName"			"mirana_arrow"
+		"AbilityCastRange"				"3600"
+		"AbilityCastPoint"				"0.5"
+		"AbilityCooldown"				"14"
+		"AbilityManaCost"				"120 130 140 150"
+		"MaxLevel"						"4"
+		"AbilityValues"
+		{
+			"damage"					"240 360 480 600"
+			"speed"						"2600"
+			"range"						"3600"
+		}
+	}
+
 	//=================================================================================================================
 	// Shadow's signature arrow (W) — DESIGN-FRESH point-target grapple (see abilities/archer_hook.ts)
 	//=================================================================================================================
