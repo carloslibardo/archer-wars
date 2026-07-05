@@ -14,8 +14,19 @@ export function heroForPlayer(playerId: PlayerID): CDOTA_BaseNPC_Hero | undefine
     const selected = PlayerResource.GetSelectedHeroEntity(playerId);
     if (selected !== undefined && !selected.IsNull()) return selected;
     const player = PlayerResource.GetPlayer(playerId);
-    if (player === undefined) return undefined;
-    const assigned = player.GetAssignedHero();
-    if (assigned !== undefined && !assigned.IsNull()) return assigned;
+    if (player !== undefined) {
+        const assigned = player.GetAssignedHero();
+        if (assigned !== undefined && !assigned.IsNull()) return assigned;
+    }
+    // Bots spawned by CreateHeroForPlayer register NEITHER a selected nor an
+    // assigned hero (verified live 2026-07-05: heroes fight and credit kills,
+    // yet both accessors return nil, so the driver saw "driving 0 archer(s)").
+    // The created hero does carry the correct player owner, so scan the live
+    // hero list for it. HeroList is tiny (<= player count), so this is cheap.
+    const count = HeroList.GetHeroCount();
+    for (let i = 0; i < count; i++) {
+        const hero = HeroList.GetHero(i);
+        if (hero !== undefined && !hero.IsNull() && hero.GetPlayerOwnerID() === playerId) return hero;
+    }
     return undefined;
 }
