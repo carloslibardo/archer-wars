@@ -5,12 +5,13 @@ import { ShopZone } from "../systems/shopZone";
 import { applyAimError, interceptPoint } from "./aim";
 import { DifficultyParams } from "./difficulty";
 import { DodgeAssessment, assessThreat, mostUrgent } from "./dodge";
+import { CanPath, ProgressTracker, pursuitDestination, rollHuntWaypoint, updateProgress } from "./huntNav";
 import { AbilityState, CastPlan, adviseKit } from "./kits/kitAdvisor";
 import { BotSnapshot, EnemyInfo, Perception } from "./perception";
 import { BotPersona } from "./persona";
 import { nextPurchase, shouldShop } from "./shopBrain";
 import { selectTarget } from "./targetSelect";
-import { Vec2, add, dist, len, normalize, rotate, scale, sub, vec } from "./vec";
+import { Vec2, add, dist, len, normalize, perp, rotate, scale, sub, vec } from "./vec";
 
 /**
  * One bot = one BotAgent (design spec §FSM states): a reflex layer that can
@@ -27,6 +28,8 @@ const DODGE_LOCK_SECONDS = 0.4;
 const WAYPOINT_REACHED = 200;
 const WAYPOINT_TIMEOUT_SECONDS = 5;
 const HUNT_RANGE = 2500;
+/** Nothing seen/heard this long → head for the plateau top (shop + action). */
+const NO_CONTACT_ROAM_SECONDS = 10;
 const ORBIT_STEP_RADIANS = 0.45;
 const CLUSTER_RADIUS = 350;
 const DETONATE_NEAR_TARGET = 300;
@@ -49,6 +52,10 @@ export class BotAgent {
     private waypoint?: Vec2;
     private waypointSetAt = 0;
     private lastSeenEnemyPos?: Vec2;
+    /** Stuck watchdog sample while a hunt destination is active. */
+    private progress?: ProgressTracker;
+    /** Last tick with a visible enemy or a live sighting memory. */
+    private lastContactAt = 0;
     /** One-shot beeline home after respawn, set while dead (think()'s dead-bot branch). */
     private shopOnRespawn = false;
 
@@ -59,6 +66,9 @@ export class BotAgent {
         private readonly perception: Perception,
         private readonly shopZone: ShopZone,
         private readonly rng: () => number = () => RandomFloat(0, 1),
+        // GridNav reachability at the engine boundary — injectable for tests.
+        private readonly canPath: CanPath = (from, to) =>
+            GridNav.CanFindPath(Vector(from.x, from.y, 0), Vector(to.x, to.y, 0)),
     ) {
         this.params = params;
     }
@@ -97,9 +107,11 @@ export class BotAgent {
         );
 
         if (snap.now < this.dodgeLockUntil) return; // let the dodge order run
+        if (snap.enemies.length > 0 || this.lastSeenEnemyPos) this.lastContactAt = snap.now;
         if (this.reflex(hero, snap)) return;
 
         this.state = this.nextState(hero, snap);
+        if (this.state !== "hunt") this.progress = undefined; // watchdog is hunt-only
         this.tryLocate(hero, snap, this.state);
         if (this.state === "engage") this.engage(hero, snap);
         else if (this.state === "retreat") this.retreat(hero, snap);
@@ -196,7 +208,14 @@ export class BotAgent {
         this.currentTargetId = undefined;
         let away = vec(0, 0);
         for (const e of snap.enemies) away = add(away, normalize(sub(snap.selfPos, e.pos)));
-        hero.MoveToPosition(this.groundVector(add(snap.selfPos, scale(normalize(away), 600))));
+        // Straight-away can point into the moat/rim (unpathable = frozen bot);
+        // sidestep along it instead.
+        const awayDir = normalize(away);
+        const flightPaths = [awayDir, perp(awayDir, 1), perp(awayDir, -1)].map(d =>
+            add(snap.selfPos, scale(d, 600)),
+        );
+        const dest = flightPaths.find(p => this.canPath(snap.selfPos, p)) ?? flightPaths[0];
+        hero.MoveToPosition(this.groundVector(dest));
 
         if (this.params.fadeRule !== "never" && snap.selfHpPct <= 0.25) {
             const fade = hero.FindAbilityByName("archer_fade");
@@ -230,29 +249,46 @@ export class BotAgent {
     private hunt(hero: CDOTA_BaseNPC_Hero, snap: BotSnapshot): void {
         this.currentTargetId = undefined;
 
+        // Stuck watchdog: an active destination with no ground covered means
+        // the move order silently no-op'd (unpathable point, wall-pinned
+        // path) — drop it and pick again instead of standing forever.
+        if (this.lastSeenEnemyPos || this.waypoint) {
+            const p = updateProgress(this.progress, snap.selfPos, snap.now);
+            this.progress = p.tracker;
+            if (p.stuck) {
+                this.lastSeenEnemyPos = undefined;
+                this.waypoint = undefined;
+            }
+        } else {
+            this.progress = undefined;
+        }
+
         // Chase the last sighting first, then roam weighted-random waypoints.
         if (this.lastSeenEnemyPos) {
             if (dist(snap.selfPos, this.lastSeenEnemyPos) < WAYPOINT_REACHED) {
                 this.lastSeenEnemyPos = undefined;
             } else {
-                hero.MoveToPosition(this.groundVector(this.lastSeenEnemyPos));
+                // Sighting across water/plateau routes via the nearest ramp.
+                hero.MoveToPosition(this.groundVector(pursuitDestination(snap.selfPos, this.lastSeenEnemyPos, this.canPath)));
                 return;
             }
         }
-        // Re-roll on arrival OR on timeout — an unreachable point (arena
-        // geometry) must not park the bot there forever.
+        // Re-roll on arrival OR on timeout (belt-and-braces with the
+        // watchdog: a slow crawl along a wall still gets unstuck).
         if (
             !this.waypoint ||
             dist(snap.selfPos, this.waypoint) < WAYPOINT_REACHED ||
             snap.now - this.waypointSetAt > WAYPOINT_TIMEOUT_SECONDS
         ) {
-            // Half the roams bias hard toward the arena center — the shop
-            // ring and the action live there. Pure ±HUNT_RANGE box roam left
-            // bots orbiting empty rim grass without ever meeting (9 bots,
-            // 0 kills over 4 minutes, 2026-07-05 playtest).
-            const range = this.rng() < 0.5 ? HUNT_RANGE * 0.4 : HUNT_RANGE;
-            this.waypoint = vec((this.rng() * 2 - 1) * range, (this.rng() * 2 - 1) * range);
+            this.waypoint = rollHuntWaypoint({
+                selfPos: snap.selfPos,
+                rng: this.rng,
+                canPath: this.canPath,
+                huntRange: HUNT_RANGE,
+                preferPlateau: snap.now - this.lastContactAt > NO_CONTACT_ROAM_SECONDS,
+            });
             this.waypointSetAt = snap.now;
+            this.progress = undefined; // fresh destination, fresh watchdog window
         }
         hero.MoveToPosition(this.groundVector(this.waypoint));
     }
@@ -293,7 +329,9 @@ export class BotAgent {
         }
         const toSelf = normalize(sub(snap.selfPos, enemy.pos));
         const dest = add(enemy.pos, scale(rotate(toSelf, ORBIT_STEP_RADIANS * this.persona.orbitDir), preferred));
-        hero.MoveToPosition(this.groundVector(dest));
+        // A strafe point over water/cliff would no-op the order and freeze
+        // the bot mid-fight — close on the target instead.
+        hero.MoveToPosition(this.groundVector(this.canPath(snap.selfPos, dest) ? dest : enemy.pos));
     }
 
     private fireArrow(hero: CDOTA_BaseNPC_Hero, snap: BotSnapshot, enemy: EnemyInfo): void {
