@@ -1,3 +1,5 @@
+import { ARENA } from "../lib/arenaManifest";
+
 /**
  * Attaches modifier_terrain_tracker to every real hero on spawn (first spawn,
  * respawn, and class-swap), so river/high-ground effects apply. Uses
@@ -5,25 +7,51 @@
  * GetSelectedHeroEntity (nil for fake-client bots).
  */
 /**
- * Maps whose geometry actually renders the ARENA rivers/plateau. zoneAt() is
- * pure radius math off lib/arenaManifest — on the flat legacy map it applies
- * an INVISIBLE moat slow across open grass (radius 1900-2500) and phantom
- * high-ground vision at the center, which reads as a movement bug in
- * playtests. Gate the whole system to maps that render the terrain.
+ * Zone effects engage only when the loaded map actually renders the arena
+ * geometry — on a flat map, zoneAt()'s radius math would apply an INVISIBLE
+ * moat slow across open grass and phantom high-ground vision at the center,
+ * which reads as a movement bug in playtests.
+ *
+ * Detection is a runtime ground-height probe, not a map-name list: compiled
+ * vpks are VM-built and never committed, so the same map name can be the
+ * legacy flat build on one machine and the terrain build on another. The
+ * painted plateau sits ~2 tile levels (~256u) above the field ring, so a
+ * center-vs-field delta of half a level is an unambiguous signal.
  */
-const TERRAIN_MAPS = ["archer_wars_gen"];
+const PLATEAU_MIN_DELTA = 64;
+/** Field sample radius: past the moat (2500), short of the rim (3200). */
+const FIELD_PROBE_R = (ARENA.moat.outer + ARENA.rim.inner) / 2;
+
+function arenaGeometryPresent(): boolean {
+    const plateauH = GetGroundHeight(Vector(0, 0, 0), undefined);
+    const fieldH = GetGroundHeight(Vector(FIELD_PROBE_R, 0, 0), undefined);
+    const delta = plateauH - fieldH;
+    print(`[Terrain] geometry probe: plateau=${plateauH} field=${fieldH} delta=${delta}`);
+    return delta >= PLATEAU_MIN_DELTA;
+}
 
 export class TerrainZones {
+    private geometryChecked = false;
+    private zonesActive = false;
+
     constructor() {
         if (!IsServer()) return;
-        if (!TERRAIN_MAPS.includes(GetMapName())) {
-            print(`[Terrain] map '${GetMapName()}' has no arena terrain geometry — zone effects disabled`);
-            return;
-        }
         ListenToGameEvent("npc_spawned", event => this.onSpawn(event), undefined);
     }
 
     private onSpawn(event: NpcSpawnedEvent): void {
+        // Probe lazily on the first spawn — the world is guaranteed loaded
+        // here, unlike at constructor time during addon activation.
+        if (!this.geometryChecked) {
+            this.geometryChecked = true;
+            this.zonesActive = arenaGeometryPresent();
+            print(
+                this.zonesActive
+                    ? "[Terrain] arena geometry detected — zone effects enabled"
+                    : `[Terrain] map '${GetMapName()}' renders no arena geometry — zone effects disabled`,
+            );
+        }
+        if (!this.zonesActive) return;
         const unit = EntIndexToHScript(event.entindex) as CDOTA_BaseNPC | undefined;
         if (!unit || !unit.IsRealHero()) return;
         if (!unit.HasModifier("modifier_terrain_tracker")) {

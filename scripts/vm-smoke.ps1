@@ -145,8 +145,29 @@ if (Test-Path $log) {
   elseif ($logText -notmatch "\[E2E\]") {
     $terrainFail = "E2E win marker missing -- bots may be stuck (check river/ramp pathing)"
   }
+  # Positive geometry evidence: the e2e harness prints [E2E][TERRAIN] r/h samples
+  # and terrainZones prints its runtime probe verdict. Require the plateau to sit
+  # at least half a tile level (64u) above the field ring -- flat map fails here.
+  $probeLines = $lines | Select-String -Pattern "\[E2E\]\[TERRAIN\] r=" | ForEach-Object { $_.Line }
+  $probeLines | Add-Content $result
+  ($lines | Select-String -Pattern "\[Terrain\] " | ForEach-Object { $_.Line }) | Add-Content $result
+  if (-not $terrainFail) {
+    $hs = @{}
+    foreach ($pl in $probeLines) {
+      if ($pl -match "r=(\d+) h=(-?[\d.]+)") { $hs[[int]$Matches[1]] = [double]$Matches[2] }
+    }
+    if (-not ($hs.ContainsKey(0) -and $hs.ContainsKey(2800))) {
+      $terrainFail = "terrain probe lines missing from console.log (e2e harness too old?)"
+    }
+    elseif (($hs[0] - $hs[2800]) -lt 64) {
+      $terrainFail = "map renders FLAT: plateau h=$($hs[0]) vs field h=$($hs[2800]) -- terrain not painted/compiled"
+    }
+    elseif ($logText -notmatch "zone effects enabled") {
+      $terrainFail = "terrain zones did not engage despite geometry (gate regression)"
+    }
+  }
   if ($terrainFail) { "TERRAIN FAIL: $terrainFail" | Add-Content $result }
-  else { "terrain assertions passed" | Add-Content $result }
+  else { "terrain assertions passed (geometry delta OK, zones engaged)" | Add-Content $result }
 } else {
   "NO console.log produced (launch may have failed)" | Add-Content $result
 }
