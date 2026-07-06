@@ -1,15 +1,24 @@
 #!/usr/bin/env python3
 """Generate the Archer Wars minimap overview PNG (1024x1024, pure stdlib).
 
-Honest to the CURRENT flat map: green arena field, gold shop ring at center
-(radius 300 world units), 10 spawn dots on the 3000-unit ring, thin arena rim
-at 3600. World window matches resource/overviews/archer_wars.txt:
-pos_x=-4096, pos_y=4096, scale=8 (8192 world units across 1024 px).
+Honest to the MESH-terrain arena: renders the real height profile from
+arena.json via mesh_heights.height_at — raised plateau, graded ramp lanes,
+blue moat with dry bridges, rim wall. World window matches
+resource/overviews/archer_wars.txt: pos_x=-4096, pos_y=4096, scale=8
+(8192 world units across 1024 px).
+
+Run: python3 gen_minimap.py ../content/materials/overviews/archer_wars.png
 """
+import json
 import math
+import os
 import struct
 import sys
 import zlib
+
+import mesh_heights
+
+ARENA = json.load(open(os.path.join(os.path.dirname(__file__), "arena.json")))
 
 SIZE = 1024
 SCALE = 8.0  # world units per pixel
@@ -23,25 +32,49 @@ px = bytearray(SIZE * SIZE * 3)
 def put(ix, iy, r, g, b):
     if 0 <= ix < SIZE and 0 <= iy < SIZE:
         o = (iy * SIZE + ix) * 3
-        px[o], px[o + 1], px[o + 2] = r, g, b
+        px[o], px[o + 1], px[o + 2] = int(r), int(g), int(b)
 
 BG = (26, 30, 26)
-FIELD = (56, 78, 46)
-FIELD_EDGE = (48, 66, 40)
+FIELD = (56, 78, 46)        # z = field (128)
+PLATEAU = (96, 118, 72)     # z = plateau top (384) — lighter = higher
 RIM = (118, 102, 62)
+RIM_TOP = (74, 66, 44)
+SHALLOW = (62, 96, 122)
+DEEP = (38, 64, 96)
 SHOP = (201, 162, 90)
 SPAWN = (222, 210, 180)
 
+FIELD_Z = ARENA["field"]["z"]
+TOP_Z = ARENA["plateau"]["z"]
+WATER_Z = ARENA["moat"]["waterZ"]
+BED_Z = ARENA["moat"]["bedZ"]
+RIM_IN = ARENA["rim"]["inner"]
+RIM_OUT = ARENA["rim"]["outer"]
+RIM_Z = ARENA["rim"]["z"]
+
+def mix(a, b, t):
+    t = max(0.0, min(1.0, t))
+    return tuple(a[i] + (b[i] - a[i]) * t for i in range(3))
+
 cx, cy = SIZE / 2.0, SIZE / 2.0
 for iy in range(SIZE):
+    wy = HALF - (iy + 0.5) * SCALE
     for ix in range(SIZE):
-        d = math.hypot(ix - cx, iy - cy) * SCALE  # world units from center
-        if d <= 3400:
-            c = FIELD if d <= 3000 else FIELD_EDGE
-        elif d <= 3600:
-            c = RIM
+        wx = (ix + 0.5) * SCALE - HALF
+        r = math.hypot(wx, wy)
+        if r > RIM_OUT + 100:
+            put(ix, iy, *BG)
+            continue
+        h = mesh_heights.height_at(wx, wy, ARENA)
+        if r > RIM_IN:
+            # rim wall: shade upward toward the top
+            c = mix(RIM, RIM_TOP, (h - FIELD_Z) / (RIM_Z - FIELD_Z))
+        elif h < WATER_Z:
+            # under the waterline: deep bed vs wadeable banks
+            c = DEEP if h <= BED_Z + 1 else mix(DEEP, SHALLOW, (h - BED_Z) / (WATER_Z - BED_Z))
         else:
-            c = BG
+            # dry land: shade by elevation (ramps read as graded lanes)
+            c = mix(FIELD, PLATEAU, (h - FIELD_Z) / (TOP_Z - FIELD_Z))
         put(ix, iy, *c)
 
 def ring(world_r, width_px, color):
