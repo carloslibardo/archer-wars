@@ -240,9 +240,10 @@ export class E2EBots {
         for (const hero of heroes) {
             const enemy = this.nearestEnemy(hero);
             if (!enemy) continue;
-            // Reliable damage: homing auto-attack drives the kill loop even
-            // when skillshots miss a moving target.
-            hero.MoveToTargetToAttack(enemy);
+            // Heroes carry DOTA_UNIT_CAP_NO_ATTACK (all damage is ability
+            // damage), so attack orders are rejected — chase with a plain
+            // move so the arrow casts below happen at ever-closer range.
+            hero.MoveToPosition(enemy.GetAbsOrigin());
             // Exercise the real skillshot code path when it is off cooldown.
             const arrow = hero.FindAbilityByName("archer_arrow");
             if (arrow && arrow.IsFullyCastable()) {

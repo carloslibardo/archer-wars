@@ -1,6 +1,7 @@
 // 7-class archer roster (design spec sec. 1 + sec. 3 tier classes). All share
 // identical base stats: 480 HP, 100 mana, 290 MS, 5 HP regen, 10 mana regen,
-// ~0 right-click damage (skillshot-only).
+// and NO right-click at all (DOTA_UNIT_CAP_NO_ATTACK) — all damage comes from
+// abilities.
 //
 // IMPORTANT (2026-07-05): each class OVERRIDES A BASE HERO IN PLACE — the KV
 // key IS the base hero name. A prior design used new `_custom` keys with
@@ -32,6 +33,7 @@
 		"Ability4"				"archer_fade"
 		"Ability5"				"archer_scout_bird"
 		"Ability6"				"archer_holy_arrow"
+		"AttackCapabilities"	"DOTA_UNIT_CAP_NO_ATTACK"
 		"AttackDamageMin"		"1"
 		"AttackDamageMax"		"1"
 		"StatusHealth"			"480"
@@ -53,6 +55,7 @@
 		"Ability4"				"archer_fade"
 		"Ability5"				"archer_scout_bird"
 		"Ability6"				"archer_holy_arrow"
+		"AttackCapabilities"	"DOTA_UNIT_CAP_NO_ATTACK"
 		"AttackDamageMin"		"1"
 		"AttackDamageMax"		"1"
 		"StatusHealth"			"480"
@@ -74,6 +77,7 @@
 		"Ability4"				"archer_fade"
 		"Ability5"				"archer_scout_bird"
 		"Ability6"				"archer_grapple_volley"
+		"AttackCapabilities"	"DOTA_UNIT_CAP_NO_ATTACK"
 		"AttackDamageMin"		"1"
 		"AttackDamageMax"		"1"
 		"StatusHealth"			"480"
@@ -95,6 +99,7 @@
 		"Ability4"				"archer_fade"
 		"Ability5"				"archer_detonate"
 		"Ability6"				"archer_holy_arrow"
+		"AttackCapabilities"	"DOTA_UNIT_CAP_NO_ATTACK"
 		"AttackDamageMin"		"1"
 		"AttackDamageMax"		"1"
 		"StatusHealth"			"480"
@@ -117,6 +122,7 @@
 		"Ability4"				"archer_fade"
 		"Ability5"				"archer_scout_bird"
 		"Ability6"				"archer_holy_arrow"
+		"AttackCapabilities"	"DOTA_UNIT_CAP_NO_ATTACK"
 		"AttackDamageMin"		"1"
 		"AttackDamageMax"		"1"
 		"StatusHealth"			"480"
@@ -140,6 +146,7 @@
 		"Ability4"				"archer_fade"
 		"Ability5"				"archer_detonate"
 		"Ability6"				"archer_grapple_volley"
+		"AttackCapabilities"	"DOTA_UNIT_CAP_NO_ATTACK"
 		"AttackDamageMin"		"1"
 		"AttackDamageMax"		"1"
 		"StatusHealth"			"480"
@@ -162,6 +169,7 @@
 		"Ability4"				"archer_fade"
 		"Ability5"				"archer_scout_bird"
 		"Ability6"				"archer_holy_arrow"
+		"AttackCapabilities"	"DOTA_UNIT_CAP_NO_ATTACK"
 		"AttackDamageMin"		"1"
 		"AttackDamageMax"		"1"
 		"StatusHealth"			"480"

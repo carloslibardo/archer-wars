@@ -76,7 +76,7 @@ declare global {
 }
 
 const KILLS_TO_WIN = 20;
-const RESPAWN_SECONDS = 3;
+const RESPAWN_SECONDS = 5;
 // Explicit kill reward (design: in-match leveling doc). No passive gold and no
 // death-loss in this mode, so the shop economy + hero leveling are funded here
 // rather than relying on Dota's implicit, untuned default hero bounty.
