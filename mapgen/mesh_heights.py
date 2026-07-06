@@ -10,8 +10,9 @@ steeper ones, so every band is designed on the right side of that line:
   ramp slope    1400..1784 on-ramp   384 -> 128 over 384u  (~34 deg, WALKS)
   inner field   ..1900              128
   moat banks    1900..2050 / 2350..2500  128 <-> 40  (~30 deg, WALKS — wadeable)
-  moat bed      2050..2350          40   (dry ditch in this spike; water plane
-                                        is a later milestone)
+  moat bed      2050..2350          40   (under WATER_Z=96 water plane quad —
+                                        render-only, terrain occludes it
+                                        everywhere the ground is above 96)
   bridge        moat span on-ramp   128  (dry fast lane vs slow wet ditch)
   outer field   2500..3200          128
   rim wall      3200..3400          128 -> 600 (~67 deg, BLOCKS — arena edge)
@@ -27,6 +28,7 @@ TOP = 384.0
 FIELD = 128.0
 BED = 40.0
 RIM_TOP = 600.0
+WATER_Z = 96.0              # waterline: above bed (40), below field/bridge (128)
 
 PLATEAU_EDGE = 1400.0
 TOP_FLAT_END = 1464.0       # off-ramp: flat top overhangs 64u past the edge
