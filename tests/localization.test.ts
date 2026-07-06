@@ -56,6 +56,8 @@ function parseKV(text: string): KV {
 const heroesKV = parseKV(readFileSync(join(NPC_DIR, "npc_heroes_custom.txt"), "utf8"));
 const abilitiesKV = parseKV(readFileSync(join(NPC_DIR, "npc_abilities_custom.txt"), "utf8"));
 const abilities = abilitiesKV["DOTAAbilities"] as KV;
+const itemsKV = parseKV(readFileSync(join(NPC_DIR, "npc_items_custom.txt"), "utf8"));
+const items = Object.keys(itemsKV["DOTAAbilities"] as KV).filter(k => k.startsWith("item_"));
 
 /** Every ability key referenced by any hero's Ability1..6 slots. */
 const heroAbilities = new Set<string>();
@@ -96,6 +98,12 @@ describe.each(addonFiles)("%s", file => {
                 tokens[`DOTA_Tooltip_ability_${name}_Description`],
                 `${file}: missing _Description token for ${name}`,
             ).toBeDefined();
+        }
+    });
+
+    it("has a name token for every custom item (upgrade levels and recipes included)", () => {
+        for (const name of items) {
+            expect(tokens[`DOTA_Tooltip_ability_${name}`], `${file}: missing name token for ${name}`).toBeDefined();
         }
     });
 
