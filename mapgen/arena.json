@@ -6,7 +6,7 @@
   "spawnRadius": 3000,
   "rim": {
     "inner": 3200,
-    "outer": 3600,
+    "outer": 3400,
     "z": 600,
     "blocking": true
   },
@@ -15,15 +15,18 @@
   },
   "moat": {
     "inner": 1900,
+    "bankInEnd": 2050,
+    "bankOutStart": 2350,
     "outer": 2500,
-    "bedZ": -80,
-    "shallowBand": 250
+    "bedZ": 40,
+    "waterZ": 96
   },
   "plateau": {
     "radius": 1400,
-    "z": 128,
-    "cliffBand": 384,
-    "wallZ": 384
+    "z": 384,
+    "topFlatEnd": 1464,
+    "cliffDropEnd": 1656,
+    "rampEnd": 1784
   },
   "ramps": {
     "count": 5,

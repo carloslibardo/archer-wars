@@ -7,23 +7,22 @@
 export const ARENA = {
   center: [0, 0] as const,
   spawnRadius: 3000,
-  rim: { inner: 3200, outer: 3600, z: 600, blocking: true },
+  // rim wall: 128 -> 600 over 200u (~67°) — GridNav blocks slopes over ~45°
+  rim: { inner: 3200, outer: 3400, z: 600, blocking: true },
   field: { z: 128 },
-  moat: { inner: 1900, outer: 2500, bedZ: -80, shallowBand: 250 }, // 600 wide; outer 250 shallow, inner 350 deep
-  // The center is a FLAT court enclosed by a raised wall ring, not a raised
-  // plateau: Dota tile-grid GridNav rejects EVERY height-level transition
-  // that lacks edit-time ramp tile pieces (proven in-engine 2026-07-06 —
-  // graded 0→1→2 vertices and edgesPath marks under both index orderings all
-  // returned FindPathLength -1, while flat bridge/field probes pathed fine).
-  // So every walkable route stays on one level; the wall (level 2, cliffBand
-  // wide ≥ 1.5 grid cells so vertex quantization can't leave nav holes)
-  // blocks like a cliff, and the 5 ramp lanes are flat gate corridors
-  // through it. wallZ is the rendered wall-top height (level 2 = 384).
-  plateau: { radius: 1400, z: 128, cliffBand: 384, wallZ: 384 },
-  // shoulder: extra half-width (one 256u cell) shared by the painted lane AND
-  // the gameplay zone — heights quantize to vertices, so without it the gate
-  // corridor pinches to a single vertex row; putting it in the manifest keeps
-  // zoneAt/arrows and the painted terrain agreeing across the whole lane.
+  // Moat is a real graded ditch: banks 128 <-> 40 over 150u (~30°, WALKS —
+  // the river is wadeable everywhere), flat bed at 40 between the banks.
+  // waterZ is the render-only water plane; "in water" = ground below it.
+  moat: { inner: 1900, bankInEnd: 2050, bankOutStart: 2350, outer: 2500, bedZ: 40, waterZ: 96 },
+  // The center is a REAL raised plateau (mesh terrain, spike proven in-engine
+  // 2026-07-06): GridNav is rasterized from mesh collision, so slopes under
+  // ~45° walk and steeper block — no ramp tile pieces needed. Off-ramp the
+  // flat top overhangs to topFlatEnd, then drops 384->128 by cliffDropEnd
+  // (~53°, BLOCKS). On-ramp lanes grade 384->128 from radius to rampEnd
+  // (~34°, WALKS).
+  plateau: { radius: 1400, z: 384, topFlatEnd: 1464, cliffDropEnd: 1656, rampEnd: 1784 },
+  // shoulder: extra half-width shared by the graded lane AND the gameplay
+  // zone so zoneAt/arrows and the generated mesh agree across the whole lane.
   ramps: { count: 5, width: 400, shoulder: 256 },
   // Deterministic level-1 field hillocks (mapgen decoration). moatClearance
   // is a full 256u grid cell so no raised bank touches the waterline after
@@ -53,9 +52,9 @@ export function angleOf(p: Vec2): number {
 }
 
 /**
- * True inside a ramp arc across its full span: from just off the court edge
- * (r > plateau.radius), through the flat gate corridor in the wall ring,
- * across the dry moat bridge to the outer bank.
+ * True inside a ramp arc across its full span: from just off the plateau lip
+ * (r > plateau.radius), down the graded lane, across the dry moat bridge to
+ * the outer bank.
  */
 export function isOnRamp(p: Vec2): boolean {
   const r = distFromCenter(p);
@@ -91,30 +90,55 @@ export function rampTopPoints(): { x: number; y: number }[] {
   return rampRing(ARENA.plateau.radius);
 }
 
-export function zoneAt(p: Vec2): Zone {
-  const r = distFromCenter(p);
-  if (isOnRamp(p)) return "field"; // dry passable ramp lane (wall gate + moat bridge)
-  const deepOuter = ARENA.moat.outer - ARENA.moat.shallowBand; // 2250
-  if (r <= ARENA.plateau.radius) return "plateau";
-  if (r <= ARENA.plateau.radius + ARENA.plateau.cliffBand) return "cliff";
-  if (r < ARENA.moat.inner) return "field";
-  if (r < deepOuter) return "deep";
-  if (r < ARENA.moat.outer) return "shallow";
-  if (r < ARENA.rim.inner) return "field";
-  if (r < ARENA.rim.outer) return "rim";
-  return "field";
+function lerp(a: number, b: number, t: number): number {
+  const c = t < 0 ? 0 : t > 1 ? 1 : t;
+  return a + (b - a) * c;
 }
 
+/**
+ * Ground height, mirroring mapgen/mesh_heights.py band-for-band — the same
+ * profile the mesh terrain is generated from, so gameplay and geometry agree.
+ */
 export function heightAt(p: Vec2): number {
-  const z = zoneAt(p);
-  switch (z) {
-    case "plateau": return ARENA.plateau.z;
-    case "cliff": return ARENA.plateau.wallZ; // the wall ring's flat top
-    case "deep":
-    case "shallow": return ARENA.moat.bedZ;
-    case "rim": return ARENA.rim.z;
-    default: return ARENA.field.z;
+  const r = distFromCenter(p);
+  const { plateau, field, moat, rim } = ARENA;
+  if (r <= plateau.radius) return plateau.z;
+  const onRamp = isOnRamp(p);
+  if (onRamp && r <= plateau.rampEnd) {
+    // walkable gate: single straight grade from plateau lip to field
+    return lerp(plateau.z, field.z, (r - plateau.radius) / (plateau.rampEnd - plateau.radius));
   }
+  if (!onRamp && r <= plateau.topFlatEnd) return plateau.z;
+  if (!onRamp && r <= plateau.cliffDropEnd) {
+    return lerp(plateau.z, field.z, (r - plateau.topFlatEnd) / (plateau.cliffDropEnd - plateau.topFlatEnd));
+  }
+  if (r < moat.inner) return field.z;
+  if (r <= moat.outer) {
+    if (onRamp) return field.z; // dry bridge across the moat
+    if (r <= moat.bankInEnd) return lerp(field.z, moat.bedZ, (r - moat.inner) / (moat.bankInEnd - moat.inner));
+    if (r < moat.bankOutStart) return moat.bedZ;
+    return lerp(moat.bedZ, field.z, (r - moat.bankOutStart) / (moat.outer - moat.bankOutStart));
+  }
+  if (r < rim.inner) return field.z;
+  if (r <= rim.outer) return lerp(field.z, rim.z, (r - rim.inner) / (rim.outer - rim.inner));
+  return rim.z;
+}
+
+export function zoneAt(p: Vec2): Zone {
+  const r = distFromCenter(p);
+  if (r <= ARENA.plateau.radius) return "plateau";
+  if (isOnRamp(p)) return "field"; // graded lane + dry bridge across the moat
+  if (r <= ARENA.plateau.cliffDropEnd) return "cliff"; // overhang + blocking drop
+  if (r < ARENA.moat.inner) return "field";
+  if (r <= ARENA.moat.outer) {
+    // in water = ground below the waterline; upper banks stay dry
+    const h = heightAt(p);
+    if (h <= ARENA.moat.bedZ) return "deep";
+    if (h < ARENA.moat.waterZ) return "shallow";
+    return "field";
+  }
+  if (r < ARENA.rim.inner) return "field";
+  return "rim"; // the wall slope and everything beyond it
 }
 
 /** Clockwise tangent × currentSpeed while in water; zero on dry land. */

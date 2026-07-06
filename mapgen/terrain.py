@@ -120,8 +120,14 @@ def paint_terrain(heights, water, arena, origin, cell_size, grid_w, grid_h):
     # ramp angles. Painted lane = manifest half-width incl. its quantization
     # shoulder — identical to is_on_ramp, so gameplay zones and painted
     # heights agree across the whole lane (no walkable-but-arrow-blocked seam).
+    # LEGACY tile-grid path (--terrain): superseded by --mesh arena. cliffBand
+    # left the manifest with the mesh pivot; derive the wall band from the
+    # mesh cliff constants when absent.
     wall_in = arena["plateau"]["radius"]
-    wall_out = wall_in + arena["plateau"]["cliffBand"]
+    cliff_band = arena["plateau"].get(
+        "cliffBand", arena["plateau"]["cliffDropEnd"] - arena["plateau"]["radius"]
+    )
+    wall_out = wall_in + cliff_band
     lane_half = arena["ramps"]["width"] / 2 + arena["ramps"]["shoulder"]
     vw = grid_w + 1
     for j in range(grid_h + 1):

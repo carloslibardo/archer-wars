@@ -62,9 +62,9 @@ def test_rim_blocks():
 
 
 def test_terrainzones_wall_probe_sees_delta():
-    # terrainZones.ts probes x = -(plateau.radius + cliffBand/2) = -1592,
-    # which is the 180 deg direction (between ramps 2 and 3 — off-ramp).
-    wall = h(-1592, 0)
+    # terrainZones.ts probes x = -(topFlatEnd + cliffDropEnd)/2 = -1560 (mid
+    # drop), which is the 180 deg direction (between ramps 2 and 3 — off-ramp).
+    wall = h(-1560, 0)
     field = h(2850, 0 - 1e-9)  # FIELD_PROBE_R = (2500+3200)/2, ramp 0 is dry
     assert wall - field >= 64, f"wall={wall} field={field}"
 

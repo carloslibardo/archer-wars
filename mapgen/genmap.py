@@ -158,15 +158,14 @@ def main():
         )
 
         if args.mesh == "arena":
-            import mesh_heights as _mh
-
-            # Water plane over the moat: one quad at WATER_Z spanning the moat
+            # Water plane over the moat: one quad at waterZ spanning the moat
             # extent. Terrain occludes it everywhere the ground is above the
             # waterline (plateau 384, field 128, bridges 128), so it only shows
-            # in the moat bed/banks below z=96 — same trick as dota's river.
-            span = 2 * (_mh.MOAT_OUT + 128.0)
+            # in the moat bed/banks below waterZ — same trick as dota's river.
+            water_z = float(arena["moat"]["waterZ"])
+            span = 2 * (float(arena["moat"]["outer"]) + 128.0)
             water = meshgen.build_quad_grid(
-                1, 1, span, (-span / 2, -span / 2), lambda x, y: _mh.WATER_Z
+                1, 1, span, (-span / 2, -span / 2), lambda x, y: water_z
             )
             children.append(
                 meshemit.emit_mesh(
@@ -174,7 +173,7 @@ def main():
                     node_id=20001, name="aw_water",
                 )
             )
-            print(f"water plane: z={_mh.WATER_Z} span={span}")
+            print(f"water plane: z={water_z} span={span}")
 
     dm.write(args.out, "keyvalues2", 4)
     print(f"wrote {args.out}: {args.spawns} spawns at r={args.radius}")

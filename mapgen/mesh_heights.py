@@ -1,45 +1,28 @@
-"""Continuous height profile for the MESH-terrain arena (spike profile).
+"""Continuous height profile for the MESH-terrain arena.
 
 Unlike terrain.py (tile levels), this returns real z per (x, y) — slopes are
-now possible because GridNav is rasterized from mesh collision, not tile
-pieces. Angles matter: the engine walks slopes up to ~45 deg and blocks
-steeper ones, so every band is designed on the right side of that line:
+possible because GridNav is rasterized from mesh collision, not tile pieces.
+Angles matter: the engine walks slopes up to ~45 deg and blocks steeper ones,
+so every band is designed on the right side of that line:
 
-  plateau top   r <= 1464          z = TOP (384)   raised high ground (fog!)
-  cliff drop    1464..1656 off-ramp  384 -> 128 over 192u  (~53 deg, BLOCKS)
-  ramp slope    1400..1784 on-ramp   384 -> 128 over 384u  (~34 deg, WALKS)
-  inner field   ..1900              128
-  moat banks    1900..2050 / 2350..2500  128 <-> 40  (~30 deg, WALKS — wadeable)
-  moat bed      2050..2350          40   (under WATER_Z=96 water plane quad —
-                                        render-only, terrain occludes it
+  plateau top   r <= topFlatEnd     z = plateau.z   raised high ground (fog!)
+  cliff drop    topFlatEnd..cliffDropEnd off-ramp   384 -> 128  (~53 deg, BLOCKS)
+  ramp slope    radius..rampEnd on-ramp             384 -> 128  (~34 deg, WALKS)
+  inner field   ..moat.inner        field.z
+  moat banks    inner..bankInEnd / bankOutStart..outer  128 <-> 40 (~30 deg, WALKS)
+  moat bed      bankInEnd..bankOutStart  bedZ  (under the waterZ=96 water plane
+                                        quad — render-only, terrain occludes it
                                         everywhere the ground is above 96)
-  bridge        moat span on-ramp   128  (dry fast lane vs slow wet ditch)
-  outer field   2500..3200          128
-  rim wall      3200..3400          128 -> 600 (~67 deg, BLOCKS — arena edge)
-  beyond        600
+  bridge        moat span on-ramp   field.z  (dry fast lane vs slow wet ditch)
+  outer field   outer..rim.inner    field.z
+  rim wall      rim.inner..rim.outer  128 -> 600 (~67 deg, BLOCKS — arena edge)
+  beyond        rim.z
 
-Constants are spike-local; once the in-engine probe proves the walk/block
-split, arenaManifest.ts becomes the single source of truth again (heightAt
-mirrors this profile and exports via arena.json).
+All band constants come from arena.json, exported from arenaManifest.ts —
+the manifest is the single source of truth; heightAt there mirrors this
+function band-for-band so gameplay zones and compiled geometry agree.
 """
 import math
-
-TOP = 384.0
-FIELD = 128.0
-BED = 40.0
-RIM_TOP = 600.0
-WATER_Z = 96.0              # waterline: above bed (40), below field/bridge (128)
-
-PLATEAU_EDGE = 1400.0
-TOP_FLAT_END = 1464.0       # off-ramp: flat top overhangs 64u past the edge
-CLIFF_DROP_END = 1656.0     # 384->128 over 192u = ~53 deg -> nav blocks
-RAMP_END = 1784.0           # on-ramp: 384->128 over 384u = ~34 deg -> walks
-MOAT_IN = 1900.0
-BANK_IN_END = 2050.0        # 128->40 over 150u = ~30 deg -> walks (wade in)
-BANK_OUT_START = 2350.0
-MOAT_OUT = 2500.0
-RIM_IN = 3200.0
-RIM_WALL_END = 3400.0       # 128->600 over 200u = ~67 deg -> nav blocks
 
 
 def _lerp(a, b, t):
@@ -62,33 +45,35 @@ def _on_ramp_angle(x, y, arena, r):
 
 
 def height_at(x, y, arena):
+    p, m, rim = arena["plateau"], arena["moat"], arena["rim"]
+    top, field, bed, rim_top = p["z"], arena["field"]["z"], m["bedZ"], rim["z"]
     r = math.sqrt(x * x + y * y)
     on_ramp = _on_ramp_angle(x, y, arena, r)
 
-    if r <= PLATEAU_EDGE:
-        return TOP
-    if r <= RAMP_END and on_ramp:
+    if r <= p["radius"]:
+        return top
+    if r <= p["rampEnd"] and on_ramp:
         # walkable gate: single straight grade from plateau lip to field
-        return _lerp(TOP, FIELD, (r - PLATEAU_EDGE) / (RAMP_END - PLATEAU_EDGE))
-    if r <= TOP_FLAT_END:
-        return TOP
-    if r <= CLIFF_DROP_END:
-        return _lerp(TOP, FIELD, (r - TOP_FLAT_END) / (CLIFF_DROP_END - TOP_FLAT_END))
-    if r < MOAT_IN:
-        return FIELD
-    if r <= MOAT_OUT:
+        return _lerp(top, field, (r - p["radius"]) / (p["rampEnd"] - p["radius"]))
+    if r <= p["topFlatEnd"]:
+        return top
+    if r <= p["cliffDropEnd"]:
+        return _lerp(top, field, (r - p["topFlatEnd"]) / (p["cliffDropEnd"] - p["topFlatEnd"]))
+    if r < m["inner"]:
+        return field
+    if r <= m["outer"]:
         if on_ramp:
-            return FIELD  # dry bridge across the moat
-        if r <= BANK_IN_END:
-            return _lerp(FIELD, BED, (r - MOAT_IN) / (BANK_IN_END - MOAT_IN))
-        if r < BANK_OUT_START:
-            return BED
-        return _lerp(BED, FIELD, (r - BANK_OUT_START) / (MOAT_OUT - BANK_OUT_START))
-    if r < RIM_IN:
-        return FIELD
-    if r <= RIM_WALL_END:
-        return _lerp(FIELD, RIM_TOP, (r - RIM_IN) / (RIM_WALL_END - RIM_IN))
-    return RIM_TOP
+            return field  # dry bridge across the moat
+        if r <= m["bankInEnd"]:
+            return _lerp(field, bed, (r - m["inner"]) / (m["bankInEnd"] - m["inner"]))
+        if r < m["bankOutStart"]:
+            return bed
+        return _lerp(bed, field, (r - m["bankOutStart"]) / (m["outer"] - m["bankOutStart"]))
+    if r < rim["inner"]:
+        return field
+    if r <= rim["outer"]:
+        return _lerp(field, rim_top, (r - rim["inner"]) / (rim["outer"] - rim["inner"]))
+    return rim_top
 
 
 def make_height_fn(arena):

@@ -14,14 +14,14 @@ import { ARENA } from "../lib/arenaManifest";
  *
  * Detection is a runtime ground-height probe, not a map-name list: compiled
  * vpks are VM-built and never committed, so the same map name can be the
- * legacy flat build on one machine and the terrain build on another. The
- * court is flat by design (GridNav rejects level transitions), so the probe
- * samples the WALL ring off-ramp (angle 180°, mid band — level 2, ~256u
- * above the field); a wall-vs-field delta of half a level is unambiguous.
+ * legacy flat build on one machine and the mesh-terrain build on another.
+ * The probe samples the cliff face off-ramp (angle 180°, mid drop — the
+ * mesh grades 384→128 there, so mid-drop sits ~130u above the field); a
+ * cliff-vs-field delta of 64+ is unambiguous.
  */
 const WALL_MIN_DELTA = 64;
-/** Wall sample: off-ramp angle (180° is between ramps 2 and 3), mid band. */
-const WALL_PROBE_X = -(ARENA.plateau.radius + ARENA.plateau.cliffBand / 2);
+/** Cliff sample: off-ramp angle (180° is between ramps 2 and 3), mid drop. */
+const WALL_PROBE_X = -(ARENA.plateau.topFlatEnd + ARENA.plateau.cliffDropEnd) / 2;
 /** Field sample radius: past the moat (2500), short of the rim (3200). */
 const FIELD_PROBE_R = (ARENA.moat.outer + ARENA.rim.inner) / 2;
 
