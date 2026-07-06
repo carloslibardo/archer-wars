@@ -15,19 +15,22 @@ import { ARENA } from "../lib/arenaManifest";
  * Detection is a runtime ground-height probe, not a map-name list: compiled
  * vpks are VM-built and never committed, so the same map name can be the
  * legacy flat build on one machine and the terrain build on another. The
- * painted plateau sits ~2 tile levels (~256u) above the field ring, so a
- * center-vs-field delta of half a level is an unambiguous signal.
+ * court is flat by design (GridNav rejects level transitions), so the probe
+ * samples the WALL ring off-ramp (angle 180°, mid band — level 2, ~256u
+ * above the field); a wall-vs-field delta of half a level is unambiguous.
  */
-const PLATEAU_MIN_DELTA = 64;
+const WALL_MIN_DELTA = 64;
+/** Wall sample: off-ramp angle (180° is between ramps 2 and 3), mid band. */
+const WALL_PROBE_X = -(ARENA.plateau.radius + ARENA.plateau.cliffBand / 2);
 /** Field sample radius: past the moat (2500), short of the rim (3200). */
 const FIELD_PROBE_R = (ARENA.moat.outer + ARENA.rim.inner) / 2;
 
 function arenaGeometryPresent(): boolean {
-    const plateauH = GetGroundHeight(Vector(0, 0, 0), undefined);
+    const wallH = GetGroundHeight(Vector(WALL_PROBE_X, 0, 0), undefined);
     const fieldH = GetGroundHeight(Vector(FIELD_PROBE_R, 0, 0), undefined);
-    const delta = plateauH - fieldH;
-    print(`[Terrain] geometry probe: plateau=${plateauH} field=${fieldH} delta=${delta}`);
-    return delta >= PLATEAU_MIN_DELTA;
+    const delta = wallH - fieldH;
+    print(`[Terrain] geometry probe: wall=${wallH} field=${fieldH} delta=${delta}`);
+    return delta >= WALL_MIN_DELTA;
 }
 
 export class TerrainZones {

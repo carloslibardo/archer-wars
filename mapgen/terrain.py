@@ -7,9 +7,8 @@ invisible gameplay layer by construction.
 """
 import math
 
-PLATEAU_LEVEL = 2
+WALL_LEVEL = 2
 RIM_LEVEL = 3
-RAMP_LANDING_LEVEL = 1
 HILLOCK_LEVEL = 1
 
 
@@ -31,9 +30,9 @@ def _within_ramp_angle(x, y, arena, half_width):
 
 
 def is_on_ramp(x, y, arena):
-    """Mirror of arenaManifest.ts isOnRamp: ramp arcs across their full graded
-    span — from just off the plateau top, down the graded landing, across the
-    dry moat bridge."""
+    """Mirror of arenaManifest.ts isOnRamp: ramp arcs across their full span —
+    from just off the court edge, through the flat gate corridor in the wall
+    ring, across the dry moat bridge."""
     r = math.sqrt(x * x + y * y)
     if r <= arena["plateau"]["radius"] or r > arena["moat"]["outer"]:
         return False
@@ -54,9 +53,10 @@ def _cell_hash(i, j):
 
 def _hillock_eligible(x, y, arena):
     """Vertex may join a hillock: outer field ring only, clear of the moat
-    approach, the spawn ring, and every ramp lane (+margin). The inner field
-    ring is never eligible — a level-1 bump beside the plateau cliff would
-    create a walkable 0→1→2 staircase that bypasses the ramps."""
+    approach, the spawn ring, and every ramp lane (+margin). Hillocks are
+    nav-blocking mounds (any level change blocks Dota tile-grid pathing), so
+    they stay out of the moat approach and gate lanes where they would choke
+    the only routes."""
     r = math.sqrt(x * x + y * y)
     band_in = arena["moat"]["outer"] + arena["hillocks"]["moatClearance"]
     band_out = arena["spawnRadius"] - arena["hillocks"]["spawnClearance"]
@@ -71,9 +71,9 @@ def _paint_hillocks(heights, water, arena, origin, cell_size, grid_w, grid_h):
     """Sprinkle level-1 hillocks over ~ratePct% of eligible field vertices.
 
     Each hillock is a tangential PAIR of adjacent vertices raised to level 1:
-    a one-cell-wide flat ridge with a walkable 1-level slope on every side
-    (the field only ever holds levels 0 and 1, so merging blobs stay ≤ 1
-    level per cell too). Returns the number of ridges painted.
+    a one-cell-wide ridge that units walk AROUND (level changes block nav) —
+    scattered cover/obstacles in the outer field ring. Returns the number of
+    ridges painted.
     """
     vw = grid_w + 1
     rate = arena["hillocks"]["ratePct"]
@@ -114,12 +114,14 @@ def paint_terrain(heights, water, arena, origin, cell_size, grid_w, grid_h):
     Returns {"plateau": n, "rim": n, "water": n, "hillocks": n} for
     logging/assertions.
     """
-    plateau_r = arena["plateau"]["radius"] + arena["plateau"]["cliffBand"]
-    grade_in = arena["plateau"]["radius"]
-    grade_out = grade_in + arena["ramps"]["gradeStep"]
-    # Painted lane = the manifest's ramp half-width incl. its quantization
+    # Wall ring: the court stays FLAT (level 0 — GridNav rejects every level
+    # transition without edit-time ramp tiles, see arenaManifest.ts) and the
+    # cliffBand becomes a raised level-2 wall with flat gate corridors at the
+    # ramp angles. Painted lane = manifest half-width incl. its quantization
     # shoulder — identical to is_on_ramp, so gameplay zones and painted
     # heights agree across the whole lane (no walkable-but-arrow-blocked seam).
+    wall_in = arena["plateau"]["radius"]
+    wall_out = wall_in + arena["plateau"]["cliffBand"]
     lane_half = arena["ramps"]["width"] / 2 + arena["ramps"]["shoulder"]
     vw = grid_w + 1
     for j in range(grid_h + 1):
@@ -128,11 +130,8 @@ def paint_terrain(heights, water, arena, origin, cell_size, grid_w, grid_h):
             y = origin[1] + j * cell_size
             r = math.sqrt(x * x + y * y)
             idx = j * vw + i
-            if grade_in < r <= grade_out and _within_ramp_angle(x, y, arena, lane_half):
-                # Graded ramp landing: 0 → 1 → 2 climbs one level per cell.
-                heights[idx] = RAMP_LANDING_LEVEL
-            elif r <= plateau_r:
-                heights[idx] = PLATEAU_LEVEL
+            if wall_in <= r <= wall_out and not _within_ramp_angle(x, y, arena, lane_half):
+                heights[idx] = WALL_LEVEL
             elif arena["rim"]["inner"] <= r <= arena["rim"]["outer"]:
                 heights[idx] = RIM_LEVEL
             if (
@@ -142,7 +141,7 @@ def paint_terrain(heights, water, arena, origin, cell_size, grid_w, grid_h):
                 water[idx] = True
     hillocks = _paint_hillocks(heights, water, arena, origin, cell_size, grid_w, grid_h)
     return {
-        "plateau": sum(1 for v in heights if v == PLATEAU_LEVEL),
+        "wall": sum(1 for v in heights if v == WALL_LEVEL),
         "rim": sum(1 for v in heights if v == RIM_LEVEL),
         "water": sum(1 for v in water if v),
         "hillocks": hillocks,

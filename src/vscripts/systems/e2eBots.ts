@@ -143,10 +143,14 @@ export class E2EBots {
             const h = GetGroundHeight(Vector(r, 0, 0), undefined);
             print(`[E2E][TERRAIN] r=${r} h=${h}`);
         }
+        // Raised-geometry proof: +X crosses ramp 0's flat gate, so sample the
+        // wall ring OFF-ramp (angle 180°, mid wall band). Flat map ⇒ ~field.z.
+        const wallH = GetGroundHeight(Vector(-1500, 0, 0), undefined);
+        print(`[E2E][TERRAIN] wall h=${wallH}`);
         // Traversability proof: GridNav must route from the spawn ring across
-        // the moat bridge and up the graded ramp onto the plateau. A painted
-        // map whose ramps only clear water (heights still 0→2 in one cell)
-        // fails this — exactly the "shop unreachable" playtest regression.
+        // the moat bridge and through the wall-ring gate onto the court. A
+        // map whose ramps only clear water (wall unbroken) fails this —
+        // exactly the "shop unreachable" playtest regression.
         const canPath = GridNav.CanFindPath(
             Vector(ARENA.spawnRadius, 0, 0),
             Vector(ARENA.center[0], ARENA.center[1], 0),

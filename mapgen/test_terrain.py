@@ -21,9 +21,11 @@ def painted():
     paint_terrain(h, w, ARENA, ORIGIN, CELL, GRID_W, GRID_H)
     return h, w
 
-def test_center_is_plateau_level():
+def test_center_court_is_flat():
+    # The court is deliberately level 0: GridNav rejects level transitions,
+    # so the center is enclosed by the wall ring instead of raised.
     h, _ = painted()
-    assert h[vidx(0, 0)] == 2
+    assert h[vidx(0, 0)] == 0
 
 def test_field_ring_stays_flat_and_dry():
     h, w = painted()
@@ -56,10 +58,10 @@ def test_outside_rim_stays_flat():
 def test_counts_returned():
     h, w = fresh()
     counts = paint_terrain(h, w, ARENA, ORIGIN, CELL, GRID_W, GRID_H)
-    assert counts["plateau"] == sum(1 for v in h if v == 2)
+    assert counts["wall"] == sum(1 for v in h if v == 2)
     assert counts["rim"] == sum(1 for v in h if v == 3)
     assert counts["water"] == sum(1 for v in w if v)
-    assert counts["water"] > 0 and counts["plateau"] > 0 and counts["rim"] > 0
+    assert counts["water"] > 0 and counts["wall"] > 0 and counts["rim"] > 0
 
 
 def ramp_centerline_vertices(ramp, r_from, r_to):
@@ -77,17 +79,15 @@ def ramp_centerline_vertices(ramp, r_from, r_to):
     return verts
 
 
-def test_ramp_centerlines_climb_one_level_per_step():
-    # (a) from below the plateau top to past the moat: adjacent painted
-    # vertices along every ramp differ by at most 1 level (0->1->2 grade),
-    # and the climb actually reaches plateau level at the inner end.
+def test_ramp_centerlines_are_flat_gates():
+    # (a) every ramp centerline is a FLAT level-0 corridor from inside the
+    # court, through the wall-ring gate, across the bridge to the outer bank
+    # (GridNav walks single-level routes only).
     h, _ = painted()
     for ramp in range(ARENA["ramps"]["count"]):
         verts = ramp_centerline_vertices(ramp, 1300, 2600)
         levels = [h[j * (GRID_W + 1) + i] for i, j in verts]
-        for a, b in zip(levels, levels[1:]):
-            assert abs(a - b) <= 1, f"ramp {ramp} jumps {a}->{b}: {levels}"
-        assert levels[0] == 2 and levels[-1] == 0 and 1 in levels, levels
+        assert all(lv == 0 for lv in levels), f"ramp {ramp} not flat: {levels}"
 
 
 def test_ramp_moat_crossings_stay_dry():
@@ -98,17 +98,19 @@ def test_ramp_moat_crossings_stay_dry():
             assert w[j * (GRID_W + 1) + i] is False, f"ramp {ramp} vertex ({i},{j}) is wet"
 
 
-def test_nonramp_plateau_edge_stays_sharp_cliff():
-    # (c) off-ramp (angle 180° is between ramps 2 and 3) the plateau edge
-    # still drops 2 full levels between adjacent vertices — the design cliff.
+def test_nonramp_wall_ring_is_raised():
+    # (c) off-ramp (angle 180° is between ramps 2 and 3) the wall ring stands
+    # 2 levels above both the court inside and the field outside.
     h, _ = painted()
-    assert h[vidx(-1536, 0)] == 2  # r=1536: plateau edge (<= 1600)
-    assert h[vidx(-1792, 0)] == 0  # next vertex out: field floor
+    assert h[vidx(-1280, 0)] == 0  # r=1280: court floor inside the wall
+    assert h[vidx(-1536, 0)] == 2  # r=1536: wall band (1400..1784)
+    assert h[vidx(-2048, 0)] == 0  # r=2048: moat bed vertex stays level 0
 
 
-def test_hillocks_exist_and_edges_stay_walkable():
-    # (d) deterministic level-1 hillocks in the outer field ring; every
-    # neighbor of a hillock vertex is within 1 level (walkable from all sides)
+def test_hillocks_exist_and_stay_low():
+    # (d) deterministic level-1 hillocks in the outer field ring; they are
+    # nav-blocking mounds, so they must stay level 1 (arrows fly over) and
+    # out of the moat approach / gate lanes (asserted via eligibility band)
     h, _ = painted()
     vw = GRID_W + 1
     hillocks = []
@@ -117,7 +119,7 @@ def test_hillocks_exist_and_edges_stay_walkable():
             if h[j * vw + i] != 1:
                 continue
             x, y = ORIGIN[0] + i * CELL, ORIGIN[1] + j * CELL
-            if math.sqrt(x * x + y * y) > ARENA["moat"]["outer"]:  # not a ramp landing
+            if math.sqrt(x * x + y * y) > ARENA["moat"]["outer"]:  # outer field only
                 hillocks.append((i, j))
     assert len(hillocks) >= 2, "expected a sprinkle of field hillocks"
     for i, j in hillocks:

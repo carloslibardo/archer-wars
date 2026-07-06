@@ -10,15 +10,21 @@ export const ARENA = {
   rim: { inner: 3200, outer: 3600, z: 600, blocking: true },
   field: { z: 128 },
   moat: { inner: 1900, outer: 2500, bedZ: -80, shallowBand: 250 }, // 600 wide; outer 250 shallow, inner 350 deep
-  plateau: { radius: 1400, z: 320, cliffBand: 200 },
-  // gradeStep: radial span of the level-1 landing carved into the plateau edge
-  // on each ramp (1.5 tile cells of 256u) — keeps the 0→1→2 climb at ≤ 1 tile
-  // level per cell, the slope Dota tile ramps use, so GridNav can route up.
+  // The center is a FLAT court enclosed by a raised wall ring, not a raised
+  // plateau: Dota tile-grid GridNav rejects EVERY height-level transition
+  // that lacks edit-time ramp tile pieces (proven in-engine 2026-07-06 —
+  // graded 0→1→2 vertices and edgesPath marks under both index orderings all
+  // returned FindPathLength -1, while flat bridge/field probes pathed fine).
+  // So every walkable route stays on one level; the wall (level 2, cliffBand
+  // wide ≥ 1.5 grid cells so vertex quantization can't leave nav holes)
+  // blocks like a cliff, and the 5 ramp lanes are flat gate corridors
+  // through it. wallZ is the rendered wall-top height (level 2 = 384).
+  plateau: { radius: 1400, z: 128, cliffBand: 384, wallZ: 384 },
   // shoulder: extra half-width (one 256u cell) shared by the painted lane AND
-  // the gameplay zone — heights quantize to vertices, so without it the
-  // landing pinches to a single vertex row; putting it in the manifest keeps
+  // the gameplay zone — heights quantize to vertices, so without it the gate
+  // corridor pinches to a single vertex row; putting it in the manifest keeps
   // zoneAt/arrows and the painted terrain agreeing across the whole lane.
-  ramps: { count: 5, width: 400, gradeStep: 384, shoulder: 256 },
+  ramps: { count: 5, width: 400, shoulder: 256 },
   // Deterministic level-1 field hillocks (mapgen decoration). moatClearance
   // is a full 256u grid cell so no raised bank touches the waterline after
   // vertex quantization; spawnClearance stays sub-cell on purpose — spawns
@@ -47,9 +53,9 @@ export function angleOf(p: Vec2): number {
 }
 
 /**
- * True inside a ramp arc across its full graded span: from just off the
- * plateau top (r > plateau.radius), down the graded landing that replaces the
- * cliff, across the dry moat bridge to the outer bank.
+ * True inside a ramp arc across its full span: from just off the court edge
+ * (r > plateau.radius), through the flat gate corridor in the wall ring,
+ * across the dry moat bridge to the outer bank.
  */
 export function isOnRamp(p: Vec2): boolean {
   const r = distFromCenter(p);
@@ -80,14 +86,14 @@ export function rampEntryPoints(): { x: number; y: number }[] {
   return rampRing(ARENA.moat.outer);
 }
 
-/** Inner end of each ramp: where its graded climb tops out on the plateau. */
+/** Inner end of each ramp: where its gate corridor opens onto the court. */
 export function rampTopPoints(): { x: number; y: number }[] {
   return rampRing(ARENA.plateau.radius);
 }
 
 export function zoneAt(p: Vec2): Zone {
   const r = distFromCenter(p);
-  if (isOnRamp(p)) return "field"; // dry passable ramp lane (graded cliff + moat bridge)
+  if (isOnRamp(p)) return "field"; // dry passable ramp lane (wall gate + moat bridge)
   const deepOuter = ARENA.moat.outer - ARENA.moat.shallowBand; // 2250
   if (r <= ARENA.plateau.radius) return "plateau";
   if (r <= ARENA.plateau.radius + ARENA.plateau.cliffBand) return "cliff";
@@ -99,19 +105,11 @@ export function zoneAt(p: Vec2): Zone {
   return "field";
 }
 
-function lerp(a: number, b: number, t: number): number {
-  return a + (b - a) * Math.max(0, Math.min(1, t));
-}
-
 export function heightAt(p: Vec2): number {
-  const r = distFromCenter(p);
   const z = zoneAt(p);
   switch (z) {
     case "plateau": return ARENA.plateau.z;
-    case "cliff": {
-      const t = (r - ARENA.plateau.radius) / ARENA.plateau.cliffBand;
-      return lerp(ARENA.plateau.z, ARENA.field.z, t);
-    }
+    case "cliff": return ARENA.plateau.wallZ; // the wall ring's flat top
     case "deep":
     case "shallow": return ARENA.moat.bedZ;
     case "rim": return ARENA.rim.z;

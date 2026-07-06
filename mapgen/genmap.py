@@ -118,7 +118,7 @@ def main():
             arena, (origin[0], origin[1]), cell, gw, gh,
         )
         print(
-            f"terrain: plateau_v={counts['plateau']} rim_v={counts['rim']} "
+            f"terrain: wall_v={counts['wall']} rim_v={counts['rim']} "
             f"water_v={counts['water']} hillocks={counts['hillocks']}"
         )
 

@@ -48,5 +48,7 @@ def test_terrain_flag_paints_grid(tmp_path):
     g = _find_tile_data(dm)  # DFS helper mirroring spike_terrain.find_tile_grid
     heights = list(g.get("verticesHeight"))
     water = list(g.get("verticesWater"))
-    assert max(heights) == 3 and heights.count(2) > 50
+    # wall ring only (court is flat by design): ~27 level-2 vertices after
+    # the 5 gate corridors are carved out of the band
+    assert max(heights) == 3 and heights.count(2) > 20
     assert sum(1 for b in water if b) > 50

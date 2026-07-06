@@ -21,13 +21,13 @@
   },
   "plateau": {
     "radius": 1400,
-    "z": 320,
-    "cliffBand": 200
+    "z": 128,
+    "cliffBand": 384,
+    "wallZ": 384
   },
   "ramps": {
     "count": 5,
     "width": 400,
-    "gradeStep": 384,
     "shoulder": 256
   },
   "hillocks": {

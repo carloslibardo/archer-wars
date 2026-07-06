@@ -146,8 +146,10 @@ if (Test-Path $log) {
     $terrainFail = "E2E win marker missing -- bots may be stuck (check river/ramp pathing)"
   }
   # Positive geometry evidence: the e2e harness prints [E2E][TERRAIN] r/h samples
-  # and terrainZones prints its runtime probe verdict. Require the plateau to sit
-  # at least half a tile level (64u) above the field ring -- flat map fails here.
+  # and terrainZones prints its runtime probe verdict. The court is flat by
+  # design (GridNav rejects level transitions), so the raised-geometry check
+  # uses the off-ramp WALL sample: it must sit >= half a tile level (64u)
+  # above the field ring -- flat map fails here.
   $probeLines = $lines | Select-String -Pattern "\[E2E\]\[TERRAIN\] r=" | ForEach-Object { $_.Line }
   $probeLines | Add-Content $result
   ($lines | Select-String -Pattern "\[Terrain\] " | ForEach-Object { $_.Line }) | Add-Content $result
@@ -156,15 +158,17 @@ if (Test-Path $log) {
     foreach ($pl in $probeLines) {
       if ($pl -match "r=(\d+) h=(-?[\d.]+)") { $hs[[int]$Matches[1]] = [double]$Matches[2] }
     }
-    if (-not ($hs.ContainsKey(0) -and $hs.ContainsKey(2800))) {
+    $wallH = $null
+    if ($logText -match "\[E2E\]\[TERRAIN\] wall h=(-?[\d.]+)") { $wallH = [double]$Matches[1] }
+    if (-not ($hs.ContainsKey(2800) -and $null -ne $wallH)) {
       $terrainFail = "terrain probe lines missing from console.log (e2e harness too old?)"
     }
-    elseif (($hs[0] - $hs[2800]) -lt 64) {
-      $terrainFail = "map renders FLAT: plateau h=$($hs[0]) vs field h=$($hs[2800]) -- terrain not painted/compiled"
+    elseif (($wallH - $hs[2800]) -lt 64) {
+      $terrainFail = "map renders FLAT: wall h=$wallH vs field h=$($hs[2800]) -- terrain not painted/compiled"
     }
     # Traversability: the e2e harness asks GridNav for a spawn-ring -> center
-    # path. Geometry can be present yet unclimbable (cliffs ungraded), which is
-    # invisible to the height probe above -- this line is the walkability proof.
+    # path. Geometry can be present yet impassable (gates missing from the
+    # wall ring), invisible to the height probe -- this is the walkability proof.
     elseif ($logText -match "\[E2E\]\[TERRAIN\] path field->center = false") {
       $terrainFail = "GridNav cannot path spawn ring -> plateau center -- ramps not traversable"
     }
