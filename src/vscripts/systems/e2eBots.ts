@@ -26,7 +26,7 @@
  *   archer_wars_fill_bots  1 (default) to fill empty slots with bots in real
  *                          matches; 0 disables
  */
-import { ARENA } from "../lib/arenaManifest";
+import { ARENA, rampEntryPoints, rampTopPoints } from "../lib/arenaManifest";
 import { heroForPlayer } from "../lib/heroResolve";
 import { pickAvailable } from "../lib/pickAvailable";
 import { ClassSelect } from "./classSelect";
@@ -152,6 +152,24 @@ export class E2EBots {
             Vector(ARENA.center[0], ARENA.center[1], 0),
         );
         print(`[E2E][TERRAIN] path field->center = ${canPath}`);
+        // Per-ramp gate: CanFindPath alone detours through any working ramp
+        // and hides a broken one, so compare each ramp's entry->top path
+        // LENGTH against its direct span — a detour via a neighbor ramp adds
+        // at least a fifth of the moat circumference (~2900u), far past 2×.
+        const entries = rampEntryPoints();
+        const tops = rampTopPoints();
+        const direct = ARENA.moat.outer - ARENA.plateau.radius;
+        let rampsOk = true;
+        for (let i = 0; i < entries.length; i++) {
+            const len = GridNav.FindPathLength(
+                Vector(entries[i].x, entries[i].y, 0),
+                Vector(tops[i].x, tops[i].y, 0),
+            );
+            const ok = len >= 0 && len <= direct * 2;
+            if (!ok) rampsOk = false;
+            print(`[E2E][TERRAIN] ramp ${i} pathlen = ${math.floor(len)} (direct ${direct})`);
+        }
+        print(`[E2E][TERRAIN] ramps ok = ${rampsOk}`);
     }
 
     /**

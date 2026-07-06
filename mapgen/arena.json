@@ -27,11 +27,12 @@
   "ramps": {
     "count": 5,
     "width": 400,
-    "gradeStep": 384
+    "gradeStep": 384,
+    "shoulder": 256
   },
   "hillocks": {
-    "ratePct": 15,
-    "moatClearance": 100,
+    "ratePct": 40,
+    "moatClearance": 256,
     "spawnClearance": 150,
     "rampLaneClearance": 200
   },

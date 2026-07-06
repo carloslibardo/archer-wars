@@ -37,7 +37,8 @@ def is_on_ramp(x, y, arena):
     r = math.sqrt(x * x + y * y)
     if r <= arena["plateau"]["radius"] or r > arena["moat"]["outer"]:
         return False
-    return _within_ramp_angle(x, y, arena, arena["ramps"]["width"] / 2)
+    half = arena["ramps"]["width"] / 2 + arena["ramps"]["shoulder"]
+    return _within_ramp_angle(x, y, arena, half)
 
 
 def _cell_hash(i, j):
@@ -61,7 +62,8 @@ def _hillock_eligible(x, y, arena):
     band_out = arena["spawnRadius"] - arena["hillocks"]["spawnClearance"]
     if not (band_in < r < band_out):
         return False
-    lane = arena["ramps"]["width"] / 2 + arena["hillocks"]["rampLaneClearance"]
+    lane = (arena["ramps"]["width"] / 2 + arena["ramps"]["shoulder"]
+            + arena["hillocks"]["rampLaneClearance"])
     return not _within_ramp_angle(x, y, arena, lane)
 
 
@@ -115,11 +117,10 @@ def paint_terrain(heights, water, arena, origin, cell_size, grid_w, grid_h):
     plateau_r = arena["plateau"]["radius"] + arena["plateau"]["cliffBand"]
     grade_in = arena["plateau"]["radius"]
     grade_out = grade_in + arena["ramps"]["gradeStep"]
-    # The graded lane is one cell wider than the dry bridge on each side:
-    # heights quantize to 256u vertices, so without the shoulder the landing
-    # can pinch to a single vertex row flanked by 2-level cell diagonals that
-    # GridNav rejects as too steep.
-    lane_half = arena["ramps"]["width"] / 2 + cell_size
+    # Painted lane = the manifest's ramp half-width incl. its quantization
+    # shoulder — identical to is_on_ramp, so gameplay zones and painted
+    # heights agree across the whole lane (no walkable-but-arrow-blocked seam).
+    lane_half = arena["ramps"]["width"] / 2 + arena["ramps"]["shoulder"]
     vw = grid_w + 1
     for j in range(grid_h + 1):
         for i in range(vw):

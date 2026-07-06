@@ -171,6 +171,15 @@ if (Test-Path $log) {
     elseif ($logText -notmatch "\[E2E\]\[TERRAIN\] path field->center = true") {
       $terrainFail = "path field->center probe line missing from console.log (e2e harness too old?)"
     }
+    # Per-ramp gate: field->center alone can detour through any one working
+    # ramp; "ramps ok" is only true when EVERY entry->top path length stays
+    # within 2x its direct span (no neighbor-ramp detours).
+    elseif ($logText -match "\[E2E\]\[TERRAIN\] ramps ok = false") {
+      $terrainFail = "one or more ramps not individually traversable (entry->top path detours)"
+    }
+    elseif ($logText -notmatch "\[E2E\]\[TERRAIN\] ramps ok = true") {
+      $terrainFail = "per-ramp pathlen probe lines missing from console.log (e2e harness too old?)"
+    }
     elseif ($logText -notmatch "zone effects enabled") {
       $terrainFail = "terrain zones did not engage despite geometry (gate regression)"
     }
