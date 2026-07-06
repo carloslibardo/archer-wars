@@ -84,6 +84,12 @@ def main():
     ap.add_argument("--radius", type=float, default=3000.0)
     ap.add_argument("--terrain", action="store_true")
     ap.add_argument(
+        "--mesh",
+        choices=["flat", "arena"],
+        help="replace the Dota tile grid with generated CMapMesh terrain "
+        "(flat: uniform z=128 spike; arena: heights from arena.json)",
+    )
+    ap.add_argument(
         "--arena",
         default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "arena.json"),
     )
@@ -120,6 +126,35 @@ def main():
         print(
             f"terrain: wall_v={counts['wall']} rim_v={counts['rim']} "
             f"water_v={counts['water']} hillocks={counts['hillocks']}"
+        )
+
+    if args.mesh:
+        import json as _json
+
+        import meshemit
+        import meshgen
+
+        # Tile grid and mesh terrain are mutually exclusive ground providers;
+        # leaving both would z-fight and double-generate nav.
+        for g in [c for c in list(children) if c.type == "CMapDotaTileGrid"]:
+            children.remove(g)
+
+        if args.mesh == "flat":
+            height_fn = lambda x, y: 128.0  # noqa: E731 — spike profile
+        else:
+            import mesh_heights
+
+            arena = _json.load(open(args.arena))
+            height_fn = mesh_heights.make_height_fn(arena)
+
+        mesh = meshgen.build_quad_grid(64, 64, 256.0, (-8192.0, -8192.0), height_fn)
+        node = meshemit.emit_mesh(
+            dm, mesh, "materials/blends/stone_path009.vmat", node_id=20000
+        )
+        children.append(node)
+        print(
+            f"mesh terrain ({args.mesh}): verts={mesh['numVertices']} "
+            f"faces={mesh['numFaces']} halfedges={mesh['numHalfEdges']}"
         )
 
     dm.write(args.out, "keyvalues2", 4)
