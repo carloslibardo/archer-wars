@@ -170,6 +170,22 @@ export class E2EBots {
             print(`[E2E][TERRAIN] ramp ${i} pathlen = ${math.floor(len)} (direct ${direct})`);
         }
         print(`[E2E][TERRAIN] ramps ok = ${rampsOk}`);
+        // Segment isolation (diagnostic, not gated): which layer blocks —
+        // the moat crossing (bridge), the cliff climb, or open water? All on
+        // ramp 0's +X axis except the water probe (half-segment offset).
+        const halfSeg = math.pi / ARENA.ramps.count;
+        const segs: Array<[string, number, number, number, number]> = [
+            ["bridge 2700->1750 on-ramp", 2700, 0, 1750, 0],
+            ["climb 1750->1300 on-ramp", 1750, 0, 1300, 0],
+            ["water 2700->1750 off-ramp",
+                2700 * math.cos(halfSeg), 2700 * math.sin(halfSeg),
+                1750 * math.cos(halfSeg), 1750 * math.sin(halfSeg)],
+            ["field arc 2700 quarter-turn", 2700, 0, 0, 2700],
+        ];
+        for (const [label, x0, y0, x1, y1] of segs) {
+            const len = GridNav.FindPathLength(Vector(x0, y0, 0), Vector(x1, y1, 0));
+            print(`[E2E][TERRAIN] seg ${label} pathlen = ${math.floor(len)}`);
+        }
     }
 
     /**
