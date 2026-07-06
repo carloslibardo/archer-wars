@@ -193,6 +193,10 @@ class Quaternion(Vector4):
 	pass
 class Angle(Vector3):
 	pass
+class QAngle(Angle):
+	# Source-2 vmap entity angles ("qangle" in kv2). Same layout as Angle;
+	# distinct class so kv2 round-trips the original type string.
+	pass
 class _VectorArray(_Array):
 	type = list
 	def __init__(self,l=None):
@@ -383,7 +387,10 @@ class Element(collections.OrderedDict):
 				else:
 					return "{}\"{}\" \"{}\" \"{}\"\n".format(_kv2_indent,name,dm_type,value)
 			else:
-				return "{}\"{}\" {}\n".format(_kv2_indent,name,dm_type)
+				# dmxconvert rejects the bare `"name" type` form; a None value
+				# must serialize as a quoted type with an empty value, e.g.
+				# `"name" "string" ""` / `"target" "element" ""`.
+				return "{}\"{}\" \"{}\" \"\"\n".format(_kv2_indent,name,dm_type)
 		
 		out += _make_attr_str("id", "elementid", self.id)
 		out += _make_attr_str("name", "string", self.name)
@@ -427,10 +434,10 @@ class Element(collections.OrderedDict):
 class _ElementArray(_Array):
 	type = Element
 
-_dmxtypes = [Element,int,float,bool,str,Binary,Time,Color,Vector2,Vector3,Vector4,Angle,Quaternion,Matrix,UInt64,UInt8]
-_dmxtypes_array = [_ElementArray,_IntArray,_FloatArray,_BoolArray,_StrArray,_BinaryArray,_TimeArray,_ColorArray,_Vector2Array,_Vector3Array,_Vector4Array,_AngleArray,_QuaternionArray,_MatrixArray,_IntArray,_IntArray]
+_dmxtypes = [Element,int,float,bool,str,Binary,Time,Color,Vector2,Vector3,Vector4,Angle,Quaternion,Matrix,UInt64,UInt8,QAngle]
+_dmxtypes_array = [_ElementArray,_IntArray,_FloatArray,_BoolArray,_StrArray,_BinaryArray,_TimeArray,_ColorArray,_Vector2Array,_Vector3Array,_Vector4Array,_AngleArray,_QuaternionArray,_MatrixArray,_IntArray,_IntArray,_AngleArray]
 _dmxtypes_all = _dmxtypes + _dmxtypes_array
-_dmxtypes_str = ["element","int","float","bool","string","binary","time","color","vector2","vector3","vector4","angle","quaternion","matrix","uint64","uint8"]
+_dmxtypes_str = ["element","int","float","bool","string","binary","time","color","vector2","vector3","vector4","angle","quaternion","matrix","uint64","uint8","qangle"]
 
 attr_list_v1 = [
 	None,Element,int,float,bool,str,Binary,"ObjectID",Color,Vector2,Vector3,Vector4,Angle,Quaternion,Matrix,
@@ -860,7 +867,7 @@ def load(path = None, in_file = None, element_path = None):
 					elif type_str == 'float': return float(kv2_value)
 					elif type_str == 'bool': return bool(int(kv2_value))
 					elif type_str == 'time': return Time(kv2_value)
-					elif type_str.startswith('vector') or type_str in ['color','quaternion','angle','matrix']:
+					elif type_str.startswith('vector') or type_str in ['color','quaternion','angle','qangle','matrix']:
 						return _get_type_from_string(type_str)( [float(i) for i in kv2_value.split(" ")] )
 					elif type_str == 'binary': return Binary(binascii.unhexlify(kv2_value))
 				

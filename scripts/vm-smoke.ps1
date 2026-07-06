@@ -4,7 +4,7 @@
 # real playtest (no human in the client).
 #
 # Must run INSIDE the active console session (session 1) so the datacenter GPU
-# initializes a DX11 device — drive it via a scheduled task with an Interactive
+# initializes a DX11 device -- drive it via a scheduled task with an Interactive
 # principal, not directly over SSH (session 0 has no display head).
 param(
   [string]$Dota   = "C:\steamcmd\steamapps\common\dota 2 beta",
@@ -143,7 +143,7 @@ if (Test-Path $log) {
     $terrainFail = "Terrain modifier script error detected in console.log"
   }
   elseif ($logText -notmatch "\[E2E\]") {
-    $terrainFail = "E2E win marker missing — bots may be stuck (check river/ramp pathing)"
+    $terrainFail = "E2E win marker missing -- bots may be stuck (check river/ramp pathing)"
   }
   if ($terrainFail) { "TERRAIN FAIL: $terrainFail" | Add-Content $result }
   else { "terrain assertions passed" | Add-Content $result }

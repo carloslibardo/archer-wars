@@ -1,13 +1,85 @@
 # mapgen notes
 
-## Status: BLOCKED-ON-E1 for the real seed
+## Status: E1 LANDED — real seed committed, pipeline proven on VM
 
-Task E1 (VM `dmxconvert` export of the template map) has not landed, so this
-lane was developed in **fixture mode** per the plan: `seed/fixture.vmap.txt` is
-a minimal hand-written keyvalues2 vmap that `datamodel.py` parses cleanly.
-When `seed/seed.vmap.txt` lands, `test_genmap.py` automatically prefers it —
-re-run the test and re-verify the element/attribute findings below against the
-real export.
+`seed/seed.vmap.txt` is the real `content/maps/archer_wars.vmap` exported on
+the VM: `dmxconvert -i archer_wars.vmap -o seed.vmap.txt -oe keyvalues2`
+(binary dmx 9 / vmap 20 → keyvalues2 4 / vmap 40). Full round-trip proven
+2026-07-05: `datamodel.py` parse → mutate → write kv2 → `dmxconvert -oe
+binary` → `resourcecompiler` = **56 compiled / 0 failed** → playable vpk.
+No Hammer GUI anywhere in the loop.
+
+## Terrain schema (the real find): CDmeDotaTileGrid
+
+Dota terrain is NOT freeform mesh — it's a tile grid. Under
+`world.children[CMapDotaTileGrid]` sits an element attr `tileGridData`
+(`CDmeDotaTileGrid`) with plain arrays:
+
+| attr | size | meaning |
+|------|------|---------|
+| `gridWidth`/`gridHeight` | 64×64 | cells of 256u; grid spans −8192..8192, origin attr on the node |
+| `verticesHeight` | int[65×65=4225] | height LEVEL per vertex (seed: all 0 = flat) |
+| `verticesWater` | bool[4225] | water per vertex (seed: all false) |
+| `cellConfiguration` | int[3×4096] | uniform (2,5292,−1) in seed — leave untouched |
+| `cellsTileSet`/`cellsOrientation`/`cellsHidden` | 4096 | uniform 0/0/false |
+| `edgesPath` | bool[8320] | path edges |
+| `objects*` (8 arrays) | 66049 (257²) | decoration grid: props/plants/trees/rotation |
+
+Terrain generation = computing `verticesHeight` + `verticesWater` from
+`arena.json` radii. `terrain.py` (`paint_terrain`) does exactly this
+(plateau=2, rim=3, moat water minus ramp arcs), driven by
+`genmap.py --terrain`.
+
+## Build pipeline (proven green end-to-end, 2026-07-05)
+
+Full run, seed → terrain-painted vmap → playable vpk:
+
+```bash
+mapgen/genmap.py --seed mapgen/seed/seed.vmap.txt --out mapgen/out_terrain.vmap.txt \
+  --spawns 10 --radius 3000 --terrain
+```
+
+paints `verticesHeight` (plateau level 2, rim level 3) + `verticesWater`
+(moat minus the 5 dry ramps) from `mapgen/arena.json`, and places the
+10-spawn ring, in one pass. On the VM, `scripts/vm-buildmap.ps1` runs that
+same genmap step, then `dmxconvert` (kv2 → binary, into
+`content/maps/archer_wars.vmap`), then `resourcecompiler` →
+`game/dota_addons/archer_wars/maps/archer_wars.vpk` (last verified run:
+53 compiled / 0 failed, ~4.7MB).
+
+- **Flat-map backup**: `vm-buildmap.ps1` copies the original flat
+  `archer_wars.vmap` to `content/maps/archer_wars_flat_backup.vmap` the
+  *first* time it runs (skipped if the backup already exists). This is a
+  VM-side file only — never committed.
+- **VM prereqs**: `python3` via chocolatey (`choco install python3 -y`,
+  installed 2026-07-05); `dmxconvert.exe` / `resourcecompiler.exe` ship
+  with Dota at `game\bin\win64` — no separate install.
+- **Map-artifact convention**: compiled `.vmap`/`.vpk` stay VM-only and are
+  never committed (matches the pre-existing convention — this repo never
+  committed a compiled map). Mac playtesting of terrain requires either
+  pulling the compiled vpk from the VM (see
+  `docs/runbooks/local-mac-sync.md`) or playtesting on the VM directly.
+
+### Balance-change workflow
+
+Arena geometry lives in `src/vscripts/lib/arenaManifest.ts`, not
+`arena.json` — the JSON is a generated export, not a hand-edited source.
+
+1. Edit `ARENA` in `src/vscripts/lib/arenaManifest.ts`.
+2. `bun run test` — boundary-pin tests force a conscious update of any
+   dependent expectations.
+3. `bun run export:arena` — regenerates `mapgen/arena.json`; CI's
+   drift-guard requires the committed JSON to stay in sync with the TS
+   source.
+4. Sync the updated `mapgen/` files to the VM (see
+   `docs/runbooks/local-mac-sync.md` step 1 for the repo-sync pattern).
+5. Run `scripts/vm-buildmap.ps1` on the VM to repaint + recompile the map.
+6. Run the `aw_smoke` scheduled task to validate the new geometry in-game.
+
+## Historical: fixture mode (pre-E1)
+
+`seed/fixture.vmap.txt` is the minimal hand-written kv2 vmap this lane used
+before the real seed landed. Kept for fast parser tests.
 
 ## Element structure (fixture; mirrors documented Source-2 vmap conventions)
 
@@ -36,8 +108,9 @@ CMapRootElement                      (dm.root)
 
 - Source: Artfunkel/BlenderSourceTools `io_scene_valvesource/datamodel.py`
   (MIT, license header kept). Vendored byte-exact, BOM included.
-- `datamodel.QAngle` does **not** exist; the kv2 `"angle"` type is
-  `datamodel.Angle`. (Plan's sample code adapted accordingly.)
+- `datamodel.QAngle` was added by our 2026-07-05 patch (kv2 type `"qangle"`,
+  subclass of `Angle`) — upstream has only `Angle` (`"angle"`). Generated
+  entity angles must use `QAngle` (drift item 6 below).
 - kv2 parser requires `"id" "elementid" "<uuid>"` as the FIRST line inside
   every `{ }` block — attribute lines before `id` are silently dropped.
 - Supported write encodings: `keyvalues2` versions 1–4 (we write 4).
@@ -45,22 +118,25 @@ CMapRootElement                      (dm.root)
   `_users` from the root graph at write time, so appended elements serialize
   inline.
 
-## Known round-trip drift (re-check against the real seed in E3)
+## Round-trip drift — status after E1/E3 verification
 
-Output is NOT byte-faithful to the seed; datamodel.py normalizes on re-emit:
+Output is NOT byte-faithful to the seed, but every blocking drift is FIXED
+(datamodel.py patched 2026-07-05; dmxconvert+resourcecompiler accept output):
 
-1. **`qangle`**: real Hammer exports type entity angles as `"qangle"`, which
-   this datamodel.py does not know — `read_value` returns `None` and the
-   attribute is silently dropped. The fixture uses `"angle"` to round-trip.
-   If the real seed uses `qangle`, patch `read_value`/`_dmxtypes_str` to alias
-   `qangle` → `Angle` before trusting output.
-2. **`uint64` → `int`**: parsed `uint64` values come back as plain Python
-   `int` and re-emit as `"int"` (e.g. `referenceID`). Generated spawns use
-   `datamodel.UInt64` so they emit `"uint64"`, but pre-existing rows drift.
-3. **Float formatting**: `"0 0 256"` re-emits as `"0.0 0.0 256.0"`; `0x0`
-   re-emits as `0`.
-4. **Empty names**: `"name" "string" ""` re-emits as unquoted `"name" string`
-   (value None); the parser accepts it back, but the empty string is lost.
-
-`resourcecompiler` on the VM (Task E3) is the true schema gate; if it rejects
-the generated map, diff generated text vs seed for the drift classes above.
+1. **`qangle`** — FIXED: `QAngle(Angle)` registered as kv2 type `"qangle"`;
+   entity/sun angles (e.g. env_global_light `66 330 0`) now round-trip.
+   Fixture-era `"angle"` also still works.
+2. **None values** — FIXED: `_make_attr_str` now emits `"name" "string" ""` /
+   `"target" "element" ""`; the previous bare `"name" string` form made
+   dmxconvert abort with "Expecting attribute type".
+3. **`uint64` → `int`**: still drifts (referenceID re-emits as int) —
+   dmxconvert accepts it; harmless.
+4. **Float formatting**: `"0 0 256"` → `"0.0 0.0 256.0"` — harmless.
+5. **`$prefix_element$` thumbnail**: dropped on re-emit (asset preview JPEG,
+   ~4MB) — harmless, editor-only cosmetics.
+6. **`qangle` for generated entities** — FIXED: Source 2's kv2 parser only
+   accepts type `"qangle"` for `CMapEntity.angles`; the plain `"angle"` type
+   (an element type in this schema) makes `dmxconvert` abort with
+   "Expecting '{'" when it hits a generated spawn's angle line. `genmap.py`
+   emits `datamodel.QAngle(...)` for every generated `info_player_start_dota`
+   for this reason (see `make_spawn`).

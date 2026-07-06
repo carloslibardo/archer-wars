@@ -119,8 +119,29 @@ export class E2EBots {
         if (this.started || !e2eEnabled()) return;
         this.started = true;
         print("[E2E] harness engaged — driving bots");
+        // Perma-day: e2e runs feed recorded smokes and terrain screenshot
+        // spikes; a night-phase match captures as near-black frames.
+        Timers.CreateTimer(0, () => {
+            GameRules.SetTimeOfDay(0.5);
+            return 60;
+        });
         Timers.CreateTimer(1, () => this.assignClasses());
         Timers.CreateTimer(2, () => this.think());
+        Timers.CreateTimer(3, () => this.logTerrainProfile());
+    }
+
+    /**
+     * Positive terrain evidence for smoke logs: sample ground height along
+     * +X at the arena.json landmark radii. A flat map prints a constant
+     * height; the generated terrain map prints the plateau(320) / field(128)
+     * / moat bed(-80) / rim(600) profile. Smoke scripts grep [E2E][TERRAIN].
+     */
+    private logTerrainProfile(): void {
+        print(`[E2E][TERRAIN] map=${GetMapName()}`);
+        for (const r of [0, 700, 1400, 1700, 2200, 2800, 3400]) {
+            const h = GetGroundHeight(Vector(r, 0, 0), undefined);
+            print(`[E2E][TERRAIN] r=${r} h=${h}`);
+        }
     }
 
     /**

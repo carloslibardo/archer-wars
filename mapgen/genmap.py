@@ -25,6 +25,37 @@ def find_world(dm):
     return world
 
 
+def _find_tile_data(dm, seen=None):
+    """DFS for the CDmeDotaTileGrid data element (key 'verticesHeight').
+
+    Mirrors spike_terrain.find_tile_grid (superseded by --terrain below).
+    """
+    if seen is None:
+        seen = set()
+
+    def visit(el):
+        if id(el) in seen:
+            return None
+        seen.add(id(el))
+        for k in el.keys():
+            v = el[k]
+            tn = type(v).__name__
+            if tn == "Element":
+                if "verticesHeight" in v.keys():
+                    return v
+                r = visit(v)
+                if r is not None:
+                    return r
+            elif tn == "_ElementArray":
+                for e in list(v):
+                    r = visit(e)
+                    if r is not None:
+                        return r
+        return None
+
+    return visit(dm.root)
+
+
 def make_spawn(dm, x, y, z, index):
     ent = dm.add_element(f"aw_spawn_{index}", "CMapEntity", id=uuid.uuid4())
     # Minimal CMapEntity attribute set — copy the exact attribute names from
@@ -35,8 +66,9 @@ def make_spawn(dm, x, y, z, index):
     ent["nodeID"] = 10000 + index
     ent["referenceID"] = datamodel.UInt64(0)
     ent["origin"] = datamodel.Vector3([x, y, z])
-    # datamodel.py has no QAngle type; its kv2 "angle" class is Angle.
-    ent["angles"] = datamodel.Angle([0, (index * 36) % 360, 0])
+    # Source-2 vmap kv2 only accepts "qangle" for entity angles; plain
+    # "angle" makes dmxconvert parse it as an element type and abort.
+    ent["angles"] = datamodel.QAngle([0, (index * 36) % 360, 0])
     ent["scales"] = datamodel.Vector3([1, 1, 1])
     props = dm.add_element(f"aw_spawn_props_{index}", "EditGameClassProps", id=uuid.uuid4())
     props["classname"] = "info_player_start_dota"
@@ -50,6 +82,11 @@ def main():
     ap.add_argument("--out", required=True)
     ap.add_argument("--spawns", type=int, default=10)
     ap.add_argument("--radius", type=float, default=3000.0)
+    ap.add_argument("--terrain", action="store_true")
+    ap.add_argument(
+        "--arena",
+        default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "arena.json"),
+    )
     args = ap.parse_args()
 
     dm = datamodel.load(args.seed)
@@ -63,6 +100,24 @@ def main():
         x = args.radius * math.cos(angle)
         y = args.radius * math.sin(angle)
         children.append(make_spawn(dm, x, y, 128.0, i))
+
+    if args.terrain:
+        import json as _json
+        import terrain as _terrain
+
+        arena = _json.load(open(args.arena))
+        grid_node = next(
+            c for c in world.get("children") if c.type == "CMapDotaTileGrid"
+        )
+        data = _find_tile_data(dm)
+        gw, gh = data.get("gridWidth"), data.get("gridHeight")
+        origin = grid_node["origin"]
+        cell = 16384.0 / gw
+        counts = _terrain.paint_terrain(
+            data.get("verticesHeight"), data.get("verticesWater"),
+            arena, (origin[0], origin[1]), cell, gw, gh,
+        )
+        print(f"terrain: plateau_v={counts['plateau']} rim_v={counts['rim']} water_v={counts['water']}")
 
     dm.write(args.out, "keyvalues2", 4)
     print(f"wrote {args.out}: {args.spawns} spawns at r={args.radius}")
