@@ -270,6 +270,16 @@ export class GameMode {
 
     private StartGame(): void {
         print("Game starting!");
+        // Perma-day for ALL matches (War3 Archer Wars is a daylight arena):
+        // the day/night cycle made night rounds near-black for players
+        // (2026-07-05 playtest screenshot at 4:01 game time) and blinded the
+        // fog-honest bot perception — night vision radii are a fraction of
+        // day, so 9 bots roamed 4 minutes with 0 kills. e2e sets the same
+        // clamp for its recordings; doubling up is harmless.
+        Timers.CreateTimer(0, () => {
+            GameRules.SetTimeOfDay(0.5);
+            return 60;
+        });
         this.comeback.start();
     }
 

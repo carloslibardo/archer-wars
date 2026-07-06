@@ -246,7 +246,12 @@ export class BotAgent {
             dist(snap.selfPos, this.waypoint) < WAYPOINT_REACHED ||
             snap.now - this.waypointSetAt > WAYPOINT_TIMEOUT_SECONDS
         ) {
-            this.waypoint = vec((this.rng() * 2 - 1) * HUNT_RANGE, (this.rng() * 2 - 1) * HUNT_RANGE);
+            // Half the roams bias hard toward the arena center — the shop
+            // ring and the action live there. Pure ±HUNT_RANGE box roam left
+            // bots orbiting empty rim grass without ever meeting (9 bots,
+            // 0 kills over 4 minutes, 2026-07-05 playtest).
+            const range = this.rng() < 0.5 ? HUNT_RANGE * 0.4 : HUNT_RANGE;
+            this.waypoint = vec((this.rng() * 2 - 1) * range, (this.rng() * 2 - 1) * range);
             this.waypointSetAt = snap.now;
         }
         hero.MoveToPosition(this.groundVector(this.waypoint));

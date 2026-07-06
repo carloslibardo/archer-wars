@@ -126,3 +126,16 @@
     color: #cccccc;
     font-size: 13px;
 }
+
+/* Per-card full kit line (Q/W/E/D/F/R) — readable at pick time without any
+   hover: playtest 2026-07-05 "cannot see the skills / how it works / what
+   changes" — the blurb alone hid most of the kit. */
+.ClassSelect__Kit {
+    horizontal-align: center;
+    margin-top: 6px;
+    width: 142px;
+    color: #8f8a7d;
+    font-size: 11px;
+    text-align: center;
+    text-shadow: 0px 1px 1px black;
+}
