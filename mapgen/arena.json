@@ -26,7 +26,15 @@
   },
   "ramps": {
     "count": 5,
-    "width": 400
+    "width": 400,
+    "gradeStep": 384,
+    "shoulder": 256
+  },
+  "hillocks": {
+    "ratePct": 40,
+    "moatClearance": 256,
+    "spawnClearance": 150,
+    "rampLaneClearance": 200
   },
   "river": {
     "flow": "cw",

@@ -11,7 +11,22 @@ export const ARENA = {
   field: { z: 128 },
   moat: { inner: 1900, outer: 2500, bedZ: -80, shallowBand: 250 }, // 600 wide; outer 250 shallow, inner 350 deep
   plateau: { radius: 1400, z: 320, cliffBand: 200 },
-  ramps: { count: 5, width: 400 },
+  // gradeStep: radial span of the level-1 landing carved into the plateau edge
+  // on each ramp (1.5 tile cells of 256u) — keeps the 0→1→2 climb at ≤ 1 tile
+  // level per cell, the slope Dota tile ramps use, so GridNav can route up.
+  // shoulder: extra half-width (one 256u cell) shared by the painted lane AND
+  // the gameplay zone — heights quantize to vertices, so without it the
+  // landing pinches to a single vertex row; putting it in the manifest keeps
+  // zoneAt/arrows and the painted terrain agreeing across the whole lane.
+  ramps: { count: 5, width: 400, gradeStep: 384, shoulder: 256 },
+  // Deterministic level-1 field hillocks (mapgen decoration). moatClearance
+  // is a full 256u grid cell so no raised bank touches the waterline after
+  // vertex quantization; spawnClearance stays sub-cell on purpose — spawns
+  // are points and a walkable 1-level bump near the ring is harmless, while
+  // a 256u band here would empty the eligible ring entirely (2756..2744).
+  // ratePct is high because the clearances leave an eligible ring only about
+  // one grid cell wide — at 15% it painted a single ridge on the whole map.
+  hillocks: { ratePct: 40, moatClearance: 256, spawnClearance: 150, rampLaneClearance: 200 },
   river: { flow: "cw" as const, currentSpeed: 110 },
   slow: { shallowPct: 30 },
   projectile: { waterSpeedPct: 60 },
@@ -31,11 +46,15 @@ export function angleOf(p: Vec2): number {
   return a < 0 ? a + 2 * Math.PI : a;
 }
 
-/** True inside a ramp arc, but only across the moat band it bridges. */
+/**
+ * True inside a ramp arc across its full graded span: from just off the
+ * plateau top (r > plateau.radius), down the graded landing that replaces the
+ * cliff, across the dry moat bridge to the outer bank.
+ */
 export function isOnRamp(p: Vec2): boolean {
   const r = distFromCenter(p);
-  if (r < ARENA.moat.inner || r > ARENA.moat.outer) return false;
-  const halfAng = ARENA.ramps.width / 2 / Math.max(r, 1);
+  if (r <= ARENA.plateau.radius || r > ARENA.moat.outer) return false;
+  const halfAng = (ARENA.ramps.width / 2 + ARENA.ramps.shoulder) / Math.max(r, 1);
   const seg = (2 * Math.PI) / ARENA.ramps.count;
   const a = angleOf(p);
   for (let i = 0; i < ARENA.ramps.count; i++) {
@@ -46,9 +65,29 @@ export function isOnRamp(p: Vec2): boolean {
   return false;
 }
 
+/** Points on every ramp centerline at the given radius (bot waypoint anchors). */
+function rampRing(radius: number): { x: number; y: number }[] {
+  const pts: { x: number; y: number }[] = [];
+  for (let i = 0; i < ARENA.ramps.count; i++) {
+    const a = (2 * Math.PI * i) / ARENA.ramps.count;
+    pts.push({ x: ARENA.center[0] + radius * Math.cos(a), y: ARENA.center[1] + radius * Math.sin(a) });
+  }
+  return pts;
+}
+
+/** Outer end of each ramp: where its dry bridge meets the far moat bank. */
+export function rampEntryPoints(): { x: number; y: number }[] {
+  return rampRing(ARENA.moat.outer);
+}
+
+/** Inner end of each ramp: where its graded climb tops out on the plateau. */
+export function rampTopPoints(): { x: number; y: number }[] {
+  return rampRing(ARENA.plateau.radius);
+}
+
 export function zoneAt(p: Vec2): Zone {
   const r = distFromCenter(p);
-  if (isOnRamp(p)) return "field"; // dry passable bridge
+  if (isOnRamp(p)) return "field"; // dry passable ramp lane (graded cliff + moat bridge)
   const deepOuter = ARENA.moat.outer - ARENA.moat.shallowBand; // 2250
   if (r <= ARENA.plateau.radius) return "plateau";
   if (r <= ARENA.plateau.radius + ARENA.plateau.cliffBand) return "cliff";
