@@ -1,0 +1,119 @@
+﻿// Archer Wars — Brazilian-Portuguese localization (Steam language "brazilian").
+// Mirrors every token in addon_english.txt: pt-BR clients do not reliably fall
+// back to addon_english for custom games, so a missing file risks raw
+// #DOTA_Tooltip_* tokens in native ability tooltips. Class/ability display
+// names stay in English to match the class-select card text (hardcoded EN in
+// hud.xml); descriptions and value labels are translated.
+// NOTE: must stay UTF-8 WITH BOM — the engine encoding sniff rejects BOM-less
+// non-ASCII resource files (see commit b42545f).
+"lang"
+{
+	"Language"		"brazilian"
+	"Tokens"
+	{
+		"addon_game_name"		"Archer Wars"
+
+		// Archers (each overrides a base hero in place — loc key is the base name)
+		"npc_dota_hero_windrunner"		"Assault"
+		"npc_dota_hero_mirana"			"Sniper"
+		"npc_dota_hero_drow_ranger"		"Shadow"
+		"npc_dota_hero_clinkz"			"Demolitionist"
+		// Tier-unlock classes (design spec sec. 3)
+		"npc_dota_hero_hoodwink"		"Ranger"
+		"npc_dota_hero_medusa"			"Trapper"
+		"npc_dota_hero_sniper"			"Deadeye"
+
+		// Abilities
+		"DOTA_Tooltip_ability_archer_arrow"				"Shoot Arrow"
+		"DOTA_Tooltip_ability_archer_arrow_Description"			"Dispara uma flecha em linha reta que causa dano ao primeiro arqueiro inimigo atingido."
+		"DOTA_Tooltip_ability_archer_spread_shot"			"Spread Shot"
+		"DOTA_Tooltip_ability_archer_spread_shot_Description"		"Dispara três flechas em um cone frontal."
+		"DOTA_Tooltip_ability_archer_sniper_shot"			"Snipe"
+		"DOTA_Tooltip_ability_archer_sniper_shot_Description"		"Uma flecha de longo alcance que acelera enquanto viaja."
+		"DOTA_Tooltip_ability_archer_fade"				"Fade"
+		"DOTA_Tooltip_ability_archer_fade_Description"			"Desvanece nas sombras, ficando brevemente impossível de ser alvo."
+		"DOTA_Tooltip_ability_archer_hook"				"Hook"
+		"DOTA_Tooltip_ability_archer_hook_Description"			"Lança um gancho que puxa até você o primeiro inimigo atingido."
+		"DOTA_Tooltip_ability_archer_grapple_volley"			"Grapple Volley"
+		"DOTA_Tooltip_ability_archer_grapple_volley_Description"		"Sequência de ganchos que puxa os inimigos atingidos."
+		"DOTA_Tooltip_ability_archer_explosive_arrow"			"Explosive Arrow"
+		"DOTA_Tooltip_ability_archer_explosive_arrow_Description"	"Dispara uma flecha que planta uma carga explosiva no impacto."
+		"DOTA_Tooltip_ability_archer_detonate"				"Detonate"
+		"DOTA_Tooltip_ability_archer_detonate_Description"		"Detona todas as cargas plantadas pelas suas flechas, causando dano em área."
+		"DOTA_Tooltip_ability_archer_scout_bird"			"Summon Hawk"
+		"DOTA_Tooltip_ability_archer_scout_bird_Description"		"Invoca um falcão explorador; se ele morrer, você perde parte da sua vida máxima."
+		"DOTA_Tooltip_ability_archer_holy_arrow"			"Holy Arrow"
+		"DOTA_Tooltip_ability_archer_holy_arrow_Description"		"Uma flecha-cometa flamejante que causa dano pesado a uma distância enorme."
+		"DOTA_Tooltip_ability_archer_locate"				"Locate"
+		"DOTA_Tooltip_ability_archer_locate_Description"			"Revela uma área do mapa."
+		// Tier-class W variants (Ranger/Deadeye) — distinct ability keys, so
+		// they need their own tokens or the tooltip shows the raw token name.
+		"DOTA_Tooltip_ability_archer_spread_shot_volley"			"Volley"
+		"DOTA_Tooltip_ability_archer_spread_shot_volley_Description"	"Dispara um leque amplo de flechas em cone frontal; cada flecha causa dano reduzido."
+		"DOTA_Tooltip_ability_archer_sniper_shot_deadeye"		"Deadeye Snipe"
+		"DOTA_Tooltip_ability_archer_sniper_shot_deadeye_Description"	"Uma flecha de alcance extremo que atinge de mais de uma tela de distância."
+
+		// Ability value rows (token = DOTA_Tooltip_ability_<ability>_<AbilityValues key>;
+		// without these the native tooltip hides the numbers entirely).
+		"DOTA_Tooltip_ability_archer_arrow_damage"			"DANO:"
+		"DOTA_Tooltip_ability_archer_arrow_range"			"ALCANCE:"
+		"DOTA_Tooltip_ability_archer_arrow_speed"			"VELOCIDADE DA FLECHA:"
+		"DOTA_Tooltip_ability_archer_spread_shot_damage"		"DANO POR FLECHA:"
+		"DOTA_Tooltip_ability_archer_spread_shot_range"			"ALCANCE:"
+		"DOTA_Tooltip_ability_archer_spread_shot_speed"			"VELOCIDADE DA FLECHA:"
+		"DOTA_Tooltip_ability_archer_sniper_shot_damage"		"DANO:"
+		"DOTA_Tooltip_ability_archer_sniper_shot_range"			"ALCANCE:"
+		"DOTA_Tooltip_ability_archer_sniper_shot_speed"			"VELOCIDADE DA FLECHA:"
+		"DOTA_Tooltip_ability_archer_spread_shot_volley_damage"		"DANO POR FLECHA:"
+		"DOTA_Tooltip_ability_archer_spread_shot_volley_range"		"ALCANCE:"
+		"DOTA_Tooltip_ability_archer_spread_shot_volley_speed"		"VELOCIDADE DA FLECHA:"
+		"DOTA_Tooltip_ability_archer_sniper_shot_deadeye_damage"	"DANO:"
+		"DOTA_Tooltip_ability_archer_sniper_shot_deadeye_range"		"ALCANCE:"
+		"DOTA_Tooltip_ability_archer_sniper_shot_deadeye_speed"		"VELOCIDADE DA FLECHA:"
+		"DOTA_Tooltip_ability_archer_hook_range"			"ALCANCE:"
+		"DOTA_Tooltip_ability_archer_hook_speed"			"VELOCIDADE DO GANCHO:"
+		"DOTA_Tooltip_ability_archer_hook_pull_duration"		"DURAÇÃO DO PUXÃO:"
+		"DOTA_Tooltip_ability_archer_explosive_arrow_damage"		"DANO:"
+		"DOTA_Tooltip_ability_archer_explosive_arrow_range"		"ALCANCE:"
+		"DOTA_Tooltip_ability_archer_explosive_arrow_speed"		"VELOCIDADE DA FLECHA:"
+		"DOTA_Tooltip_ability_archer_locate_reveal_radius"		"RAIO DA REVELAÇÃO:"
+		"DOTA_Tooltip_ability_archer_locate_reveal_duration"		"DURAÇÃO DA REVELAÇÃO:"
+		"DOTA_Tooltip_ability_archer_fade_duration"			"DURAÇÃO:"
+		"DOTA_Tooltip_ability_archer_scout_bird_duration"		"DURAÇÃO:"
+		"DOTA_Tooltip_ability_archer_scout_bird_vision_radius"		"RAIO DE VISÃO:"
+		"DOTA_Tooltip_ability_archer_detonate_radius"			"RAIO DA EXPLOSÃO:"
+		"DOTA_Tooltip_ability_archer_detonate_damage"			"DANO POR CARGA:"
+		"DOTA_Tooltip_ability_archer_holy_arrow_damage"			"DANO:"
+		"DOTA_Tooltip_ability_archer_holy_arrow_radius"			"RAIO DE IMPACTO:"
+		"DOTA_Tooltip_ability_archer_holy_arrow_impact_delay"		"ATRASO DO IMPACTO:"
+		"DOTA_Tooltip_ability_archer_grapple_volley_range"		"ALCANCE:"
+		"DOTA_Tooltip_ability_archer_grapple_volley_speed"		"VELOCIDADE DO GANCHO:"
+		"DOTA_Tooltip_ability_archer_grapple_volley_pull_duration"	"DURAÇÃO DO PUXÃO:"
+
+		// Shop items (proper nouns — kept as in English)
+		"DOTA_Tooltip_ability_item_archer_ward"			"Archer Ward"
+		"DOTA_Tooltip_ability_item_astral_compass"		"Astral Compass"
+		"DOTA_Tooltip_ability_item_burst_gem"			"Burst Gem"
+		"DOTA_Tooltip_ability_item_dual_arrows"			"Dual Arrows"
+		"DOTA_Tooltip_ability_item_eagle_eye"			"Eagle Eye"
+		"DOTA_Tooltip_ability_item_elven_boots"			"Elven Boots"
+		"DOTA_Tooltip_ability_item_enchanted_boots"		"Enchanted Boots"
+		"DOTA_Tooltip_ability_item_jotnar_warbow"		"Jotnar Warbow"
+		"DOTA_Tooltip_ability_item_lifesteal_mask"		"Lifesteal Mask"
+		"DOTA_Tooltip_ability_item_mana_siphon"			"Mana Siphon"
+		"DOTA_Tooltip_ability_item_marksmans_luck"		"Marksman's Luck"
+		"DOTA_Tooltip_ability_item_phoenix_shortbow"		"Phoenix Shortbow"
+		"DOTA_Tooltip_ability_item_pull_gem"			"Pull Gem"
+		"DOTA_Tooltip_ability_item_raiju_longbow"		"Raiju Longbow"
+		"DOTA_Tooltip_ability_item_reinforced_bow"		"Reinforced Bow"
+		"DOTA_Tooltip_ability_item_sacrificial_gem"		"Sacrificial Gem"
+		"DOTA_Tooltip_ability_item_swap_gem"			"Swap Gem"
+		"DOTA_Tooltip_ability_item_vision_gem"			"Vision Gem"
+		"DOTA_Tooltip_ability_item_welling_boots"		"Welling Boots"
+		"DOTA_Tooltip_ability_item_recipe_enchanted_boots"	"Receita: Enchanted Boots"
+		"DOTA_Tooltip_ability_item_recipe_jotnar_warbow"	"Receita: Jotnar Warbow"
+		"DOTA_Tooltip_ability_item_recipe_phoenix_shortbow"	"Receita: Phoenix Shortbow"
+		"DOTA_Tooltip_ability_item_recipe_raiju_longbow"	"Receita: Raiju Longbow"
+		"DOTA_Tooltip_ability_item_recipe_welling_boots"	"Receita: Welling Boots"
+	}
+}
