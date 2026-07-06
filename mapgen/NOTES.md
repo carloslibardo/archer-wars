@@ -27,8 +27,10 @@ Dota terrain is NOT freeform mesh — it's a tile grid. Under
 
 Terrain generation = computing `verticesHeight` + `verticesWater` from
 `arena.json` radii. `terrain.py` (`paint_terrain`) does exactly this
-(plateau=2, rim=3, moat water minus ramp arcs), driven by
-`genmap.py --terrain`.
+(plateau=2, rim=3, moat water minus ramp arcs, level-1 graded landings on
+each ramp so the 0→1→2 climb never exceeds one level per 256u cell —
+GridNav's walkable tile-ramp slope — plus a deterministic sprinkle of
+level-1 field hillocks), driven by `genmap.py --terrain`.
 
 ## Build pipeline (proven green end-to-end, 2026-07-05)
 
@@ -39,9 +41,9 @@ mapgen/genmap.py --seed mapgen/seed/seed.vmap.txt --out mapgen/out_terrain.vmap.
   --spawns 10 --radius 3000 --terrain
 ```
 
-paints `verticesHeight` (plateau level 2, rim level 3) + `verticesWater`
-(moat minus the 5 dry ramps) from `mapgen/arena.json`, and places the
-10-spawn ring, in one pass. On the VM, `scripts/vm-buildmap.ps1` runs that
+paints `verticesHeight` (plateau level 2, rim level 3, graded ramp
+landings, field hillocks) + `verticesWater` (moat minus the 5 dry ramps)
+from `mapgen/arena.json`, and places the 10-spawn ring, in one pass. On the VM, `scripts/vm-buildmap.ps1` runs that
 same genmap step, then `dmxconvert` (kv2 → binary, into
 `content/maps/archer_wars.vmap`), then `resourcecompiler` →
 `game/dota_addons/archer_wars/maps/archer_wars.vpk` (last verified run:

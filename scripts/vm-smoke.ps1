@@ -162,6 +162,15 @@ if (Test-Path $log) {
     elseif (($hs[0] - $hs[2800]) -lt 64) {
       $terrainFail = "map renders FLAT: plateau h=$($hs[0]) vs field h=$($hs[2800]) -- terrain not painted/compiled"
     }
+    # Traversability: the e2e harness asks GridNav for a spawn-ring -> center
+    # path. Geometry can be present yet unclimbable (cliffs ungraded), which is
+    # invisible to the height probe above -- this line is the walkability proof.
+    elseif ($logText -match "\[E2E\]\[TERRAIN\] path field->center = false") {
+      $terrainFail = "GridNav cannot path spawn ring -> plateau center -- ramps not traversable"
+    }
+    elseif ($logText -notmatch "\[E2E\]\[TERRAIN\] path field->center = true") {
+      $terrainFail = "path field->center probe line missing from console.log (e2e harness too old?)"
+    }
     elseif ($logText -notmatch "zone effects enabled") {
       $terrainFail = "terrain zones did not engage despite geometry (gate regression)"
     }

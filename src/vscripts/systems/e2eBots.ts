@@ -26,6 +26,7 @@
  *   archer_wars_fill_bots  1 (default) to fill empty slots with bots in real
  *                          matches; 0 disables
  */
+import { ARENA } from "../lib/arenaManifest";
 import { heroForPlayer } from "../lib/heroResolve";
 import { pickAvailable } from "../lib/pickAvailable";
 import { ClassSelect } from "./classSelect";
@@ -142,6 +143,15 @@ export class E2EBots {
             const h = GetGroundHeight(Vector(r, 0, 0), undefined);
             print(`[E2E][TERRAIN] r=${r} h=${h}`);
         }
+        // Traversability proof: GridNav must route from the spawn ring across
+        // the moat bridge and up the graded ramp onto the plateau. A painted
+        // map whose ramps only clear water (heights still 0→2 in one cell)
+        // fails this — exactly the "shop unreachable" playtest regression.
+        const canPath = GridNav.CanFindPath(
+            Vector(ARENA.spawnRadius, 0, 0),
+            Vector(ARENA.center[0], ARENA.center[1], 0),
+        );
+        print(`[E2E][TERRAIN] path field->center = ${canPath}`);
     }
 
     /**

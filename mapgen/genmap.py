@@ -117,7 +117,10 @@ def main():
             data.get("verticesHeight"), data.get("verticesWater"),
             arena, (origin[0], origin[1]), cell, gw, gh,
         )
-        print(f"terrain: plateau_v={counts['plateau']} rim_v={counts['rim']} water_v={counts['water']}")
+        print(
+            f"terrain: plateau_v={counts['plateau']} rim_v={counts['rim']} "
+            f"water_v={counts['water']} hillocks={counts['hillocks']}"
+        )
 
     dm.write(args.out, "keyvalues2", 4)
     print(f"wrote {args.out}: {args.spawns} spawns at r={args.radius}")
