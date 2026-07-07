@@ -52,3 +52,65 @@ def test_terrain_flag_paints_grid(tmp_path):
     # the 5 gate corridors are carved out of the band
     assert max(heights) == 3 and heights.count(2) > 20
     assert sum(1 for b in water if b) > 50
+
+
+def _find_named(dm, name):
+    """DFS for an element whose datamodel name == name."""
+    seen = set()
+
+    def visit(el):
+        if id(el) in seen:
+            return None
+        seen.add(id(el))
+        if getattr(el, "name", None) == name:
+            return el
+        for k in el.keys():
+            v = el[k]
+            tn = type(v).__name__
+            if tn == "Element":
+                r = visit(v)
+                if r is not None:
+                    return r
+            elif tn == "_ElementArray":
+                for e in list(v):
+                    r = visit(e)
+                    if r is not None:
+                        return r
+        return None
+
+    return visit(dm.root)
+
+
+def test_mesh_arena_dressing(tmp_path):
+    """--mesh arena adds tree entities, a UV-mapped water quad, and brightens
+    the seed's stock lighting rig."""
+    seed = _seed_path()
+    if "seed.vmap.txt" not in seed:
+        pytest.skip("real seed required")
+    out = tmp_path / "out.vmap.txt"
+    subprocess.run(
+        [sys.executable, GENMAP, "--seed", seed, "--out", str(out),
+         "--spawns", "10", "--radius", "3000", "--mesh", "arena"],
+        check=True, cwd=MAPGEN_DIR,
+    )
+    text = out.read_text(encoding="utf-8")
+
+    # Trees: a forest belt of real dota trees with valid shipped models.
+    assert text.count('"ent_dota_tree"') > 20
+    assert "models/props_tree/tree_oak_00.vmdl" in text
+
+    # Lighting brightened: fog-of-war darkness pulled back from the seed's 2.7,
+    # fog pushed out from ~1000/1250 to 3000. kv2 string attrs write as
+    # "key" "string" "value".
+    assert '"fow_darkess_day" "string" "1.0"' in text
+    assert '"fogstart" "string" "3000"' in text
+    assert '"2.700000"' not in text  # every gloomy fow value overridden
+
+    # Water quad exists AND carries a non-empty texcoord (UV) stream.
+    import datamodel
+    dm = datamodel.load(str(out))
+    water = _find_named(dm, "aw_water")
+    assert water is not None, "aw_water mesh missing"
+    streams = list(water["meshData"]["faceVertexData"]["streams"])
+    uv = [s for s in streams if s["semanticName"] == "texcoord"]
+    assert uv and len(list(uv[0]["data"])) > 0, "water quad has no UVs"

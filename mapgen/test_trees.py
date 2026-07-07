@@ -1,0 +1,63 @@
+"""Placement-rule tests for trees.place_trees — deterministic dressing that
+must honour every exclusion (shop, moat, ramp lanes, rim) by construction."""
+import json
+import math
+import os
+
+from trees import SHOP_CLEAR, TREE_MODELS, in_lane, place_trees
+
+ARENA = json.load(open(os.path.join(os.path.dirname(__file__), "arena.json")))
+
+
+def _r(t):
+    return math.hypot(t["x"], t["y"])
+
+
+def test_deterministic():
+    # Fixed seed, no random module -> byte-for-byte identical every call.
+    assert place_trees(ARENA) == place_trees(ARENA)
+
+
+def test_nonempty_and_models_valid():
+    ts = place_trees(ARENA)
+    assert len(ts) > 20, f"expected a forest belt, got {len(ts)} trees"
+    assert all(t["model"] in TREE_MODELS for t in ts)
+    assert all(0 <= t["yaw"] < 360 for t in ts)
+
+
+def test_shop_keepout():
+    for t in place_trees(ARENA):
+        assert _r(t) >= SHOP_CLEAR, f"tree inside shop keep-out at r={_r(t):.0f}"
+
+
+def test_never_in_the_moat():
+    m = ARENA["moat"]
+    for t in place_trees(ARENA):
+        r = _r(t)
+        assert not (m["inner"] <= r <= m["outer"]), f"tree in moat ring r={r:.0f}"
+
+
+def test_ramp_lane_corridors_clear():
+    for t in place_trees(ARENA):
+        r = _r(t)
+        assert not in_lane(t["x"], t["y"], ARENA, r), (
+            f"tree blocks a ramp lane at ({t['x']:.0f},{t['y']:.0f})"
+        )
+
+
+def test_bands_only_plateau_edge_or_field_belt():
+    plateau = ARENA["plateau"]["radius"]
+    belt_in = ARENA["moat"]["outer"]
+    belt_out = ARENA["rim"]["inner"]
+    for t in place_trees(ARENA):
+        r = _r(t)
+        on_plateau = r < plateau
+        in_belt = belt_in < r < belt_out
+        assert on_plateau or in_belt, f"tree out of band at r={r:.0f}"
+
+
+def test_both_bands_populated():
+    ts = place_trees(ARENA)
+    tags = {t["tag"] for t in ts}
+    assert 0 in tags, "field forest belt empty"
+    assert 1 in tags, "plateau-edge ring empty"

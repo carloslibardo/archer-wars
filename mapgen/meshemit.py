@@ -37,8 +37,16 @@ def _data_array(dm, name, size, streams):
     return a
 
 
-def emit_mesh(dm, mesh, material, node_id, name="aw_ground"):
-    """mesh = meshgen.build_quad_grid(...) result. Returns a CMapMesh element."""
+def emit_mesh(dm, mesh, material, node_id, name="aw_ground",
+              tint_color=(255, 255, 255, 255), emissive_boost=1.0):
+    """mesh = meshgen.build_quad_grid(...) result. Returns a CMapMesh element.
+
+    tint_color multiplies the material (default white = untouched);
+    emissive_boost
+    scales the material's self-illumination. Both default to the ground's
+    original values so existing callers are unaffected — the water plane raises
+    them so it reads as bright water instead of dark riverbed rock.
+    """
     nh = mesh["numHalfEdges"]
     nf = mesh["numFaces"]
     ne = nh // 2
@@ -122,11 +130,11 @@ def emit_mesh(dm, mesh, material, node_id, name="aw_ground"):
     node["bakelighting"] = True
     node["renderToCubemaps"] = True
     node["emissiveLightingEnabled"] = True
-    node["emissiveLightingBoost"] = 1.0
+    node["emissiveLightingBoost"] = emissive_boost
     node["disableShadows"] = 0
     node["lightingDummy"] = False
     node["smoothingAngle"] = 40.0
-    node["tintColor"] = datamodel.Color([255, 255, 255, 255])
+    node["tintColor"] = datamodel.Color(list(tint_color))
     node["renderAmt"] = 255
     node["physicsType"] = "default"
     node["physicsGroup"] = ""

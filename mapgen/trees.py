@@ -1,0 +1,141 @@
+"""Deterministic dota-tree dressing for the mesh arena.
+
+Pure geometry over arena.json — no datamodel import, so it unit-tests on any
+machine (mirrors terrain.py / meshgen.py). Returns a list of placement dicts
+``{"x", "y", "model", "yaw", "tag"}`` that genmap.py emits as ``ent_dota_tree``
+CMapEntity nodes (real dota trees: collision, block fog-of-war, destructible).
+
+Placement is fully deterministic — a spatial hash seeded by a fixed constant,
+no ``random`` module — so mapgen output stays byte-for-byte reproducible.
+
+Exclusions (every constant from arena.json):
+  - shop keep-out: r < SHOP_CLEAR of the central shop
+  - moat + banks: the belt starts OUTSIDE moat.outer, the plateau ring sits
+    INSIDE moat.inner, so no tree ever lands in the moat ring
+  - ramp lane corridors: a (width/2 + shoulder + rampLaneClearance) arc around
+    each of the `count` evenly-spaced lane centerlines (0, 2pi/n, ...). That
+    half-corridor (≈656u) is ≥ width+shoulder, so gate approaches stay clear
+  - rim wall + beyond: the belt ends INSIDE rim.inner
+
+Bands seeded:
+  - field forest belt: moat.outer .. rim.inner (the main tree belt)
+  - plateau-edge ring: a sparse ring just inside the plateau lip (high-ground
+    cover), off the gate corridors
+"""
+import math
+
+# Keep-out radius around the central shop (r < 600 of center per the map spec).
+SHOP_CLEAR = 600.0
+
+# Verified-shipping dota tree models (real pak01 assets):
+#   tree_oak_00 — the engine's default temp-tree model (octarine TempTree) and
+#     present in dota's precache.txt.
+#   mango_tree  — also in dota's precache.txt; gives the belt visual variety.
+# ent_dota_tree has no FGD default model, so an explicit path is required.
+TREE_MODELS = (
+    "models/props_tree/tree_oak_00.vmdl",
+    "models/props_tree/mango_tree.vmdl",
+)
+
+
+def _hash(a, b):
+    """Deterministic 32-bit spatial hash (murmur-style finalizer, pure
+    arithmetic — no random-module state, so output is reproducible)."""
+    h = ((int(a) * 73856093) ^ (int(b) * 19349663)) & 0xFFFFFFFF
+    h ^= h >> 13
+    h = (h * 0x5BD1E995) & 0xFFFFFFFF
+    h ^= h >> 15
+    return h & 0xFFFFFFFF
+
+
+def _lane_half(arena):
+    """Half-width (in units, measured along the arc) of a cleared ramp lane
+    corridor: the manifest lane half-width plus the hillock lane clearance —
+    ≥ width+shoulder so trees never crowd a gate approach."""
+    r = arena["ramps"]
+    clr = arena.get("hillocks", {}).get("rampLaneClearance", 200)
+    return r["width"] / 2 + r["shoulder"] + clr
+
+
+def in_lane(x, y, arena, r):
+    """True when (x, y) at radius r falls inside any ramp lane corridor."""
+    if r <= 0:
+        return True
+    ang = math.atan2(y, x) % (2 * math.pi)
+    n = arena["ramps"]["count"]
+    seg = 2 * math.pi / n
+    half = _lane_half(arena) / r  # half-width in radians at this radius
+    for i in range(n):
+        d = abs((ang - i * seg + math.pi) % (2 * math.pi) - math.pi)
+        if d <= half:
+            return True
+    return False
+
+
+def _ring_band(arena, r_in, r_out, spacing, rate, ring_step, seed, tag):
+    """Scatter trees across concentric rings from r_in..r_out.
+
+    Each ring carries angular slots ~`spacing` units apart; a per-slot hash
+    keeps ~`rate` of them and applies deterministic sub-slot jitter so the belt
+    reads organic, not gridded. Shop keep-out and lane corridors are filtered
+    out here so callers get a ready-to-emit list.
+    """
+    out = []
+    if r_out <= r_in:
+        return out
+    n_rings = max(1, int((r_out - r_in) / ring_step) + 1)
+    for ri in range(n_rings):
+        r0 = r_in if n_rings == 1 else r_in + (r_out - r_in) * ri / (n_rings - 1)
+        slots = max(4, int(2 * math.pi * r0 / spacing))
+        for si in range(slots):
+            h = _hash(seed * 2654435761 ^ (tag * 40503), ri * 131071 + si)
+            if (h & 0xFFFF) / 0xFFFF >= rate:
+                continue
+            ang = 2 * math.pi * si / slots
+            # Deterministic jitter from spare hash bytes: ±0.3 slot in angle,
+            # ±0.25 step in radius.
+            jt = (((h >> 16) & 0xFF) / 255.0 - 0.5) * 0.6
+            jr = (((h >> 24) & 0xFF) / 255.0 - 0.5) * 0.5
+            ang += jt * (2 * math.pi / slots)
+            r = r0 + jr * ring_step
+            x = r * math.cos(ang)
+            y = r * math.sin(ang)
+            rr = math.hypot(x, y)
+            if rr < SHOP_CLEAR:
+                continue
+            if in_lane(x, y, arena, rr):
+                continue
+            out.append({
+                "x": x,
+                "y": y,
+                "model": TREE_MODELS[h % len(TREE_MODELS)],
+                "yaw": (h >> 8) % 360,
+                "tag": tag,
+            })
+    return out
+
+
+def place_trees(arena, seed=1337):
+    """Return deterministic ent_dota_tree placements for the mesh arena.
+
+    seed is a fixed constant (not wall-clock/random) — same arena.json in,
+    same tree list out, every run.
+    """
+    trees = []
+    # Field forest belt between the moat's outer bank and the rim wall. The
+    # ±jitter is bounded so no tree crosses moat.outer or rim.inner.
+    belt_in = arena["moat"]["outer"] + 120.0
+    belt_out = arena["rim"]["inner"] - 120.0
+    trees += _ring_band(
+        arena, belt_in, belt_out,
+        spacing=260.0, rate=0.72, ring_step=170.0, seed=seed, tag=0,
+    )
+    # Plateau-edge grove just inside the lip — high-ground cover. At this small
+    # radius the five 656u lane corridors eat most of the circumference, so use
+    # three dense rings to still land several trees in the narrow clear arcs.
+    plat = arena["plateau"]["radius"]
+    trees += _ring_band(
+        arena, plat - 220.0, plat - 60.0,
+        spacing=200.0, rate=0.8, ring_step=80.0, seed=seed + 7, tag=1,
+    )
+    return trees

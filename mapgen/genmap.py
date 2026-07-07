@@ -56,6 +56,93 @@ def _find_tile_data(dm, seen=None):
     return visit(dm.root)
 
 
+# Seed lighting brightening (task: map reads dark/murky-teal, fog too heavy).
+# The real seed carries a stock dota day/night rig (ent_dota_lightinfo +
+# env_fog_controller + env_global_light + env_tonemap_controller) that genmap
+# preserves untouched. Its defaults are gloomy: fog-of-war darkness 2.7 with a
+# near-black teal fow tint, and fog that starts at ~1000-1250u — inside a
+# compact ~3400u-radius arena the whole field washes out. We rewrite only the
+# darkness-driving keys in place, so the fix is reproducible through the VM
+# rebuild (values are dota-typical readable daylight; classname-keyed so it is
+# robust to node ordering).
+LIGHT_OVERRIDES = {
+    "ent_dota_lightinfo": {
+        "fow_darkess_day": "1.0",
+        "fow_darkess_night": "1.0",
+        "fow_color_day": "0.6 0.75 0.9",
+        "fow_color_night": "0.6 0.75 0.9",
+        "fog_start_day": "3000",
+        "fog_start_night": "3000",
+        "fog_end_day": "9000",
+        "fog_end_night": "9000",
+        "color_day": "255 240 220 0",
+        "color_night": "255 240 220 0",
+        "ambient_scale_day": "2.0",
+        "ambient_scale_night": "2.0",
+    },
+    "env_fog_controller": {
+        "fogstart": "3000",
+        "fogend": "9000",
+        "fogmaxdensity": "0.35",
+        "fogcolor": "205 228 245 255",
+    },
+    "env_global_light": {
+        "color": "255 240 220 0",
+        "fow_darkness": "1.0",
+    },
+    "env_tonemap_controller": {
+        "MinExposure": "0.5",
+    },
+}
+
+
+def apply_light_overrides(dm):
+    """Rewrite the seed's darkness-driving lighting keys in place (see
+    LIGHT_OVERRIDES). Returns {classname: count} for logging/assertions."""
+    applied = {}
+    seen = set()
+
+    def visit(el):
+        if id(el) in seen:
+            return
+        seen.add(id(el))
+        for k in el.keys():
+            v = el[k]
+            tn = type(v).__name__
+            if tn == "Element":
+                if k == "entity_properties" and "classname" in v.keys():
+                    ov = LIGHT_OVERRIDES.get(v["classname"])
+                    if ov:
+                        for key, val in ov.items():
+                            v[key] = val
+                        applied[v["classname"]] = applied.get(v["classname"], 0) + 1
+                else:
+                    visit(v)
+            elif tn == "_ElementArray":
+                for e in list(v):
+                    visit(e)
+
+    visit(dm.root)
+    return applied
+
+
+def make_tree(dm, x, y, z, index, model, yaw):
+    """A real dota tree (ent_dota_tree: collision, blocks fog-of-war,
+    destructible). Attribute set mirrors make_spawn (proven to compile) plus
+    the required Studiomodel 'model' key — ent_dota_tree has no FGD default."""
+    ent = dm.add_element(f"aw_tree_{index}", "CMapEntity", id=uuid.uuid4())
+    ent["nodeID"] = 30000 + index
+    ent["referenceID"] = datamodel.UInt64(0)
+    ent["origin"] = datamodel.Vector3([x, y, z])
+    ent["angles"] = datamodel.QAngle([0, yaw, 0])
+    ent["scales"] = datamodel.Vector3([1, 1, 1])
+    props = dm.add_element(f"aw_tree_props_{index}", "EditGameClassProps", id=uuid.uuid4())
+    props["classname"] = "ent_dota_tree"
+    props["model"] = model
+    ent["entity_properties"] = props
+    return ent
+
+
 def make_spawn(dm, x, y, z, index):
     ent = dm.add_element(f"aw_spawn_{index}", "CMapEntity", id=uuid.uuid4())
     # Minimal CMapEntity attribute set — copy the exact attribute names from
@@ -158,22 +245,49 @@ def main():
         )
 
         if args.mesh == "arena":
-            # Water plane over the moat: one quad at waterZ spanning the moat
+            # Water plane over the moat: a quad grid at waterZ spanning the moat
             # extent. Terrain occludes it everywhere the ground is above the
             # waterline (plateau 384, field 128, bridges 128), so it only shows
             # in the moat bed/banks below waterZ — same trick as dota's river.
+            # It IS rendering (same mesh path as the ground, which renders) but
+            # river001 is a riverbed BLEND material, so under the moat ring's
+            # heavy fog/fog-of-war it read as "dark rock". We (a) tessellate it
+            # into a real surface (not one giant quad) so the shader/UVs
+            # interpolate, and (b) give the node a cool blue tint + emissive
+            # boost so it reads as bright water even in shadow. waterZ stays 96
+            # (gameplay contract). The lighting fix below lifts the moat too.
             water_z = float(arena["moat"]["waterZ"])
             span = 2 * (float(arena["moat"]["outer"]) + 128.0)
+            sub = 8  # tessellation: 8x8 quads instead of one 5256u face
             water = meshgen.build_quad_grid(
-                1, 1, span, (-span / 2, -span / 2), lambda x, y: water_z
+                sub, sub, span / sub, (-span / 2, -span / 2),
+                lambda x, y: water_z,
             )
             children.append(
                 meshemit.emit_mesh(
                     dm, water, "materials/blends/river001.vmat",
                     node_id=20001, name="aw_water",
+                    tint_color=(200, 228, 255, 255), emissive_boost=1.4,
                 )
             )
-            print(f"water plane: z={water_z} span={span}")
+            print(f"water plane: z={water_z} span={span} subdiv={sub}")
+
+            # Brighten the stock dota lighting rig the seed carries (fog too
+            # heavy, fog-of-war too dark) so the field is readable + dynamic.
+            applied = apply_light_overrides(dm)
+            print(f"lighting: brightened {applied}")
+
+            # Scatter real dota trees for dressing (deterministic; clears the
+            # shop, moat, ramp lanes, and rim per trees.place_trees).
+            import trees as _trees
+
+            placements = _trees.place_trees(arena)
+            for i, t in enumerate(placements):
+                z = height_fn(t["x"], t["y"])
+                children.append(
+                    make_tree(dm, t["x"], t["y"], z, i, t["model"], t["yaw"])
+                )
+            print(f"trees: placed {len(placements)}")
 
     dm.write(args.out, "keyvalues2", 4)
     print(f"wrote {args.out}: {args.spawns} spawns at r={args.radius}")
