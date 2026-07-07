@@ -6,21 +6,30 @@
  */
 export const ARENA = {
   center: [0, 0] as const,
-  spawnRadius: 3000,
+  spawnRadius: 3800,
   // rim wall: 128 -> 600 over 200u (~67°) — GridNav blocks slopes over ~45°
-  rim: { inner: 3200, outer: 3400, z: 600, blocking: true },
+  rim: { inner: 4300, outer: 4500, z: 600, blocking: true },
   field: { z: 128 },
   // Moat is a real graded ditch: banks 128 <-> 40 over 150u (~30°, WALKS —
   // the river is wadeable everywhere), flat bed at 40 between the banks.
   // waterZ is the render-only water plane; "in water" = ground below it.
-  moat: { inner: 1900, bankInEnd: 2050, bankOutStart: 2350, outer: 2500, bedZ: 40, waterZ: 96 },
+  moat: { inner: 2400, bankInEnd: 2550, bankOutStart: 2850, outer: 3000, bedZ: 40, waterZ: 96 },
   // The center is a REAL raised plateau (mesh terrain, spike proven in-engine
   // 2026-07-06): GridNav is rasterized from mesh collision, so slopes under
   // ~45° walk and steeper block — no ramp tile pieces needed. Off-ramp the
   // flat top overhangs to topFlatEnd, then drops 384->128 by cliffDropEnd
   // (~53°, BLOCKS). On-ramp lanes grade 384->128 from radius to rampEnd
   // (~34°, WALKS).
-  plateau: { radius: 1400, z: 384, topFlatEnd: 1464, cliffDropEnd: 1656, rampEnd: 1784 },
+  plateau: { radius: 1600, z: 384, topFlatEnd: 1664, cliffDropEnd: 1856, rampEnd: 1984 },
+  // Field mountains ("montanhas", map-v2 playtest ask jul07): 5 flat-top
+  // mounts out in the field ring, one per ramp segment at angle seg*i + 18°
+  // — offset so no mount touches a ramp lane (>= 7.3° half-angle at r=3600)
+  // or a spawn point (spawns sit at multiples of 36°; nearest mount center
+  // is 18° = ~1130u of arc away, past the 570u base). Sides grade z ->
+  // field.z over baseRadius - topRadius = 320u (~39°, WALKS) so every mount
+  // is a climbable high-ground perch. Mount 2 (angle 162°) carries the
+  // second shop on its top (see shopPoints()).
+  mounts: { ringRadius: 3600, topRadius: 250, baseRadius: 570, z: 384, angleOffsetDeg: 18 },
   // shoulder: extra half-width shared by the graded lane AND the gameplay
   // zone so zoneAt/arrows and the generated mesh agree across the whole lane.
   ramps: { count: 5, width: 400, shoulder: 256 },
@@ -58,7 +67,9 @@ export function angleOf(p: Vec2): number {
  */
 export function isOnRamp(p: Vec2): boolean {
   const r = distFromCenter(p);
-  if (r <= ARENA.plateau.radius || r > ARENA.moat.outer) return false;
+  // 1e-6 slack: rampEntryPoints() sits exactly ON moat.outer, and cos/sin
+  // rounding can land it a hair outside (3000.0000000005 at 3000).
+  if (r <= ARENA.plateau.radius || r > ARENA.moat.outer + 1e-6) return false;
   const halfAng = (ARENA.ramps.width / 2 + ARENA.ramps.shoulder) / Math.max(r, 1);
   const seg = (2 * Math.PI) / ARENA.ramps.count;
   const a = angleOf(p);
@@ -90,6 +101,42 @@ export function rampTopPoints(): { x: number; y: number }[] {
   return rampRing(ARENA.plateau.radius);
 }
 
+/** Flat-top centers of the 5 field mounts (see ARENA.mounts for placement). */
+export function mountCenters(): { x: number; y: number }[] {
+  const pts: { x: number; y: number }[] = [];
+  const seg = (2 * Math.PI) / ARENA.ramps.count;
+  const offset = (ARENA.mounts.angleOffsetDeg * Math.PI) / 180;
+  for (let i = 0; i < ARENA.ramps.count; i++) {
+    const a = seg * i + offset;
+    pts.push({
+      x: ARENA.center[0] + ARENA.mounts.ringRadius * Math.cos(a),
+      y: ARENA.center[1] + ARENA.mounts.ringRadius * Math.sin(a),
+    });
+  }
+  return pts;
+}
+
+/**
+ * The 2 shop locations (map-v2): the plateau-center ambush-bait shop plus a
+ * second shop on mount 2's flat top (the far-west perch). Derived, never
+ * hand-typed, so mesh + gameplay + UI can't disagree about where shops are.
+ */
+export function shopPoints(): Vec2[] {
+  const west = mountCenters()[2];
+  return [ARENA.center, [west.x, west.y]];
+}
+
+/** Mount surface height at p, or undefined when p is off every mount. */
+export function mountHeightAt(p: Vec2): number | undefined {
+  const { topRadius, baseRadius, z } = ARENA.mounts;
+  for (const c of mountCenters()) {
+    const d = Math.sqrt((p[0] - c.x) ** 2 + (p[1] - c.y) ** 2);
+    if (d <= topRadius) return z;
+    if (d < baseRadius) return lerp(z, ARENA.field.z, (d - topRadius) / (baseRadius - topRadius));
+  }
+  return undefined;
+}
+
 function lerp(a: number, b: number, t: number): number {
   const c = t < 0 ? 0 : t > 1 ? 1 : t;
   return a + (b - a) * c;
@@ -119,7 +166,10 @@ export function heightAt(p: Vec2): number {
     if (r < moat.bankOutStart) return moat.bedZ;
     return lerp(moat.bedZ, field.z, (r - moat.bankOutStart) / (moat.outer - moat.bankOutStart));
   }
-  if (r < rim.inner) return field.z;
+  if (r < rim.inner) {
+    // Outer field ring hosts the 5 mounts; everywhere else stays flat field.
+    return mountHeightAt(p) ?? field.z;
+  }
   if (r <= rim.outer) return lerp(field.z, rim.z, (r - rim.inner) / (rim.outer - rim.inner));
   return rim.z;
 }

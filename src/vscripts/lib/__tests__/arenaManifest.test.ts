@@ -13,24 +13,24 @@ describe("arena geometry", () => {
 
   it("classifies concentric zones by radius", () => {
     expect(zoneAt([0, 0])).toBe("plateau");          // center
-    expect(zoneAt(atOff(1500))).toBe("cliff");       // overhang + drop band (off-ramp)
-    expect(zoneAt([1500, 0])).toBe("field");         // graded ramp lane replaces the cliff on-ramp
-    expect(zoneAt([1850, 0])).toBe("field");         // inner field ring 1784..1900
-    expect(zoneAt(atOff(2100))).toBe("deep");        // moat bed (ground at bedZ)
-    expect(zoneAt(atOff(2400))).toBe("shallow");     // outer bank below the waterline
-    expect(zoneAt([3000, 0])).toBe("field");         // spawn ring, outer field
-    expect(zoneAt([3300, 0])).toBe("rim");           // rim wall slope
+    expect(zoneAt(atOff(1700))).toBe("cliff");       // overhang + drop band (off-ramp)
+    expect(zoneAt([1700, 0])).toBe("field");         // graded ramp lane replaces the cliff on-ramp
+    expect(zoneAt([2200, 0])).toBe("field");         // inner field ring 1984..2400
+    expect(zoneAt(atOff(2700))).toBe("deep");        // moat bed (ground at bedZ)
+    expect(zoneAt(atOff(2900))).toBe("shallow");     // outer bank below the waterline
+    expect(zoneAt([3800, 0])).toBe("field");         // spawn ring, outer field
+    expect(zoneAt([4400, 0])).toBe("rim");           // rim wall slope
   });
 
   it("makes ramp arcs dry passable field across the moat/cliff band", () => {
     // ramp 0 is centered at angle 0 → point on +x axis inside the moat band
-    expect(isOnRamp([2100, 0])).toBe(true);
-    expect(zoneAt([2100, 0])).toBe("field");         // dry bridge overrides 'deep'
+    expect(isOnRamp([2600, 0])).toBe(true);
+    expect(zoneAt([2600, 0])).toBe("field");         // dry bridge overrides 'deep'
     // graded span: the ramp starts just off the plateau lip
-    expect(isOnRamp([1500, 0])).toBe(true);          // graded lane
-    expect(isOnRamp([1400, 0])).toBe(false);         // r == plateau.radius stays plateau
+    expect(isOnRamp([1700, 0])).toBe(true);          // graded lane
+    expect(isOnRamp([1600, 0])).toBe(false);         // r == plateau.radius stays plateau
     // a point far from any ramp center stays water
-    const p: [number, number] = [2100 * Math.cos(off), 2100 * Math.sin(off)];
+    const p: [number, number] = [2700 * Math.cos(off), 2700 * Math.sin(off)];
     expect(isOnRamp(p)).toBe(false);
     expect(zoneAt(p)).toBe("deep");
   });
@@ -53,17 +53,20 @@ describe("arena geometry", () => {
 
   it("heightAt mirrors the mesh profile band-for-band", () => {
     expect(heightAt([0, 0])).toBe(ARENA.plateau.z);                 // 384 raised top
-    expect(heightAt(atOff(1460))).toBe(ARENA.plateau.z);            // flat overhang
-    expect(heightAt(atOff(1560))).toBeCloseTo(256, 0);              // mid cliff drop (terrainZones probe)
-    expect(heightAt(atOff(1750))).toBe(ARENA.field.z);              // inner field (off-ramp)
+    expect(heightAt(atOff(1660))).toBe(ARENA.plateau.z);            // flat overhang
+    expect(heightAt(atOff(1760))).toBeCloseTo(256, 0);              // mid cliff drop (terrainZones probe)
+    expect(heightAt(atOff(2100))).toBe(ARENA.field.z);              // inner field (off-ramp)
     // on-ramp: monotonic straight grade plateau lip -> field
-    expect(heightAt([1400, 0])).toBe(ARENA.plateau.z);
-    expect(heightAt([1592, 0])).toBe(256);                          // lane midpoint (axis-exact radius)
-    expect(heightAt([1784, 0])).toBe(ARENA.field.z);
-    expect(heightAt([2200, 0])).toBe(ARENA.field.z);                // dry bridge
-    expect(heightAt(atOff(2200))).toBe(ARENA.moat.bedZ);            // moat bed
-    expect(heightAt(atOff(3300))).toBeCloseTo(364, 0);              // mid rim wall
-    expect(heightAt(atOff(3500))).toBe(ARENA.rim.z);                // beyond the wall
+    expect(heightAt([1600, 0])).toBe(ARENA.plateau.z);
+    expect(heightAt([1792, 0])).toBe(256);                          // lane midpoint (axis-exact radius)
+    expect(heightAt([1984, 0])).toBe(ARENA.field.z);
+    expect(heightAt([2700, 0])).toBe(ARENA.field.z);                // dry bridge
+    expect(heightAt(atOff(2700))).toBe(ARENA.moat.bedZ);            // moat bed
+    // field mounts: flat 384 top at each mount center, graded side, clear field between
+    expect(heightAt([3423.8, 1112.5])).toBe(ARENA.mounts.z);        // mount 0 top (angle 18)
+    expect(heightAt([3800, 0])).toBe(ARENA.field.z);                // spawn point clear of mounts
+    expect(heightAt(atOff(4400))).toBeCloseTo(364, 0);              // mid rim wall
+    expect(heightAt(atOff(4600))).toBe(ARENA.rim.z);                // beyond the wall
   });
 
   it("angleOf returns 0..2π", () => {
@@ -81,19 +84,19 @@ describe("river flow", () => {
   const atOff = (r: number): [number, number] => [r * Math.cos(off), r * Math.sin(off)];
 
   it("pushes tangentially (clockwise) at current speed, only in water", () => {
-    expect(currentVectorAt([1850, 0])).toEqual([0, 0]);              // inner field ring: no flow
-    expect(currentVectorAt([2100, 0])).toEqual([0, 0]); // on ramp 0 (angle 0), inside moat band → dry
-    const shallow = atOff(2400);
+    expect(currentVectorAt([2200, 0])).toEqual([0, 0]);              // inner field ring: no flow
+    expect(currentVectorAt([2600, 0])).toEqual([0, 0]); // on ramp 0 (angle 0), inside moat band → dry
+    const shallow = atOff(2900);
     const cur = currentVectorAt(shallow);
     expect(Math.hypot(...cur)).toBeCloseTo(ARENA.river.currentSpeed);           // full current speed
     expect(cur[0] * shallow[0] + cur[1] * shallow[1]).toBeCloseTo(0);           // tangential (perp to radial)
     expect(shallow[0] * cur[1] - shallow[1] * cur[0]).toBeLessThan(0);          // clockwise
-    expect(Math.hypot(...currentVectorAt(atOff(2100)))).toBeCloseTo(ARENA.river.currentSpeed); // deep
+    expect(Math.hypot(...currentVectorAt(atOff(2700)))).toBeCloseTo(ARENA.river.currentSpeed); // deep
   });
 
   it("detects a shot that crosses the moat", () => {
-    expect(segmentCrossesWater([0, 0], [1500, 0])).toBe(false);     // plateau→ramp lane, no water
-    expect(segmentCrossesWater(atOff(3000), [0, 0])).toBe(true);    // off-ramp spawn→center crosses moat
+    expect(segmentCrossesWater([0, 0], [1700, 0])).toBe(false);     // plateau→ramp lane, no water
+    expect(segmentCrossesWater(atOff(3800), [0, 0])).toBe(true);    // off-ramp spawn→center crosses moat
   });
 });
 
@@ -106,22 +109,22 @@ describe("arrow vs terrain", () => {
     // from the inner field ring toward center (off-ramp): the graded cliff
     // face rises well above the arrow's clearance. Angle 0 no longer works
     // here — it's a walkable graded lane.
-    const start = atOff(1850);
+    const start = atOff(2200);
     const len = Math.hypot(...start);
     const hit = arrowCliffImpact(start, [-start[0] / len, -start[1] / len], 800);
     expect(hit).not.toBeNull();
     expect(hit!).toBeLessThan(800);
     // the same shot along ramp 0's centerline flies up the lane unblocked
-    expect(arrowCliffImpact([1850, 0], [-1, 0], 800)).toBeNull();
+    expect(arrowCliffImpact([2200, 0], [-1, 0], 800)).toBeNull();
     // from on the plateau shooting across it: same elevation, no block
     expect(arrowCliffImpact([0, 0], [1, 0], 1000)).toBeNull();
   });
 
   it("terrainLaunchAdjust clamps distance at a cliff and slows over water", () => {
-    const over = terrainLaunchAdjust({ origin: [3000, 0], dir: [-1, 0], range: 5000, speed: 1000 });
-    expect(over.distance).toBeLessThan(5000);                       // stopped at the far cliff face
+    const over = terrainLaunchAdjust({ origin: [3800, 0], dir: [-1, 0], range: 6500, speed: 1000 });
+    expect(over.distance).toBeLessThan(6500);                       // stopped at the far cliff face
     // a purely-in-water shot (off-ramp) is slowed but hits no uphill wall
-    const start = atOff(2400);
+    const start = atOff(2900);
     const wet = terrainLaunchAdjust({ origin: start, dir: [0, -1], range: 200, speed: 1000 });
     expect(wet.speed).toBeCloseTo(1000 * ARENA.projectile.waterSpeedPct / 100);
     // a dry same-elevation shot is untouched
@@ -145,35 +148,40 @@ describe("arena.json export contract", () => {
     // a re-export of mapgen/arena.json (the mesh generator's ground truth).
     // They mirror mapgen/mesh_heights.py — the two must agree or gameplay
     // zones and the compiled terrain diverge.
-    expect(ARENA.plateau.radius).toBe(1400);
+    expect(ARENA.plateau.radius).toBe(1600);
     expect(ARENA.plateau.z).toBe(384);
-    expect(ARENA.plateau.topFlatEnd).toBe(1464);   // off-ramp flat overhang
-    expect(ARENA.plateau.cliffDropEnd).toBe(1656); // 384->128 over 192u ≈ 53° BLOCKS
-    expect(ARENA.plateau.rampEnd).toBe(1784);      // 384->128 over 384u ≈ 34° WALKS
-    expect(ARENA.moat.inner).toBe(1900);
-    expect(ARENA.moat.bankInEnd).toBe(2050);       // 128->40 over 150u ≈ 30° WALKS (wadeable)
-    expect(ARENA.moat.bankOutStart).toBe(2350);
-    expect(ARENA.moat.outer).toBe(2500);
+    expect(ARENA.plateau.topFlatEnd).toBe(1664);   // off-ramp flat overhang
+    expect(ARENA.plateau.cliffDropEnd).toBe(1856); // 384->128 over 192u ≈ 53° BLOCKS
+    expect(ARENA.plateau.rampEnd).toBe(1984);      // 384->128 over 384u ≈ 34° WALKS
+    expect(ARENA.moat.inner).toBe(2400);
+    expect(ARENA.moat.bankInEnd).toBe(2550);       // 128->40 over 150u ≈ 30° WALKS (wadeable)
+    expect(ARENA.moat.bankOutStart).toBe(2850);
+    expect(ARENA.moat.outer).toBe(3000);
     expect(ARENA.moat.bedZ).toBe(40);
     expect(ARENA.moat.waterZ).toBe(96);            // water plane above bed, below field/bridges
-    expect(ARENA.rim.inner).toBe(3200);
-    expect(ARENA.rim.outer).toBe(3400);            // 128->600 over 200u ≈ 67° BLOCKS
+    expect(ARENA.rim.inner).toBe(4300);
+    expect(ARENA.rim.outer).toBe(4500);            // 128->600 over 200u ≈ 67° BLOCKS
     expect(ARENA.rim.z).toBe(600);
+    expect(ARENA.mounts.ringRadius).toBe(3600);    // field mounts (map v2)
+    expect(ARENA.mounts.topRadius).toBe(250);
+    expect(ARENA.mounts.baseRadius).toBe(570);     // 384->128 over 320u ≈ 39° WALKS
+    expect(ARENA.mounts.z).toBe(384);
+    expect(ARENA.mounts.angleOffsetDeg).toBe(18);  // clears ramp lanes + spawn angles
 
     // Inclusivity pins: probe EXACTLY on each seam using axis coordinates so
     // the radius is an exact integer. +x (angle 0) is ramp 0's centerline —
     // off-ramp seams use -x (angle 180°) so the ramp can't mask them. A <=/<
     // flip in zoneAt/heightAt flips one of these and fails the test.
-    expect(zoneAt([1400, 0])).toBe("plateau");   // r == plateau.radius (<=; ramp span is exclusive)
-    expect(zoneAt([-1656, 0])).toBe("cliff");    // r == cliffDropEnd (<=)
-    expect(zoneAt([-1660, 0])).toBe("field");    // just past the drop
-    expect(zoneAt([1784, 0])).toBe("field");     // ramp seam: graded lane, not wall
-    expect(zoneAt([-1900, 0])).toBe("field");    // bank top is at field level — still dry
-    expect(zoneAt([-2000, 0])).toBe("shallow");  // bank below the waterline
-    expect(zoneAt([-2100, 0])).toBe("deep");     // bed
-    expect(zoneAt([-2400, 0])).toBe("shallow");  // outer bank below the waterline
-    expect(zoneAt([-2500, 0])).toBe("field");    // r == moat.outer → bank top, dry
-    expect(zoneAt([3200, 0])).toBe("rim");       // r == rim.inner
-    expect(zoneAt([3600, 0])).toBe("rim");       // beyond the wall stays raised (600)
+    expect(zoneAt([1600, 0])).toBe("plateau");   // r == plateau.radius (<=; ramp span is exclusive)
+    expect(zoneAt([-1856, 0])).toBe("cliff");    // r == cliffDropEnd (<=)
+    expect(zoneAt([-1860, 0])).toBe("field");    // just past the drop
+    expect(zoneAt([1984, 0])).toBe("field");     // ramp seam: graded lane, not wall
+    expect(zoneAt([-2400, 0])).toBe("field");    // bank top is at field level — still dry
+    expect(zoneAt([-2500, 0])).toBe("shallow");  // bank below the waterline
+    expect(zoneAt([-2700, 0])).toBe("deep");     // bed
+    expect(zoneAt([-2900, 0])).toBe("shallow");  // outer bank below the waterline
+    expect(zoneAt([-3000, 0])).toBe("field");    // r == moat.outer → bank top, dry
+    expect(zoneAt([4300, 0])).toBe("rim");       // r == rim.inner
+    expect(zoneAt([4700, 0])).toBe("rim");       // beyond the wall stays raised (600)
   });
 });

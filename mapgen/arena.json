@@ -3,10 +3,10 @@
     0,
     0
   ],
-  "spawnRadius": 3000,
+  "spawnRadius": 3800,
   "rim": {
-    "inner": 3200,
-    "outer": 3400,
+    "inner": 4300,
+    "outer": 4500,
     "z": 600,
     "blocking": true
   },
@@ -14,19 +14,26 @@
     "z": 128
   },
   "moat": {
-    "inner": 1900,
-    "bankInEnd": 2050,
-    "bankOutStart": 2350,
-    "outer": 2500,
+    "inner": 2400,
+    "bankInEnd": 2550,
+    "bankOutStart": 2850,
+    "outer": 3000,
     "bedZ": 40,
     "waterZ": 96
   },
   "plateau": {
-    "radius": 1400,
+    "radius": 1600,
     "z": 384,
-    "topFlatEnd": 1464,
-    "cliffDropEnd": 1656,
-    "rampEnd": 1784
+    "topFlatEnd": 1664,
+    "cliffDropEnd": 1856,
+    "rampEnd": 1984
+  },
+  "mounts": {
+    "ringRadius": 3600,
+    "topRadius": 250,
+    "baseRadius": 570,
+    "z": 384,
+    "angleOffsetDeg": 18
   },
   "ramps": {
     "count": 5,
