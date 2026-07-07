@@ -45,7 +45,14 @@ const ACTIVE_ITEMS: ReadonlyArray<[string, CastKind]> = [
     ["item_vision_gem", "no_target"],
 ];
 
-const STEP_INTERVAL = 2.0;
+// Each skill occupies a 2.0s slot in the recording, but its cast is VERIFIED
+// only VERIFY_DELAY after the order — short enough that a low-cooldown skill
+// (archer_arrow: 1.5s cd) is still visibly on cooldown when checked. The old
+// "verify one full 2.0s step later" missed exactly those: a 1.5s cd lapses
+// before a 2.0s recheck, falsely reading as "never released". The single timer
+// alternates cast→(VERIFY_DELAY)→verify→(CAST_GAP)→cast, summing to 2.0s.
+const VERIFY_DELAY = 0.6;
+const CAST_GAP = 1.4;
 const MAX_RETRIES = 3;
 
 interface Step {
@@ -74,6 +81,16 @@ export class SkillsExercise {
 
     /** Builds the cast queue from each bot's live kit and starts the step timer. */
     public start(): void {
+        // Items FIRST, while the match is fresh and the carrier is alive: the
+        // item phase used to run last, by which point the carrier had died in
+        // the bot fight and every item logged "hero dead/missing". cast() also
+        // re-homes each item to a live bot and heals it, so this is belt-and-braces.
+        const itemCarrier = this.roster[0];
+        if (itemCarrier !== undefined) {
+            for (const [name, kind] of ACTIVE_ITEMS) {
+                this.steps.push({ playerId: itemCarrier, name, isItem: true, kind, retries: 0 });
+            }
+        }
         for (const playerId of this.roster) {
             const hero = heroForPlayer(playerId);
             if (!hero || hero.IsNull()) {
@@ -91,21 +108,27 @@ export class SkillsExercise {
                 this.steps.push({ playerId, name, isItem: false, kind, retries: 0 });
             }
         }
-        // One bot exercises every active item (granted free — tools-only path).
-        const itemCarrier = this.roster[0];
-        if (itemCarrier !== undefined) {
-            for (const [name, kind] of ACTIVE_ITEMS) {
-                this.steps.push({ playerId: itemCarrier, name, isItem: true, kind, retries: 0 });
-            }
-        }
         print(`[SKILLS] exercising ${this.steps.length} casts across ${this.roster.length} bot(s)`);
-        Timers.CreateTimer(STEP_INTERVAL, () => this.tick());
+        Timers.CreateTimer(CAST_GAP, () => this.tick());
     }
 
+    /**
+     * One self-rescheduling timer alternates two phases: on a cast tick it pops
+     * and casts the next step (recheck scheduled VERIFY_DELAY later); on a verify
+     * tick it grades the pending cast then waits CAST_GAP before the next cast.
+     * `this.pending` distinguishes the phase.
+     */
     private tick(): number | undefined {
         if (this.pending) {
             this.verify(this.pending);
             this.pending = undefined;
+            if (this.steps.length === 0) {
+                print(`[SKILLS] SUMMARY pass=${this.passCount} fail=${this.failCount}`);
+                for (const f of this.failures) print(`[SKILLS] FAILED: ${f}`);
+                print("[SKILLS] done");
+                return undefined;
+            }
+            return CAST_GAP;
         }
         const step = this.steps.shift();
         if (!step) {
@@ -115,15 +138,25 @@ export class SkillsExercise {
             return undefined;
         }
         this.cast(step);
-        return STEP_INTERVAL;
+        // If cast() failed immediately it left no pending — fall straight to the
+        // next cast; otherwise recheck the pending cast after the short delay.
+        return this.pending ? VERIFY_DELAY : CAST_GAP;
     }
 
     private cast(step: Step): void {
+        // Items follow whichever bot is currently alive — the fixed carrier can
+        // die mid-run, and a dead carrier fails every remaining item. Re-home to
+        // a live bot and keep it topped up so the item actually gets to cast.
+        if (step.isItem) {
+            const liveId = this.firstAlivePlayer();
+            if (liveId !== undefined) step.playerId = liveId;
+        }
         const hero = heroForPlayer(step.playerId);
         if (!hero || hero.IsNull() || !hero.IsAlive()) {
             this.requeue(step, "hero dead/missing");
             return;
         }
+        if (step.isItem) hero.SetHealth(hero.GetMaxHealth());
         const ability = step.isItem ? this.ensureItem(hero, step.name) : hero.FindAbilityByName(step.name);
         if (!ability || ability.IsNull()) {
             this.recordFail(step, "ability/item handle missing");
@@ -178,6 +211,14 @@ export class SkillsExercise {
         const existing = hero.FindItemInInventory(name);
         if (existing && !existing.IsNull()) return existing;
         return hero.AddItemByName(name);
+    }
+
+    private firstAlivePlayer(): PlayerID | undefined {
+        for (const playerId of this.roster) {
+            const hero = heroForPlayer(playerId);
+            if (hero && !hero.IsNull() && hero.IsAlive()) return playerId;
+        }
+        return undefined;
     }
 
     private otherAliveHero(selfId: PlayerID): CDOTA_BaseNPC_Hero | undefined {

@@ -51,6 +51,8 @@ function makeHero(id: number, abilityNames: string[], opts: { castsRelease?: boo
         IsAlive: () => true,
         GetUnitName: () => `npc_dota_hero_${id}`,
         GetAbsOrigin: () => ({ x: 100 * id, y: 0, z: 128 }),
+        GetMaxHealth: () => 1000,
+        SetHealth: vi.fn(),
         GetAbilityByIndex: (slot: number) => abilities[slot],
         FindAbilityByName: (name: string) => findAbility(name),
         FindItemInInventory: () => undefined,

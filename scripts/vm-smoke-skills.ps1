@@ -54,15 +54,46 @@ Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
 Add-Type @"
 using System;
+using System.Text;
 using System.Runtime.InteropServices;
 public static class AWIn {
   [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
+  [DllImport("user32.dll")] public static extern bool BringWindowToTop(IntPtr hWnd);
   [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern IntPtr FindWindowW(string cls, string title);
   [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hWnd, int cmd);
   [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr hWnd, IntPtr after, int x, int y, int w, int h, uint flags);
   [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hWnd, out RECT r);
+  [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+  [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr hWnd);
+  [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetWindowTextW(IntPtr hWnd, StringBuilder s, int max);
+  [DllImport("user32.dll")] public static extern bool EnumWindows(EnumProc cb, IntPtr p);
+  public delegate bool EnumProc(IntPtr hWnd, IntPtr p);
   public struct RECT { public int Left, Top, Right, Bottom; }
+
+  // Minimize every visible titled top-level window EXCEPT the game ("Dota 2"):
+  // in -tools the Asset Browser / Hammer / Console windows z-order above the
+  // game and swallow the hover sweep, so screenshots caught the editor, not the
+  // HUD. Returns the game hwnd (Zero if not found).
+  public static IntPtr FocusGame() {
+    IntPtr game = IntPtr.Zero;
+    EnumWindows(delegate(IntPtr h, IntPtr p) {
+      if (!IsWindowVisible(h)) return true;
+      StringBuilder sb = new StringBuilder(256);
+      GetWindowTextW(h, sb, 256);
+      string t = sb.ToString();
+      if (t.Length == 0) return true;
+      if (t == "Dota 2") { game = h; }
+      else { ShowWindow(h, 6); } // SW_MINIMIZE everything else
+      return true;
+    }, IntPtr.Zero);
+    if (game != IntPtr.Zero) {
+      ShowWindow(game, 9);            // SW_RESTORE
+      BringWindowToTop(game);
+      SetForegroundWindow(game);
+    }
+    return game;
+  }
 }
 "@
 function Save-Shot([string]$name) {
@@ -76,14 +107,11 @@ function Save-Shot([string]$name) {
   } catch { "shot $name failed: $_" | Add-Content $result }
 }
 function Get-GameRect {
-  $hwnd = [AWIn]::FindWindowW($null, "Dota 2")
-  if ($hwnd -eq [IntPtr]::Zero) {
-    $p = Get-Process dota2 -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1
-    if ($p) { $hwnd = $p.MainWindowHandle }
-  }
+  # Minimize all editor windows and pull the game frontmost, then read its rect.
+  $hwnd = [AWIn]::FocusGame()
+  if ($hwnd -eq [IntPtr]::Zero) { $hwnd = [AWIn]::FindWindowW($null, "Dota 2") }
   $r = New-Object AWIn+RECT
   if ($hwnd -ne [IntPtr]::Zero -and [AWIn]::GetWindowRect($hwnd, [ref]$r)) {
-    [AWIn]::SetForegroundWindow($hwnd) | Out-Null
     return @{ ok = $true; x = $r.Left; y = $r.Top; w = ($r.Right - $r.Left); h = ($r.Bottom - $r.Top) }
   }
   return @{ ok = $false; x = 0; y = 0; w = 1280; h = 720 }
@@ -103,6 +131,10 @@ function Invoke-HoverSweep([string]$tag) {
     @{n="shoprow_top"; fx=0.085; fy=0.400}, @{n="shoprow_mid"; fx=0.085; fy=0.520}
   )
   foreach ($p in $points) {
+    # Re-assert focus per point — an editor window can pop back between hovers,
+    # and a tooltip only renders while the GAME window is the active foreground.
+    [AWIn]::FocusGame() | Out-Null
+    Start-Sleep -Milliseconds 300
     $x = $g.x + [int]($g.w * $p.fx); $y = $g.y + [int]($g.h * $p.fy)
     [AWIn]::SetCursorPos($x, $y) | Out-Null
     Start-Sleep -Milliseconds 1700
@@ -115,14 +147,8 @@ $elapsed = 0
 while ($elapsed -lt $LoadSeconds) {
   Start-Sleep -Seconds 20
   $elapsed += 20
-  # keep game frontmost for the recording (Asset Browser steals focus in tools)
-  $ab = [AWIn]::FindWindowW($null, "Asset Browser")
-  if ($ab -ne [IntPtr]::Zero) { [AWIn]::ShowWindow($ab, 6) | Out-Null }
-  $g = Get-GameRect
-  if ($g.ok) {
-    $hwnd = [AWIn]::FindWindowW($null, "Dota 2")
-    if ($hwnd -ne [IntPtr]::Zero) { [AWIn]::SetWindowPos($hwnd, $HWND_TOPMOST, 0, 0, 0, 0, 0x0003) | Out-Null }
-  }
+  # keep game frontmost for the recording (editor windows steal focus in tools)
+  [AWIn]::FocusGame() | Out-Null
   Save-Shot ("shot_{0:d3}s" -f $elapsed)
   # Two sweeps: mid-run (exerciser casting, heroes leveled) + late (items granted)
   if ($elapsed -eq 200 -or $elapsed -eq 320) { Invoke-HoverSweep -tag "t$elapsed" }
