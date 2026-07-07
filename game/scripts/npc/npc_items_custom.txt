@@ -24,13 +24,20 @@
 		"AbilityCooldown"				"45"
 		"AbilityBehavior"				"DOTA_ABILITY_BEHAVIOR_POINT"
 		"ItemCost"						"100"
+		// Single-use consumable (2026-07-07 playtest: "ward is consumable, not
+		// infinite") — ItemPermanent 0 + 1 charge means SpendCharge() on cast
+		// destroys the item, the vanilla-consumable pattern.
+		"ItemInitialCharges"			"1"
+		"ItemRequiresCharges"			"1"
+		"ItemDisplayCharges"			"1"
+		"ItemPermanent"					"0"
 		"ItemShopTags"					"consumables"
 		"ItemQuality"					"component"
 		"AbilityCastPoint"				"0.2"
 		"AbilityCastRange"				"1000"
 		"AbilityValues"
 		{
-			"duration"					"300"
+			"duration"					"120"
 			"vision_radius"				"800"
 		}
 	}
