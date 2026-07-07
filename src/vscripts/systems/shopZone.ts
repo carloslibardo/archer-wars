@@ -42,6 +42,7 @@ export class ShopZone {
     private insidePlayers = new Set<PlayerID>();
     private timerName?: string;
     private warnedMissingEntity = false;
+    private warnedStructureFailed = false;
     private markerParticle?: ParticleID;
     private structure?: CDOTA_BaseNPC;
 
@@ -151,7 +152,16 @@ export class ShopZone {
             undefined,
             DotaTeam.NEUTRALS,
         );
-        if (!unit) return;
+        if (!unit) {
+            // Loud, once: a nil here means the unit KV failed to load (seen
+            // 2026-07-07 when npc_units_custom.txt lacked BaseClass — the
+            // engine spammed "entity class is NULL" once per poll, forever).
+            if (!this.warnedStructureFailed) {
+                this.warnedStructureFailed = true;
+                print("[ShopZone] CreateUnitByName(npc_archer_shop) returned nil — check npc_units_custom.txt");
+            }
+            return;
+        }
 
         unit.SetAbsOrigin(origin);
         unit.AddNewModifier(unit, undefined, "modifier_invulnerable", {});

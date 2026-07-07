@@ -8,13 +8,20 @@
 	// is always invisible in-kit anyway.
 	"npc_archer_scout_bird"
 	{
-		"override_creature"			"npc_dota_thinker"
-		"Model"							""
+		// BaseClass is REQUIRED — "override_creature" is not a real KV key, so
+		// the entity class resolved to NULL and CreateUnitByName failed every
+		// call ("Cannot create an entity because entity class is NULL",
+		// 2026-07-07 smoke) — the ward item spent gold and spawned nothing.
+		"BaseClass"						"npc_dota_creature"
+		"Model"							"models/development/invisiblebox.vmdl"
+		"Level"							"1"
 		"StatusHealth"					"1"
+		"StatusMana"					"0"
+		"MovementCapabilities"			"DOTA_UNIT_CAP_MOVE_NONE"
 		"MovementSpeed"					"0"
+		"AttackCapabilities"			"DOTA_UNIT_CAP_NO_ATTACK"
 		"CombatClassAttack"				"DOTA_COMBAT_CLASSATTACK_NONE"
 		"CombatClassDefend"				"DOTA_COMBAT_CLASSDEFEND_NONE"
-		"UnitBehavior"					"DOTA_UNIT_CAP_NO_ATTACK | DOTA_UNIT_CAP_NO_TARGET"
 	}
 
 	// Shop centrepiece — spawned at runtime at the shop origin by
@@ -27,17 +34,24 @@
 	// swap to a bespoke shopkeeper/fountain model once confirmed in-VM.
 	"npc_archer_shop"
 	{
-		"override_creature"			"npc_dota_thinker"
+		// BaseClass is REQUIRED — "override_creature" is not a real KV key, so
+		// the entity class resolved to NULL and CreateUnitByName failed every
+		// call, retried each shop poll ("Cannot create an entity because
+		// entity class is NULL" x1112, 2026-07-07 smoke).
+		"BaseClass"						"npc_dota_creature"
 		"Model"							"models/props_structures/tower_good.vmdl"
 		"ModelScale"					"1.0"
+		"Level"							"1"
 		"StatusHealth"					"1000"
+		"StatusMana"					"0"
+		"MovementCapabilities"			"DOTA_UNIT_CAP_MOVE_NONE"
 		"MovementSpeed"					"0"
+		"AttackCapabilities"			"DOTA_UNIT_CAP_NO_ATTACK"
 		"HasInventory"					"0"
 		"HullRadius"					"0"
 		"RingRadius"					"0"
 		"CombatClassAttack"				"DOTA_COMBAT_CLASSATTACK_NONE"
 		"CombatClassDefend"				"DOTA_COMBAT_CLASSDEFEND_NONE"
-		"UnitBehavior"					"DOTA_UNIT_CAP_NO_ATTACK | DOTA_UNIT_CAP_NO_TARGET"
 		"VisionDaytimeRange"			"0"
 		"VisionNighttimeRange"			"0"
 	}
