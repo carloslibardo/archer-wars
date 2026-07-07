@@ -97,4 +97,32 @@ export class ClassSelect {
         if (!IsInToolsMode()) return;
         this.onSelect(playerId, heroName, true);
     }
+
+    /**
+     * e2e/tools only: dismiss the class-select overlay for seated HUMAN clients.
+     * The desktop client in a headless smoke never clicks a card, so its
+     * full-screen overlay persists and swallows the HUD/shop hover sweep that
+     * proves tooltips render (2026-07-07: every hover shot caught the overlay,
+     * not the ability/shop tooltip). Locks the overlay via the same net-table +
+     * event a real pick uses, but WITHOUT swapping the hero — the client keeps
+     * its force-hero'd default archer. Tools-gated: never runs in a live match.
+     */
+    public dismissOverlayForHumansForTest(): void {
+        if (!IsInToolsMode()) return;
+        for (let id = 0; id < 24; id++) {
+            const playerId = id as PlayerID;
+            if (!PlayerResource.IsValidPlayerID(playerId)) continue;
+            if (PlayerResource.IsFakeClient(playerId)) continue; // fake clients have no overlay
+            if (this.locked.has(playerId)) continue;
+            this.locked.add(playerId);
+            const hero = PlayerResource.GetSelectedHeroEntity(playerId);
+            const heroName = hero ? hero.GetUnitName() : ALLOWED_ARCHER_HEROES[0];
+            CustomNetTables.SetTableValue("archer_wars_class", tostring(playerId), { heroName });
+            const player = PlayerResource.GetPlayer(playerId);
+            if (player) {
+                CustomGameEventManager.Send_ServerToPlayer(player, "archer_wars_class_locked", { heroName });
+            }
+            print(`ClassSelect: [test] dismissed overlay for human ${playerId} (${heroName})`);
+        }
+    }
 }

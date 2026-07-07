@@ -158,6 +158,9 @@ export class E2EBots {
             // Class swaps run through async precache (ClassSelect), so give
             // the roster a beat to settle before building the cast queue.
             Timers.CreateTimer(1, () => this.assignAllClassesForSkills());
+            // Dismiss the desktop client's class-select overlay so the smoke's
+            // HUD/shop hover sweep hits the live tooltips instead of the modal.
+            Timers.CreateTimer(2, () => this.classSelect.dismissOverlayForHumansForTest());
             Timers.CreateTimer(8, () => new SkillsExercise(this.botsToDrive()).start());
             Timers.CreateTimer(3, () => this.logTerrainProfile());
             return;
