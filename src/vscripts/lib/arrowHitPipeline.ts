@@ -1,5 +1,6 @@
 import { HitCounterTracker } from "./arrowHitCounters";
 import { arrowSpeedBuff } from "./arrowSpeedBuff";
+import { ELEMENTAL_BOW_ITEM, rollElementalProcs, type Element } from "./elementalBow";
 
 /**
  * Centralized "an arrow just hit a hero" resolution — every weapons_armor-tab
@@ -23,6 +24,38 @@ import { arrowSpeedBuff } from "./arrowSpeedBuff";
 
 const dualArrowCounter = new HitCounterTracker();
 const astralCompassCounter = new HitCounterTracker();
+
+/**
+ * Applies one element's on-hit effect, reading the tuning values off
+ * `sourceItem`'s KV — works for both the individual bows and the fused
+ * Elemental Bow because the fused item's KV mirrors every component value
+ * (burn_*, slow_*, armor_reduction, debuff_duration, arrow_speed_mult).
+ */
+function applyElementalEffect(
+    element: Element,
+    sourceItem: CDOTA_Item,
+    caster: CDOTA_BaseNPC,
+    target: CDOTA_BaseNPC,
+    ability: CDOTA_Ability_Lua,
+): void {
+    if (element === "fire") {
+        target.AddNewModifier(caster, ability, "modifier_burning_arrow", {
+            duration: sourceItem.GetSpecialValueFor("burn_duration"),
+            damagePerTick: sourceItem.GetSpecialValueFor("burn_damage_per_tick"),
+        });
+    } else if (element === "frost") {
+        target.AddNewModifier(caster, ability, "modifier_frost_arrow", {
+            slowPct: sourceItem.GetSpecialValueFor("slow_pct"),
+            duration: sourceItem.GetSpecialValueFor("slow_duration"),
+        });
+    } else {
+        target.AddNewModifier(caster, ability, "modifier_lightning_arrow", {
+            armorReduction: sourceItem.GetSpecialValueFor("armor_reduction"),
+            duration: sourceItem.GetSpecialValueFor("debuff_duration"),
+        });
+        arrowSpeedBuff.grant(caster.entindex(), sourceItem.GetSpecialValueFor("arrow_speed_mult"));
+    }
+}
 
 export interface ArrowHitParams {
     ability: CDOTA_Ability_Lua;
@@ -83,28 +116,32 @@ export function resolveArrowHit(params: ArrowHitParams): void {
         }
     }
 
+    // Elemental Bow — the fused artifact (all 3 bows merged, see
+    // lib/elementalBow.ts): one proc roll per hit; on proc, one random element
+    // fires — or, on the all-roll, ALL THREE at once. Effect values come off
+    // the fused item's own KV (mirrors of the component bows' values).
+    const elementalBow = caster.FindItemInInventory(ELEMENTAL_BOW_ITEM);
+    if (elementalBow) {
+        const elements = rollElementalProcs(
+            { procRoll: RandomFloat(0, 100), allRoll: RandomFloat(0, 100), pickRoll: RandomFloat(0, 1) },
+            elementalBow.GetSpecialValueFor("proc_chance"),
+            elementalBow.GetSpecialValueFor("all_proc_chance"),
+        );
+        for (const element of elements) {
+            applyElementalEffect(element, elementalBow, caster, target, ability);
+        }
+    }
+
     // Phoenix Shortbow — fire arrows: chance to apply burn DoT.
     const phoenixBow = caster.FindItemInInventory("item_phoenix_shortbow");
-    if (phoenixBow) {
-        const chance = phoenixBow.GetSpecialValueFor("proc_chance");
-        if (RandomFloat(0, 100) < chance) {
-            target.AddNewModifier(caster, ability, "modifier_burning_arrow", {
-                duration: phoenixBow.GetSpecialValueFor("burn_duration"),
-                damagePerTick: phoenixBow.GetSpecialValueFor("burn_damage_per_tick"),
-            });
-        }
+    if (phoenixBow && RandomFloat(0, 100) < phoenixBow.GetSpecialValueFor("proc_chance")) {
+        applyElementalEffect("fire", phoenixBow, caster, target, ability);
     }
 
     // Jötnar's Warbow — frost arrows: chance to slow.
     const frostBow = caster.FindItemInInventory("item_jotnar_warbow");
-    if (frostBow) {
-        const chance = frostBow.GetSpecialValueFor("proc_chance");
-        if (RandomFloat(0, 100) < chance) {
-            target.AddNewModifier(caster, ability, "modifier_frost_arrow", {
-                slowPct: frostBow.GetSpecialValueFor("slow_pct"),
-                duration: frostBow.GetSpecialValueFor("slow_duration"),
-            });
-        }
+    if (frostBow && RandomFloat(0, 100) < frostBow.GetSpecialValueFor("proc_chance")) {
+        applyElementalEffect("frost", frostBow, caster, target, ability);
     }
 
     // Raiju's Longbow — lightning arrows: chance to reduce enemy armor AND speed
@@ -114,15 +151,8 @@ export function resolveArrowHit(params: ArrowHitParams): void {
     // OnSpellStart (see lib/arrowSpeedBuff.ts) — it can't be a target modifier
     // because it affects a future projectile the caster hasn't fired yet.
     const lightningBow = caster.FindItemInInventory("item_raiju_longbow");
-    if (lightningBow) {
-        const chance = lightningBow.GetSpecialValueFor("proc_chance");
-        if (RandomFloat(0, 100) < chance) {
-            target.AddNewModifier(caster, ability, "modifier_lightning_arrow", {
-                armorReduction: lightningBow.GetSpecialValueFor("armor_reduction"),
-                duration: lightningBow.GetSpecialValueFor("debuff_duration"),
-            });
-            arrowSpeedBuff.grant(caster.entindex(), lightningBow.GetSpecialValueFor("arrow_speed_mult"));
-        }
+    if (lightningBow && RandomFloat(0, 100) < lightningBow.GetSpecialValueFor("proc_chance")) {
+        applyElementalEffect("lightning", lightningBow, caster, target, ability);
     }
 
     // Astral Compass — every 3rd hit, calls down a star for extra damage + mana regen.

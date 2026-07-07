@@ -1,6 +1,11 @@
 import { findShopItem } from "../lib/itemCatalog";
 import { heroForPlayer } from "../lib/heroResolve";
 import { canPurchase, purchaseConfirmationMessage } from "../lib/shopEligibility";
+import {
+    ELEMENTAL_BOW_COMPONENTS,
+    ELEMENTAL_BOW_ITEM,
+    shouldMergeElementalBow,
+} from "../lib/elementalBow";
 import { ShopZone } from "./shopZone";
 
 /**
@@ -54,5 +59,31 @@ export class ShopPurchase {
         // in-world sign is the inventory icon. FFA teams are single-player
         // (GameMode FFA_TEAMS), so a team-scoped message reaches only the buyer.
         GameRules.SendCustomMessage(purchaseConfirmationMessage(item.displayName), hero.GetTeamNumber(), 0);
+
+        this.tryMergeElementalBow(hero);
+    }
+
+    /**
+     * Elemental Bow fusion (2026-07-07 playtest ask): owning all three
+     * elemental artifact bows fuses them into one Elemental Bow that procs a
+     * random element per arrow — sometimes all three (lib/elementalBow.ts +
+     * lib/arrowHitPipeline.ts). Runs after every buy; the swap frees two
+     * inventory slots, so it can never fail for space.
+     */
+    private tryMergeElementalBow(hero: CDOTA_BaseNPC_Hero): void {
+        const components = ELEMENTAL_BOW_COMPONENTS
+            .map(name => hero.FindItemInInventory(name))
+            .filter((i): i is CDOTA_Item => i !== undefined && !i.IsNull());
+        if (!shouldMergeElementalBow(components.map(i => i.GetAbilityName()))) return;
+
+        for (const componentItem of components) {
+            hero.RemoveItem(componentItem);
+        }
+        hero.AddItemByName(ELEMENTAL_BOW_ITEM);
+        GameRules.SendCustomMessage(
+            "Your bows fuse into the <font color='#e8c477'>Elemental Bow</font> — fire, frost and lightning in one string.",
+            hero.GetTeamNumber(),
+            0,
+        );
     }
 }

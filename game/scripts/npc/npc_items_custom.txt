@@ -525,4 +525,36 @@
 			"arrow_speed_mult"			"1.4"
 		}
 	}
+
+	//=================================================================================================================
+	// Elemental Bow — fusion of the 3 elemental bows (Phoenix + Jötnar + Raiju).
+	// NOT purchasable: systems/shopPurchase.ts swaps it in automatically when a
+	// hero owns all three components. Per-arrow proc resolved centrally in
+	// lib/arrowHitPipeline.ts via lib/elementalBow.ts: proc_chance rolls the
+	// arrow, all_proc_chance (of procs) fires ALL THREE elements, otherwise one
+	// random element. Effect values mirror the component bows' KV exactly.
+	//=================================================================================================================
+	"item_elemental_bow"
+	{
+		"BaseClass"						"item_lua"
+		"AbilityTextureName"				"item_mjollnir"
+		"ScriptFile"					"items/item_elemental_bow"
+		"ID"							"20029"
+		"ItemCost"						"3000"
+		"ItemPurchasable"				"0"
+		"ItemSellable"					"0"
+		"ItemQuality"					"artifact"
+		"AbilityValues"
+		{
+			"proc_chance"				"25"
+			"all_proc_chance"			"20"
+			"burn_duration"				"4"
+			"burn_damage_per_tick"		"12"
+			"slow_pct"					"50"
+			"slow_duration"				"1.5"
+			"armor_reduction"			"4"
+			"debuff_duration"			"3"
+			"arrow_speed_mult"			"1.4"
+		}
+	}
 }

@@ -61,6 +61,7 @@ import "./items/item_astral_compass";
 import "./items/item_phoenix_shortbow";
 import "./items/item_jotnar_warbow";
 import "./items/item_raiju_longbow";
+import "./items/item_elemental_bow";
 
 // Modifiers not already pulled in transitively by an ability/item above.
 import "./modifiers/modifier_burning_arrow";
@@ -95,7 +96,7 @@ export class GameMode {
     // headless smoke runs bounded while still exercising the real win path.
     private score = new ScoreTracker(e2eKillTarget(KILLS_TO_WIN));
     private comeback = new Comeback(this.score);
-    private shopZone = new ShopZone();
+    private shopZone = new ShopZone(undefined, undefined, FFA_TEAMS);
     private shopPurchaseGuard = new ShopPurchaseGuard(this.shopZone);
     private shopPurchase = new ShopPurchase(this.shopZone);
     // field order matters: score exists before progression, progression before classSelect
