@@ -143,6 +143,31 @@ def make_tree(dm, x, y, z, index, model, yaw):
     return ent
 
 
+# Native minimap window: Dota derives the minimap's world extent from the two
+# `dota_minimap_boundary` point entities (min-corner + max-corner). Without them
+# the client falls back to the full playable-area guess and the minimap reads as
+# an oversized, off-scale window — "the map looks infinite" (2026-07-07
+# playtest). ±MINIMAP_BOUNDARY is rim.outer (4500 in arena.json) + a 100u margin
+# so the whole rim ring is on the minimap without cropping the outer wall.
+MINIMAP_BOUNDARY = 4600.0
+
+
+def make_minimap_boundary(dm, x, y, corner):
+    """A dota_minimap_boundary point entity. `corner` is 'min'/'max' — one of
+    each defines the minimap window's world rectangle. Same minimal CMapEntity
+    attribute set as make_spawn (proven to compile)."""
+    ent = dm.add_element(f"aw_mmbound_{corner}", "CMapEntity", id=uuid.uuid4())
+    ent["nodeID"] = 40000 if corner == "min" else 40001
+    ent["referenceID"] = datamodel.UInt64(0)
+    ent["origin"] = datamodel.Vector3([x, y, 128.0])
+    ent["angles"] = datamodel.QAngle([0, 0, 0])
+    ent["scales"] = datamodel.Vector3([1, 1, 1])
+    props = dm.add_element(f"aw_mmbound_props_{corner}", "EditGameClassProps", id=uuid.uuid4())
+    props["classname"] = "dota_minimap_boundary"
+    ent["entity_properties"] = props
+    return ent
+
+
 def make_spawn(dm, x, y, z, index):
     ent = dm.add_element(f"aw_spawn_{index}", "CMapEntity", id=uuid.uuid4())
     # Minimal CMapEntity attribute set — copy the exact attribute names from
@@ -193,6 +218,11 @@ def main():
         x = args.radius * math.cos(angle)
         y = args.radius * math.sin(angle)
         children.append(make_spawn(dm, x, y, 128.0, i))
+
+    # Minimap window corners — unconditional (like the spawn ring), so the
+    # native minimap matches the world regardless of --terrain/--mesh mode.
+    children.append(make_minimap_boundary(dm, -MINIMAP_BOUNDARY, -MINIMAP_BOUNDARY, "min"))
+    children.append(make_minimap_boundary(dm, MINIMAP_BOUNDARY, MINIMAP_BOUNDARY, "max"))
 
     if args.terrain:
         import json as _json

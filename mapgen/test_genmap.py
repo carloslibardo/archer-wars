@@ -33,6 +33,25 @@ def test_spawn_ring_places_ten_spawns(tmp_path):
     assert count >= 10, f"expected >=10 spawn entities, found {count}"
 
 
+def test_minimap_boundary_entities(tmp_path):
+    """The map bakes two dota_minimap_boundary point entities at the arena
+    rim (±4600 = rim.outer 4500 + margin) so the native minimap window and the
+    world agree (2026-07-07 playtest: "map looks infinite"). Runs off the
+    fixture seed — boundary emission is unconditional, like the spawn ring."""
+    seed = _seed_path()
+    out = tmp_path / "out.vmap.txt"
+    subprocess.run(
+        [sys.executable, GENMAP, "--seed", seed, "--out", str(out),
+         "--spawns", "10", "--radius", "3000"],
+        check=True, cwd=MAPGEN_DIR,
+    )
+    text = out.read_text(encoding="utf-8")
+    assert text.count("dota_minimap_boundary") == 2, "expected exactly 2 boundary ents"
+    # Both corner origins present (kv2 vector attr: "origin" "vector3" "x y z").
+    assert '"-4600.0 -4600.0' in text, "min-corner boundary origin missing"
+    assert '"4600.0 4600.0' in text, "max-corner boundary origin missing"
+
+
 def test_terrain_flag_paints_grid(tmp_path):
     seed = _seed_path()
     if "seed.vmap.txt" not in seed:
