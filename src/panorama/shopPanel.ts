@@ -53,6 +53,29 @@
         zoneStatusLabel.text = inside ? "IN SHOP ZONE — buying enabled" : "NOT IN SHOP ZONE";
         zoneStatusLabel.SetHasClass("ShopPanel__ZoneStatus_Inside", inside);
         for (const button of buyButtons) button.enabled = inside;
+        updateExpanded();
+    }
+
+    // The panel expands while the player is browsing the shop: standing in a
+    // shop ring OR having a shop structure clicked. Clicking a NEUTRAL unit in
+    // Dota sets the QUERY unit, not the selection — Players.GetSelectedEntities
+    // keeps returning your own hero, so the original selection-only listener
+    // never saw the shop (2026-07-07 playtest: "clicking on the shop doesn't
+    // show the item store", still broken after the selection-based fix).
+    let shopClicked = false;
+
+    function updateExpanded(): void {
+        const rootPanel = $("#ShopPanel");
+        if (rootPanel) rootPanel.SetHasClass("ShopPanel_Expanded", shopClicked || insideZone);
+    }
+
+    function refreshShopClicked(): void {
+        const localPlayer = Players.GetLocalPlayer();
+        const query = Players.GetQueryUnit(localPlayer);
+        const selection = Players.GetSelectedEntities(localPlayer);
+        const inspected = query !== -1 ? query : selection.length > 0 ? selection[0] : -1;
+        shopClicked = inspected !== -1 && Entities.GetUnitName(inspected) === "npc_archer_shop";
+        updateExpanded();
     }
 
     function buildRows(): void {
@@ -114,16 +137,9 @@
         if (String(key) === localPlayerKey) setZoneStatus(toBool(value.insideShopZone));
     });
 
-    // Click a shop structure → the panel visually expands (2026-07-07
-    // playtest: "clicking on the shop don't show the items store"). Buying
-    // stays zone-gated server-side; this is a readability affordance.
-    const rootPanel = $("#ShopPanel");
-    GameEvents.Subscribe("dota_player_update_selected_unit", () => {
-        if (!rootPanel) return;
-        const selection = Players.GetSelectedEntities(Players.GetLocalPlayer());
-        const isShop =
-            selection.length > 0 &&
-            Entities.GetUnitName(selection[0]) === "npc_archer_shop";
-        rootPanel.SetHasClass("ShopPanel_Expanded", isShop);
-    });
+    // Click a shop structure → the panel expands (see refreshShopClicked for
+    // the query-unit vs selection distinction). Buying stays zone-gated
+    // server-side; this is a readability affordance.
+    GameEvents.Subscribe("dota_player_update_query_unit", refreshShopClicked);
+    GameEvents.Subscribe("dota_player_update_selected_unit", refreshShopClicked);
 })();

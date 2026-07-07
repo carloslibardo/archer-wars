@@ -103,10 +103,14 @@
     font-weight: bold;
 }
 
-/* Click-a-shop expanded mode (shopPanel.ts selection listener) — wider panel
-   so long item names + costs breathe while browsing from the shop itself. */
+/* Browsing mode (shopPanel.ts) — active while the player stands in a shop
+   ring OR has a shop structure clicked (query unit). Unmistakably different
+   from the idle reference list: wider, brighter, solid gold frame. */
 .ShopPanel_Expanded {
     width: 420px;
+    background-color: rgba(16, 14, 8, 0.94);
+    border: 2px solid #c9a25a;
+    box-shadow: fill #c9a25a44 -4px -4px 12px 12px;
 }
 
 /* Self-owned hover tooltip (ShopTooltip in hud.xml) — sits just right of the
