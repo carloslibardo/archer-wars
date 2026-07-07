@@ -123,12 +123,15 @@ function Get-GameRect {
 function Invoke-HoverSweep([string]$tag) {
   $g = Get-GameRect
   "hover sweep $tag rect ok=$($g.ok) $($g.x),$($g.y) $($g.w)x$($g.h)" | Add-Content $result
+  # Ability icons center on ~fy 0.888 (the earlier 0.915 sweep landed on the
+  # hotkey/level strip just BELOW the icons, so no tooltip fired). Shop rows
+  # target concretely-filled rows in the left panel (Ward .. Vision Gem).
   $points = @(
-    @{n="ability_q"; fx=0.415; fy=0.915}, @{n="ability_w"; fx=0.450; fy=0.915},
-    @{n="ability_e"; fx=0.485; fy=0.915}, @{n="ability_d"; fx=0.520; fy=0.915},
-    @{n="ability_f"; fx=0.555; fy=0.915}, @{n="ability_r"; fx=0.590; fy=0.915},
-    @{n="item_slot0"; fx=0.660; fy=0.900}, @{n="item_slot1"; fx=0.690; fy=0.900},
-    @{n="shoprow_top"; fx=0.085; fy=0.400}, @{n="shoprow_mid"; fx=0.085; fy=0.520}
+    @{n="ability_q"; fx=0.415; fy=0.888}, @{n="ability_w"; fx=0.450; fy=0.888},
+    @{n="ability_e"; fx=0.485; fy=0.888}, @{n="ability_d"; fx=0.520; fy=0.888},
+    @{n="ability_f"; fx=0.555; fy=0.888}, @{n="ability_r"; fx=0.590; fy=0.888},
+    @{n="shoprow_ward"; fx=0.085; fy=0.342}, @{n="shoprow_swap"; fx=0.085; fy=0.388},
+    @{n="shoprow_burst"; fx=0.085; fy=0.432}, @{n="shoprow_vision"; fx=0.085; fy=0.478}
   )
   foreach ($p in $points) {
     # Re-assert focus per point — an editor window can pop back between hovers,
@@ -136,6 +139,11 @@ function Invoke-HoverSweep([string]$tag) {
     [AWIn]::FocusGame() | Out-Null
     Start-Sleep -Milliseconds 300
     $x = $g.x + [int]($g.w * $p.fx); $y = $g.y + [int]($g.h * $p.fy)
+    # Two-step move: park a few px away, then slide onto the target so Panorama
+    # emits a fresh onmouseover (a single SetCursorPos onto a spot the cursor may
+    # already occupy after the focus dance can skip the enter event).
+    [AWIn]::SetCursorPos(($x - 40), $y) | Out-Null
+    Start-Sleep -Milliseconds 200
     [AWIn]::SetCursorPos($x, $y) | Out-Null
     Start-Sleep -Milliseconds 1700
     Save-Shot ("hover_{0}_{1}" -f $tag, $p.n)
