@@ -33,6 +33,31 @@ export class archer_locate extends BaseAbility {
             AddFOWViewer(casterTeam, enemy.GetAbsOrigin(), revealRadius, revealDuration, false);
         }
 
+        // Ward counterplay (2026-07-07 playtest ask): Locate — carried by every
+        // class — also reveals enemy wards. Reveal is PERMANENT (invisibility
+        // stripped, not a timed truesight): once spotted, the 1-HP ward is
+        // clickable and dies to a single attack.
+        const wards = FindUnitsInRadius(
+            casterTeam,
+            caster.GetAbsOrigin(),
+            undefined,
+            FIND_UNITS_EVERYWHERE,
+            UnitTargetTeam.ENEMY,
+            UnitTargetType.BASIC,
+            UnitTargetFlags.NONE,
+            0,
+            false,
+        );
+        for (const unit of wards) {
+            if (unit.GetUnitName() !== "npc_archer_ward") continue;
+            unit.RemoveModifierByName("modifier_invisible");
+            AddFOWViewer(casterTeam, unit.GetAbsOrigin(), 300, revealDuration, false);
+            MinimapEvent(
+                casterTeam, unit, unit.GetAbsOrigin().x, unit.GetAbsOrigin().y,
+                MinimapEventType.ENEMY_TELEPORTING, 3,
+            );
+        }
+
         caster.EmitSound("Hero_SlayerLocket.Activate");
     }
 }
