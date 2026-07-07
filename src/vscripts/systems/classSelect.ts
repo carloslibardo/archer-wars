@@ -25,7 +25,7 @@ export class ClassSelect {
         );
     }
 
-    public onSelect(playerId: PlayerID, heroName: string): void {
+    public onSelect(playerId: PlayerID, heroName: string, bypassTierGate = false): void {
         if (playerId === undefined || playerId === -1) return;
         if (this.locked.has(playerId)) return;
 
@@ -33,8 +33,10 @@ export class ClassSelect {
         const isTierLocked = TIER_LOCKED_HEROES[heroName] !== undefined;
         if (!isBase && !isTierLocked) return; // not an archer at all
         // Server-side tier enforcement — a forged client event cannot pick a
-        // class the profile hasn't unlocked (design spec §2).
-        if (isTierLocked && !this.progression.isUnlockedFor(playerId, heroName)) {
+        // class the profile hasn't unlocked (design spec §2). The bypass is
+        // never reachable from the client event (see the listener above);
+        // only forcePickForTest sets it, and that is tools-gated.
+        if (isTierLocked && !bypassTierGate && !this.progression.isUnlockedFor(playerId, heroName)) {
             print(`ClassSelect: player ${playerId} DENIED locked class '${heroName}'`);
             return;
         }
@@ -84,5 +86,15 @@ export class ClassSelect {
         if (this.locked.has(playerId)) return;
         const heroName = ALLOWED_ARCHER_HEROES[RandomInt(0, ALLOWED_ARCHER_HEROES.length - 1)];
         this.onSelect(playerId, heroName);
+    }
+
+    /**
+     * e2e skills exercise: lock a SPECIFIC class for a bot, bypassing the
+     * progression tier gate so the harness can cover the tier-locked kits
+     * (Ranger/Trapper/Deadeye) on a fresh profile. Tools-only by design.
+     */
+    public forcePickForTest(playerId: PlayerID, heroName: string): void {
+        if (!IsInToolsMode()) return;
+        this.onSelect(playerId, heroName, true);
     }
 }

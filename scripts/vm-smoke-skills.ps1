@@ -1,0 +1,157 @@
+# Skills-exercise smoke: launch tools mode with the SkillsExercise harness
+# (+archer_wars_e2e_skills 1) — one bot per class, every ability + active item
+# cast one-by-one with PASS/FAIL console verdicts — while ffmpeg records the
+# desktop so each cast's visuals can be reviewed. Also sweeps the real mouse
+# across the native HUD ability bar and the custom shop panel, screenshotting
+# after each hover, to prove whether tooltips render (2026-07-07 playtest:
+# "skills tooltip still not being showed").
+#
+# Must run INSIDE the active console session (session 1) — drive via the
+# aw_smoke_skills scheduled task (Interactive principal), never over SSH.
+param(
+  [string]$Dota   = "C:\steamcmd\steamapps\common\dota 2 beta",
+  [string]$Addon  = "archer_wars",
+  [int]$LoadSeconds = 420   # load (~2min) + ~50 casts x 2s + hover sweep
+)
+$ErrorActionPreference = "Continue"
+$win64  = Join-Path $Dota "game\bin\win64"
+$log    = Join-Path $Dota "game\dota\console.log"
+$result = "C:\aw-smoke-result.txt"
+$video  = "C:\aw-skills.mp4"
+$shots  = "C:\aw-shots"
+
+"skills-smoke start $(Get-Date -Format o)" | Out-File $result -Encoding utf8
+if (Test-Path $log)   { Remove-Item $log -Force }
+if (Test-Path $video) { Remove-Item $video -Force }
+New-Item -ItemType Directory -Force -Path $shots | Out-Null
+Remove-Item "$shots\*.png" -Force -ErrorAction SilentlyContinue
+
+# 1) resource compile
+$rc = Join-Path $win64 "resourcecompiler.exe"
+& $rc -a -i "$Dota\content\dota_addons\$Addon\*" 2>&1 | Select-Object -Last 10 | Out-String | Add-Content $result
+
+# 2) desktop recording for the whole run (bounded -t so ffmpeg finalizes itself)
+$recSeconds = $LoadSeconds + 30
+$ffArgs = @(
+  "-y","-f","gdigrab","-framerate","15","-i","desktop",
+  "-t","$recSeconds","-c:v","libx264","-preset","ultrafast","-crf","28",
+  "-pix_fmt","yuv420p",$video
+)
+$ff = Start-Process -FilePath "ffmpeg" -ArgumentList $ffArgs -PassThru -WindowStyle Hidden
+"recording pid $($ff.Id) for ${recSeconds}s -> $video" | Add-Content $result
+
+# 3) launch: skills exerciser on, huge kill threshold so no early win ends the run
+$args = @(
+  "-novid","-tools","-addon",$Addon,"-condebug","-nominidumps","-nocrashdialog",
+  "-windowed","-w","1280","-h","720",
+  "+archer_wars_e2e","1","+archer_wars_e2e_kills","50",
+  "+archer_wars_e2e_skills","1",
+  "+dota_launch_custom_game","$Addon","$Addon"
+)
+$proc = Start-Process -FilePath (Join-Path $win64 "dota2.exe") -ArgumentList $args -PassThru
+
+Add-Type -AssemblyName System.Windows.Forms
+Add-Type -AssemblyName System.Drawing
+Add-Type @"
+using System;
+using System.Runtime.InteropServices;
+public static class AWIn {
+  [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+  [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
+  [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern IntPtr FindWindowW(string cls, string title);
+  [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hWnd, int cmd);
+  [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr hWnd, IntPtr after, int x, int y, int w, int h, uint flags);
+  [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hWnd, out RECT r);
+  public struct RECT { public int Left, Top, Right, Bottom; }
+}
+"@
+function Save-Shot([string]$name) {
+  try {
+    $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+    $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+    $g = [System.Drawing.Graphics]::FromImage($bmp)
+    $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+    $bmp.Save((Join-Path $shots "$name.png"))
+    $g.Dispose(); $bmp.Dispose()
+  } catch { "shot $name failed: $_" | Add-Content $result }
+}
+function Get-GameRect {
+  $hwnd = [AWIn]::FindWindowW($null, "Dota 2")
+  if ($hwnd -eq [IntPtr]::Zero) {
+    $p = Get-Process dota2 -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1
+    if ($p) { $hwnd = $p.MainWindowHandle }
+  }
+  $r = New-Object AWIn+RECT
+  if ($hwnd -ne [IntPtr]::Zero -and [AWIn]::GetWindowRect($hwnd, [ref]$r)) {
+    [AWIn]::SetForegroundWindow($hwnd) | Out-Null
+    return @{ ok = $true; x = $r.Left; y = $r.Top; w = ($r.Right - $r.Left); h = ($r.Bottom - $r.Top) }
+  }
+  return @{ ok = $false; x = 0; y = 0; w = 1280; h = 720 }
+}
+# Tooltip evidence: hover each HUD ability slot (bottom-center row), the item
+# slots right of them, and two custom shop-panel rows (left-center after the
+# reposition), pausing on each and screenshotting — a rendered tooltip is
+# plainly visible in the PNG; its absence localizes the tooltip bug.
+function Invoke-HoverSweep([string]$tag) {
+  $g = Get-GameRect
+  "hover sweep $tag rect ok=$($g.ok) $($g.x),$($g.y) $($g.w)x$($g.h)" | Add-Content $result
+  $points = @(
+    @{n="ability_q"; fx=0.415; fy=0.915}, @{n="ability_w"; fx=0.450; fy=0.915},
+    @{n="ability_e"; fx=0.485; fy=0.915}, @{n="ability_d"; fx=0.520; fy=0.915},
+    @{n="ability_f"; fx=0.555; fy=0.915}, @{n="ability_r"; fx=0.590; fy=0.915},
+    @{n="item_slot0"; fx=0.660; fy=0.900}, @{n="item_slot1"; fx=0.690; fy=0.900},
+    @{n="shoprow_top"; fx=0.085; fy=0.400}, @{n="shoprow_mid"; fx=0.085; fy=0.520}
+  )
+  foreach ($p in $points) {
+    $x = $g.x + [int]($g.w * $p.fx); $y = $g.y + [int]($g.h * $p.fy)
+    [AWIn]::SetCursorPos($x, $y) | Out-Null
+    Start-Sleep -Milliseconds 1700
+    Save-Shot ("hover_{0}_{1}" -f $tag, $p.n)
+  }
+}
+
+$HWND_TOPMOST = [IntPtr](-1)
+$elapsed = 0
+while ($elapsed -lt $LoadSeconds) {
+  Start-Sleep -Seconds 20
+  $elapsed += 20
+  # keep game frontmost for the recording (Asset Browser steals focus in tools)
+  $ab = [AWIn]::FindWindowW($null, "Asset Browser")
+  if ($ab -ne [IntPtr]::Zero) { [AWIn]::ShowWindow($ab, 6) | Out-Null }
+  $g = Get-GameRect
+  if ($g.ok) {
+    $hwnd = [AWIn]::FindWindowW($null, "Dota 2")
+    if ($hwnd -ne [IntPtr]::Zero) { [AWIn]::SetWindowPos($hwnd, $HWND_TOPMOST, 0, 0, 0, 0, 0x0003) | Out-Null }
+  }
+  Save-Shot ("shot_{0:d3}s" -f $elapsed)
+  # Two sweeps: mid-run (exerciser casting, heroes leveled) + late (items granted)
+  if ($elapsed -eq 200 -or $elapsed -eq 320) { Invoke-HoverSweep -tag "t$elapsed" }
+}
+"screenshots: $((Get-ChildItem $shots -Filter *.png).Count)" | Add-Content $result
+"process alive at kill: $(-not $proc.HasExited)" | Add-Content $result
+if (-not $proc.HasExited) { Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue }
+if (-not $ff.HasExited) { Wait-Process -Id $ff.Id -Timeout 90 -ErrorAction SilentlyContinue }
+if (Test-Path $video) { "recording done: $((Get-Item $video).Length) bytes" | Add-Content $result }
+else { "NO recording produced" | Add-Content $result }
+
+# 4) scan console log
+if (Test-Path $log) {
+  $lines = Get-Content $log
+  "console.log lines: $($lines.Count)" | Add-Content $result
+  "--- SCRIPT ERRORS ---" | Add-Content $result
+  ($lines | Select-String -Pattern "Script Error|attempt to|nil value|stack traceback|ERROR_FILEOPEN" | ForEach-Object { $_.Line }) | Add-Content $result
+  "--- SKILLS VERDICTS ---" | Add-Content $result
+  ($lines | Select-String -Pattern "\[SKILLS\]" | ForEach-Object { $_.Line }) | Add-Content $result
+  "--- E2E MARKERS ---" | Add-Content $result
+  ($lines | Select-String -Pattern "\[E2E\]" | ForEach-Object { $_.Line } | Select-Object -First 30) | Add-Content $result
+  "--- CLASS SELECT ---" | Add-Content $result
+  ($lines | Select-String -Pattern "ClassSelect:" | ForEach-Object { $_.Line }) | Add-Content $result
+  $logText = $lines -join "`n"
+  if ($logText -notmatch "\[SKILLS\] done") { "SKILLS FAIL: exercise never finished" | Add-Content $result }
+  elseif ($logText -match "\[SKILLS\] SUMMARY pass=(\d+) fail=(\d+)") {
+    "SKILLS RESULT: pass=$($Matches[1]) fail=$($Matches[2])" | Add-Content $result
+  }
+} else {
+  "NO console.log produced (launch may have failed)" | Add-Content $result
+}
+"smoke done $(Get-Date -Format o)" | Add-Content $result

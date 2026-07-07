@@ -18,6 +18,7 @@
 	"item_archer_ward"
 	{
 		"BaseClass"						"item_lua"
+		"AbilityTextureName"				"item_ward_observer"
 		"ScriptFile"					"items/item_archer_ward"
 		"ID"							"20001"
 		"AbilityBehavior"				"DOTA_ABILITY_BEHAVIOR_POINT"
@@ -39,6 +40,7 @@
 	"item_swap_gem"
 	{
 		"BaseClass"						"item_lua"
+		"AbilityTextureName"				"item_aether_lens"
 		"ScriptFile"					"items/item_swap_gem"
 		"ID"							"20002"
 		"AbilityBehavior"				"DOTA_ABILITY_BEHAVIOR_UNIT_TARGET"
@@ -57,6 +59,7 @@
 	"item_sacrificial_gem"
 	{
 		"BaseClass"						"item_lua"
+		"AbilityTextureName"				"item_crimson_guard"
 		"ScriptFile"					"items/item_sacrificial_gem"
 		"ID"							"20003"
 		"AbilityBehavior"				"DOTA_ABILITY_BEHAVIOR_NO_TARGET | DOTA_ABILITY_BEHAVIOR_IMMEDIATE"
@@ -78,6 +81,7 @@
 	"item_burst_gem"
 	{
 		"BaseClass"						"item_lua"
+		"AbilityTextureName"				"item_wind_lace"
 		"ScriptFile"					"items/item_burst_gem"
 		"ID"							"20004"
 		"AbilityBehavior"				"DOTA_ABILITY_BEHAVIOR_NO_TARGET | DOTA_ABILITY_BEHAVIOR_IMMEDIATE"
@@ -98,6 +102,7 @@
 	"item_pull_gem"
 	{
 		"BaseClass"						"item_lua"
+		"AbilityTextureName"				"item_force_staff"
 		"ScriptFile"					"items/item_pull_gem"
 		"ID"							"20005"
 		"AbilityBehavior"				"DOTA_ABILITY_BEHAVIOR_UNIT_TARGET"
@@ -120,6 +125,7 @@
 	"item_vision_gem"
 	{
 		"BaseClass"						"item_lua"
+		"AbilityTextureName"				"item_seer_stone"
 		"ScriptFile"					"items/item_vision_gem"
 		"ID"							"20006"
 		"AbilityBehavior"				"DOTA_ABILITY_BEHAVIOR_NO_TARGET | DOTA_ABILITY_BEHAVIOR_IMMEDIATE"
@@ -140,6 +146,7 @@
 	"item_reinforced_bow"
 	{
 		"BaseClass"						"item_lua"
+		"AbilityTextureName"				"item_dragon_lance"
 		"ScriptFile"					"items/item_reinforced_bow"
 		"ID"							"20007"
 		"ItemCost"						"750"
@@ -157,6 +164,7 @@
 	"item_lifesteal_mask"
 	{
 		"BaseClass"						"item_lua"
+		"AbilityTextureName"				"item_lifesteal"
 		"ScriptFile"					"items/item_lifesteal_mask"
 		"ID"							"20008"
 		"ItemCost"						"700"
@@ -174,6 +182,7 @@
 	"item_marksmans_luck"
 	{
 		"BaseClass"						"item_lua"
+		"AbilityTextureName"				"item_lesser_crit"
 		"ScriptFile"					"items/item_marksmans_luck"
 		"ID"							"20009"
 		"ItemCost"						"600"
@@ -188,6 +197,7 @@
 	"item_recipe_marksmans_luck_2"
 	{
 		"BaseClass"						"item_datadriven"
+		"AbilityTextureName"				"item_recipe"
 		"ID"							"20010"
 		"ItemCost"						"600"
 		"ItemRecipe"					"1"
@@ -201,6 +211,7 @@
 	"item_marksmans_luck_2"
 	{
 		"BaseClass"						"item_lua"
+		"AbilityTextureName"				"item_greater_crit"
 		"ScriptFile"					"items/item_marksmans_luck_2"
 		"ID"							"20011"
 		"ItemCost"						"1200"
@@ -215,6 +226,7 @@
 	"item_recipe_marksmans_luck_3"
 	{
 		"BaseClass"						"item_datadriven"
+		"AbilityTextureName"				"item_recipe"
 		"ID"							"20012"
 		"ItemCost"						"600"
 		"ItemRecipe"					"1"
@@ -228,6 +240,7 @@
 	"item_marksmans_luck_3"
 	{
 		"BaseClass"						"item_lua"
+		"AbilityTextureName"				"item_bloodthorn"
 		"ScriptFile"					"items/item_marksmans_luck_3"
 		"ID"							"20013"
 		"ItemCost"						"1800"
@@ -246,6 +259,7 @@
 	"item_dual_arrows"
 	{
 		"BaseClass"						"item_lua"
+		"AbilityTextureName"				"item_manta"
 		"ScriptFile"					"items/item_dual_arrows"
 		"ID"							"20014"
 		"ItemCost"						"300"
@@ -264,6 +278,7 @@
 	"item_mana_siphon"
 	{
 		"BaseClass"						"item_lua"
+		"AbilityTextureName"				"item_diffusal_blade"
 		"ScriptFile"					"items/item_mana_siphon"
 		"ID"							"20015"
 		"ItemCost"						"300"
@@ -282,6 +297,7 @@
 	"item_astral_compass"
 	{
 		"BaseClass"						"item_lua"
+		"AbilityTextureName"				"item_meteor_hammer"
 		"ScriptFile"					"items/item_astral_compass"
 		"ID"							"20016"
 		"ItemCost"						"300"
@@ -301,6 +317,7 @@
 	"item_elven_boots"
 	{
 		"BaseClass"						"item_lua"
+		"AbilityTextureName"				"item_boots"
 		"ScriptFile"					"items/item_elven_boots"
 		"ID"							"20017"
 		"ItemCost"						"300"
@@ -319,6 +336,7 @@
 	"item_eagle_eye"
 	{
 		"BaseClass"						"item_lua"
+		"AbilityTextureName"				"item_gem"
 		"ScriptFile"					"items/item_eagle_eye"
 		"ID"							"20018"
 		"ItemCost"						"150"
@@ -332,6 +350,7 @@
 	"item_recipe_welling_boots"
 	{
 		"BaseClass"						"item_datadriven"
+		"AbilityTextureName"				"item_recipe"
 		"ID"							"20019"
 		"ItemCost"						"300"
 		"ItemRecipe"					"1"
@@ -345,6 +364,7 @@
 	"item_welling_boots"
 	{
 		"BaseClass"						"item_lua"
+		"AbilityTextureName"				"item_phase_boots"
 		"ScriptFile"					"items/item_welling_boots"
 		"ID"							"20020"
 		"ItemCost"						"600"
@@ -363,6 +383,7 @@
 	"item_recipe_enchanted_boots"
 	{
 		"BaseClass"						"item_datadriven"
+		"AbilityTextureName"				"item_recipe"
 		"ID"							"20021"
 		"ItemCost"						"500"
 		"ItemRecipe"					"1"
@@ -376,6 +397,7 @@
 	"item_enchanted_boots"
 	{
 		"BaseClass"						"item_lua"
+		"AbilityTextureName"				"item_travel_boots"
 		"ScriptFile"					"items/item_enchanted_boots"
 		"ID"							"20022"
 		"ItemCost"						"800"
@@ -394,6 +416,7 @@
 	"item_recipe_phoenix_shortbow"
 	{
 		"BaseClass"						"item_datadriven"
+		"AbilityTextureName"				"item_recipe"
 		"ID"							"20023"
 		"ItemCost"						"250"
 		"ItemRecipe"					"1"
@@ -407,6 +430,7 @@
 	"item_phoenix_shortbow"
 	{
 		"BaseClass"						"item_lua"
+		"AbilityTextureName"				"item_radiance"
 		"ScriptFile"					"items/item_phoenix_shortbow"
 		"ID"							"20024"
 		"ItemCost"						"1000"
@@ -426,6 +450,7 @@
 	"item_recipe_jotnar_warbow"
 	{
 		"BaseClass"						"item_datadriven"
+		"AbilityTextureName"				"item_recipe"
 		"ID"							"20025"
 		"ItemCost"						"250"
 		"ItemRecipe"					"1"
@@ -439,6 +464,7 @@
 	"item_jotnar_warbow"
 	{
 		"BaseClass"						"item_lua"
+		"AbilityTextureName"				"item_skadi"
 		"ScriptFile"					"items/item_jotnar_warbow"
 		"ID"							"20026"
 		"ItemCost"						"1000"
@@ -458,6 +484,7 @@
 	"item_recipe_raiju_longbow"
 	{
 		"BaseClass"						"item_datadriven"
+		"AbilityTextureName"				"item_recipe"
 		"ID"							"20027"
 		"ItemCost"						"250"
 		"ItemRecipe"					"1"
@@ -471,6 +498,7 @@
 	"item_raiju_longbow"
 	{
 		"BaseClass"						"item_lua"
+		"AbilityTextureName"				"item_maelstrom"
 		"ScriptFile"					"items/item_raiju_longbow"
 		"ID"							"20028"
 		"ItemCost"						"1000"

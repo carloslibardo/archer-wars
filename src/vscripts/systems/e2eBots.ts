@@ -31,8 +31,10 @@ import { heroForPlayer } from "../lib/heroResolve";
 import { pickAvailable } from "../lib/pickAvailable";
 import { ClassSelect } from "./classSelect";
 import { ShopZone } from "./shopZone";
+import { SkillsExercise } from "./skillsExercise";
 import { BotEngine } from "../bots/botEngine";
 import { DifficultyParams, E2E_SMOKE_PROFILE } from "../bots/difficulty";
+import { ALLOWED_ARCHER_HEROES, TIER_LOCKED_HERO_LIST } from "./heroPick";
 
 const MAX_PLAYER_SLOTS = 24;
 const SEARCH_RADIUS = 6000;
@@ -59,6 +61,16 @@ function fillBotsEnabled(): boolean {
  */
 function engineDriveEnabled(): boolean {
     return (Convars.GetInt("archer_wars_e2e_engine_drive") ?? 0) > 0;
+}
+
+/**
+ * Opt-in (default OFF): instead of playing the match, assign one bot per
+ * class (all 7, tier gates bypassed) and run the SkillsExercise cast-by-cast
+ * PASS/FAIL sweep over every ability and active item. Combat loops stay off
+ * so the recording shows each cast in isolation. `+archer_wars_e2e_skills 1`.
+ */
+function skillsExerciseEnabled(): boolean {
+    return (Convars.GetInt("archer_wars_e2e_skills") ?? 0) > 0;
 }
 
 /**
@@ -140,6 +152,16 @@ export class E2EBots {
             GameRules.SetTimeOfDay(0.5);
             return 60;
         });
+        if (skillsExerciseEnabled()) {
+            // Skills sweep replaces the match: deterministic classes covering
+            // all 7 kits, no combat driver, then the cast-by-cast exerciser.
+            // Class swaps run through async precache (ClassSelect), so give
+            // the roster a beat to settle before building the cast queue.
+            Timers.CreateTimer(1, () => this.assignAllClassesForSkills());
+            Timers.CreateTimer(8, () => new SkillsExercise(this.botsToDrive()).start());
+            Timers.CreateTimer(3, () => this.logTerrainProfile());
+            return;
+        }
         Timers.CreateTimer(1, () => this.assignClasses());
         Timers.CreateTimer(2, () => {
             // Opt-in: exercise the REAL BotEngine path in the smoke. The e2e
@@ -302,6 +324,20 @@ export class E2EBots {
             engine.addBot(playerId);
         }
         engine.start();
+    }
+
+    /**
+     * Skills mode: one bot per class, all 7 kits covered in a fixed order
+     * (base 4 then tier-locked 3, gates bypassed — tools-only). Extra bots
+     * wrap around the roster so every seat still gets a class.
+     */
+    private assignAllClassesForSkills(): void {
+        const classes: readonly string[] = [...ALLOWED_ARCHER_HEROES, ...TIER_LOCKED_HERO_LIST];
+        const bots = this.botsToDrive();
+        for (let i = 0; i < bots.length; i++) {
+            this.classSelect.forcePickForTest(bots[i], classes[i % classes.length]);
+        }
+        print(`[SKILLS] classes force-assigned: ${math.min(bots.length, classes.length)}/${classes.length} kits covered`);
     }
 
     private assignClasses(): void {

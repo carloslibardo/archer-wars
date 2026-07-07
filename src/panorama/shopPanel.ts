@@ -43,6 +43,14 @@
 
             const row = $.CreatePanel("Panel", itemsContainer!, "ShopRow_" + internalName);
             row.AddClass("ShopPanel__Row");
+            // Native item tooltip (name + Description + AbilityValues rows from
+            // addon_*.txt) on hover — items reuse the ability-tooltip event.
+            row.SetPanelEvent("onmouseover", () => {
+                $.DispatchEvent("DOTAShowAbilityTooltip", row, internalName);
+            });
+            row.SetPanelEvent("onmouseout", () => {
+                $.DispatchEvent("DOTAHideAbilityTooltip", row);
+            });
 
             const itemImage = $.CreatePanel("DOTAItemImage", row, "ShopRowImage_" + internalName);
             itemImage.AddClass("ShopPanel__RowImage");

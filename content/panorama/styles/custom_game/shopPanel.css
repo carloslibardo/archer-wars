@@ -6,14 +6,13 @@
        shop" in the 2026-07-06 playtest even though they are in the catalog and
        fully purchasable. overflow: scroll (below) stays as a backstop. */
     height: 540px;
-    /* Right-CENTER, not a bottom corner: bottom-right covered the native
-       minimap for players running Dota's "Minimap on the right" option —
-       minimap invisible all match (2026-07-05 playtest, flipped HUD:
-       quickbuy/gold sat bottom-left). Center-right is empty in both HUD
-       layouts. */
-    horizontal-align: right;
+    /* Left-CENTER: right-center overlapped the native scoreboard/leaderboard
+       column (2026-07-06 playtest screenshots — item rows unreadable behind
+       "Leader: Archer Bot 3"). The left edge only hosts the small KDA block
+       at the very top, so center-left is clear in both HUD layouts. */
+    horizontal-align: left;
     vertical-align: center;
-    x: -16px;
+    x: 16px;
     y: 0px;
     background-color: rgba(10, 10, 14, 0.78);
     border: 1px solid rgba(201, 162, 90, 0.5);
