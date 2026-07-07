@@ -117,7 +117,7 @@ describe("rollHuntWaypoint", () => {
     const self = entries[0]; // standing exactly at the mouth
     const wp = rollHuntWaypoint({
       selfPos: self,
-      rng: seq(0.9, 0.9, 0.9), // full-range roll at (2000, 2000)
+      rng: seq(0.9, 0.98, 0.98), // full-range roll at (2400, 2400) — outer field under v2 geometry
       canPath: (_f, to) => dist(to, vec(0, 0)) > ARENA.moat.outer, // outer field only
       huntRange: 2500,
       preferPlateau: true,

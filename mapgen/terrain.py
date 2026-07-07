@@ -64,7 +64,33 @@ def _hillock_eligible(x, y, arena):
         return False
     lane = (arena["ramps"]["width"] / 2 + arena["ramps"]["shoulder"]
             + arena["hillocks"]["rampLaneClearance"])
-    return not _within_ramp_angle(x, y, arena, lane)
+    if _within_ramp_angle(x, y, arena, lane):
+        return False
+    # Field mounts overlap this outer-field band (centers at ringRadius);
+    # keep hillocks off every mount footprint so a mound never lands on a
+    # graded mount side (same clear-the-obstacle rule as ramp lanes).
+    return not _near_mount(x, y, arena)
+
+
+def _near_mount(x, y, arena):
+    """True when (x, y) lies on a field mount footprint (flat top + graded
+    side). Mirror of mesh_heights.mount_centers placement; no-op when the
+    arena export predates mounts."""
+    m = arena.get("mounts")
+    if not m:
+        return False
+    n = arena["ramps"]["count"]
+    seg = 2 * math.pi / n
+    offset = math.radians(m["angleOffsetDeg"])
+    cx0, cy0 = arena["center"]
+    base = m["baseRadius"]
+    for i in range(n):
+        a = seg * i + offset
+        cx = cx0 + m["ringRadius"] * math.cos(a)
+        cy = cy0 + m["ringRadius"] * math.sin(a)
+        if math.sqrt((x - cx) ** 2 + (y - cy) ** 2) < base:
+            return True
+    return False
 
 
 def _paint_hillocks(heights, water, arena, origin, cell_size, grid_w, grid_h):

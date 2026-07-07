@@ -14,21 +14,26 @@
 // dimensions from the Hammer map (design spec Phase 7) — see
 // PLAN2-BUILD-TODO.md. It's now a constructor default rather than a hard-coded
 // constant so the map/tests can override it once the real brush size is known.
+import { shopPoints } from "../lib/arenaManifest";
+
 const POLL_INTERVAL_SECONDS = 0.25;
 const DEFAULT_SHOP_ZONE_RADIUS = 300;
-// Map-center fallback used until the Hammer `archer_wars_shop_zone` entity is
-// placed. The design spec puts the shop "at map center", so (0,0) is the best
-// available guess; z is irrelevant to the flat-distance FindUnitsInRadius check.
-const FALLBACK_SHOP_ORIGIN: [number, number, number] = [0, 0, 128];
+// Nominal z for the manifest-derived fallback origins (map v2 puts shops on the
+// plateau top and a mount top, both z=384) — but GetGroundPosition snaps every
+// origin to the real surface before use, so this is only a placeholder that
+// keeps the flat-distance FindUnitsInRadius check happy.
+const FALLBACK_ORIGIN_Z = 128;
 
 /**
- * The center shop zone — design spec: "physical zone at map center, always
- * visible and exposed — deliberate ambush bait." This system tracks who's
- * standing within `radius` (default `DEFAULT_SHOP_ZONE_RADIUS`) of the entity
+ * The shop zones — design spec: "physical zone(s), always visible and exposed —
+ * deliberate ambush bait." Map v2 (jul07) runs TWO shops: the plateau center
+ * and the far-west mount top (see `arenaManifest.shopPoints()`). This system
+ * tracks who's standing within `radius` (default `DEFAULT_SHOP_ZONE_RADIUS`) of
+ * ANY zone and exposes that via a net table. Origins come from every entity
  * named `archer_wars_shop_zone` (to be placed in the Hammer map, per the design
- * spec's Phase 7) and exposes that via a net table. Until that entity exists it
- * falls back to map center and warns once (see `resolveShopOrigin`), so the
- * zone is functional pre-Hammer rather than silently dead.
+ * spec's Phase 7); until those exist it falls back to `shopPoints()` and warns
+ * once (see `resolveShopOrigins`), so the zones are functional pre-Hammer rather
+ * than silently dead.
  *
  * Scope note: this does NOT itself block item purchases outside the zone —
  * that enforcement belongs to the custom Panorama shop panel (design spec
@@ -43,8 +48,9 @@ export class ShopZone {
     private timerName?: string;
     private warnedMissingEntity = false;
     private warnedStructureFailed = false;
-    private markerParticle?: ParticleID;
-    private structure?: CDOTA_BaseNPC;
+    // One marker/structure per resolved zone origin, created lazily by index.
+    private markerParticles: ParticleID[] = [];
+    private structures: CDOTA_BaseNPC[] = [];
 
     constructor(
         private readonly triggerName: string = "archer_wars_shop_zone",
@@ -57,10 +63,10 @@ export class ShopZone {
 
     stop(): void {
         if (this.timerName) Timers.RemoveTimer(this.timerName);
-        if (this.structure !== undefined && !this.structure.IsNull()) {
-            this.structure.RemoveSelf();
-            this.structure = undefined;
+        for (const structure of this.structures) {
+            if (structure !== undefined && !structure.IsNull()) structure.RemoveSelf();
         }
+        this.structures = [];
     }
 
     isPlayerInside(playerId: PlayerID): boolean {
@@ -68,26 +74,25 @@ export class ShopZone {
     }
 
     private poll(): number {
-        const origin = this.resolveShopOrigin();
-        if (origin) {
-            // Snap visuals to the plateau surface: the shop sits on the raised
-            // map-center plateau (top z=384), while the fallback origin is z=128.
-            // Detection is a flat 2D radius check so z is irrelevant there, but a
-            // ring/structure drawn at z=128 would clip under the plateau.
-            const grounded = GetGroundPosition(origin, undefined);
-            this.ensureMarker(grounded);
-            this.ensureStructure(grounded);
-        }
+        const origins = this.resolveShopOrigins();
         const nowInside = new Set<PlayerID>();
 
-        if (origin) {
+        for (let i = 0; i < origins.length; i++) {
+            // Snap visuals to the surface: shops sit on the raised plateau top /
+            // mount top (z=384), while the fallback origins are z=128. Detection
+            // is a flat 2D radius check so z is irrelevant there, but a
+            // ring/structure drawn at z=128 would clip under the plateau.
+            const grounded = GetGroundPosition(origins[i], undefined);
+            this.ensureMarker(i, grounded);
+            this.ensureStructure(i, grounded);
+
             // Reference team doesn't matter for filtering: BOTH combined with any
             // single reference team returns friendly-to-it + enemy-to-it, which is
             // every unit regardless of actual team — needed here since Archer Wars
             // FFA puts every player on their own team (see GameMode.ts's FFA_TEAMS).
             const units = FindUnitsInRadius(
                 DotaTeam.NEUTRALS,
-                origin,
+                grounded,
                 undefined,
                 this.radius,
                 UnitTargetTeam.BOTH,
@@ -97,6 +102,7 @@ export class ShopZone {
                 false,
             );
 
+            // A player inside ANY zone counts as inside — the union across zones.
             for (const unit of units) {
                 if (!unit.IsRealHero()) continue;
                 nowInside.add(unit.GetPlayerOwnerID());
@@ -121,15 +127,16 @@ export class ShopZone {
      * lazily from poll(), because the origin may come from the Hammer entity
      * which need not exist at construction time.
      */
-    private ensureMarker(origin: Vector): void {
-        if (this.markerParticle !== undefined) return;
-        this.markerParticle = ParticleManager.CreateParticle(
+    private ensureMarker(index: number, origin: Vector): void {
+        if (this.markerParticles[index] !== undefined) return;
+        const particle = ParticleManager.CreateParticle(
             "particles/ui_mouseactions/range_display.vpcf",
             ParticleAttachment.CUSTOMORIGIN,
             undefined,
         );
-        ParticleManager.SetParticleControl(this.markerParticle, 0, origin);
-        ParticleManager.SetParticleControl(this.markerParticle, 1, Vector(this.radius, 0, 0));
+        ParticleManager.SetParticleControl(particle, 0, origin);
+        ParticleManager.SetParticleControl(particle, 1, Vector(this.radius, 0, 0));
+        this.markerParticles[index] = particle;
     }
 
     /**
@@ -140,9 +147,9 @@ export class ShopZone {
      * made invulnerable + phased + zero-hull so it can never block the walkway
      * through the ring. Server-only — units don't exist client-side.
      */
-    private ensureStructure(origin: Vector): void {
+    private ensureStructure(index: number, origin: Vector): void {
         if (!IsServer()) return;
-        if (this.structure !== undefined && !this.structure.IsNull()) return;
+        if (this.structures[index] !== undefined && !this.structures[index].IsNull()) return;
 
         const unit = CreateUnitByName(
             "npc_archer_shop",
@@ -168,25 +175,33 @@ export class ShopZone {
         // Phased + zero hull: never blocks movement through the shop ring.
         unit.AddNewModifier(unit, undefined, "modifier_phased", {});
         unit.SetHullRadius(0);
-        this.structure = unit;
+        this.structures[index] = unit;
     }
 
-    private resolveShopOrigin(): Vector | undefined {
-        const entity = Entities.FindByName(undefined, this.triggerName);
-        if (entity) return entity.GetAbsOrigin();
+    private resolveShopOrigins(): Vector[] {
+        // Collect EVERY placed shop-zone entity (Hammer can drop more than one):
+        // Entities.FindByName chains from the previous handle to iterate.
+        const origins: Vector[] = [];
+        let handle = Entities.FindByName(undefined, this.triggerName);
+        while (handle) {
+            origins.push(handle.GetAbsOrigin());
+            handle = Entities.FindByName(handle, this.triggerName);
+        }
+        if (origins.length > 0) return origins;
 
-        // Hammer entity not placed yet: instead of silently returning undefined
-        // every tick (leaving the shop zone permanently empty and un-diagnosable),
-        // fall back to map center so the zone is functional, and warn exactly once.
+        // Hammer entities not placed yet: instead of silently returning nothing
+        // every tick (leaving the shop zones permanently empty and un-diagnosable),
+        // fall back to the arena manifest's shop points so the zones are functional,
+        // and warn exactly once.
         if (!this.warnedMissingEntity) {
             this.warnedMissingEntity = true;
             print(
-                `[ShopZone] entity "${this.triggerName}" not found — using map-center fallback ` +
-                    `(${FALLBACK_SHOP_ORIGIN[0]}, ${FALLBACK_SHOP_ORIGIN[1]}). ` +
-                    `Place the trigger in the Hammer map to set the real shop location.`,
+                `[ShopZone] no "${this.triggerName}" entities found — using arena-manifest ` +
+                    `shopPoints() fallback. Place the triggers in the Hammer map to set the ` +
+                    `real shop locations.`,
             );
         }
-        return Vector(FALLBACK_SHOP_ORIGIN[0], FALLBACK_SHOP_ORIGIN[1], FALLBACK_SHOP_ORIGIN[2]) as Vector;
+        return shopPoints().map(p => Vector(p[0], p[1], FALLBACK_ORIGIN_Z) as Vector);
     }
 
     private syncNetTable(playerId: PlayerID, insideShopZone: boolean): void {

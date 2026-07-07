@@ -4,7 +4,8 @@ import json
 import math
 import os
 
-from trees import SHOP_CLEAR, TREE_MODELS, in_lane, place_trees
+from mesh_heights import mount_centers
+from trees import SHOP_CLEAR, TREE_MODELS, in_lane, near_mount, place_trees
 
 ARENA = json.load(open(os.path.join(os.path.dirname(__file__), "arena.json")))
 
@@ -54,6 +55,19 @@ def test_bands_only_plateau_edge_or_field_belt():
         on_plateau = r < plateau
         in_belt = belt_in < r < belt_out
         assert on_plateau or in_belt, f"tree out of band at r={r:.0f}"
+
+
+def test_no_tree_on_a_mount():
+    # no trunk lands on a mount footprint (flat top + graded side); a tree on a
+    # tilted mount side would float/clip. baseRadius clearance, exact.
+    base = ARENA["mounts"]["baseRadius"]
+    centers = mount_centers(ARENA)
+    for t in place_trees(ARENA):
+        for cx, cy in centers:
+            assert math.hypot(t["x"] - cx, t["y"] - cy) >= base, (
+                f"tree at ({t['x']:.0f},{t['y']:.0f}) on mount ({cx:.0f},{cy:.0f})"
+            )
+        assert not near_mount(t["x"], t["y"], ARENA)
 
 
 def test_both_bands_populated():

@@ -14,7 +14,9 @@ so every band is designed on the right side of that line:
                                         quad — render-only, terrain occludes it
                                         everywhere the ground is above 96)
   bridge        moat span on-ramp   field.z  (dry fast lane vs slow wet ditch)
-  outer field   outer..rim.inner    field.z
+  outer field   outer..rim.inner    field.z, EXCEPT the 5 field mounts:
+  field mount   d<=topRadius        mounts.z (flat perch)
+                topRadius..baseRadius  384 -> 128 (~39 deg, WALKS — climbable side)
   rim wall      rim.inner..rim.outer  128 -> 600 (~67 deg, BLOCKS — arena edge)
   beyond        rim.z
 
@@ -27,6 +29,39 @@ import math
 
 def _lerp(a, b, t):
     return a + (b - a) * max(0.0, min(1.0, t))
+
+
+def mount_centers(arena):
+    """Flat-top centers of the field mounts — mirror of arenaManifest.ts
+    mountCenters(): one per ramp segment at angle seg*i + angleOffsetDeg, at
+    radius ringRadius from center. Offset keeps every mount off the ramp lanes
+    and the spawn points."""
+    m = arena["mounts"]
+    n = arena["ramps"]["count"]
+    seg = 2 * math.pi / n
+    offset = math.radians(m["angleOffsetDeg"])
+    cx, cy = arena["center"]
+    return [
+        (cx + m["ringRadius"] * math.cos(seg * i + offset),
+         cy + m["ringRadius"] * math.sin(seg * i + offset))
+        for i in range(n)
+    ]
+
+
+def mount_height_at(x, y, arena):
+    """Mount surface height at (x, y), or None when off every mount — mirror of
+    arenaManifest.ts mountHeightAt(). Flat top within topRadius, then a straight
+    walkable grade z -> field.z out to baseRadius (< 45 deg by design)."""
+    m = arena["mounts"]
+    top_r, base_r, z = m["topRadius"], m["baseRadius"], m["z"]
+    field = arena["field"]["z"]
+    for cx, cy in mount_centers(arena):
+        d = math.sqrt((x - cx) ** 2 + (y - cy) ** 2)
+        if d <= top_r:
+            return z
+        if d < base_r:
+            return _lerp(z, field, (d - top_r) / (base_r - top_r))
+    return None
 
 
 def _on_ramp_angle(x, y, arena, r):
@@ -70,7 +105,9 @@ def height_at(x, y, arena):
             return bed
         return _lerp(bed, field, (r - m["bankOutStart"]) / (m["outer"] - m["bankOutStart"]))
     if r < rim["inner"]:
-        return field
+        # Outer field ring hosts the 5 field mounts; flat field everywhere else.
+        mh = mount_height_at(x, y, arena)
+        return mh if mh is not None else field
     if r <= rim["outer"]:
         return _lerp(field, rim_top, (r - rim["inner"]) / (rim["outer"] - rim["inner"]))
     return rim_top

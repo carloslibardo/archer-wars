@@ -15,6 +15,8 @@ Exclusions (every constant from arena.json):
   - ramp lane corridors: a (width/2 + shoulder + rampLaneClearance) arc around
     each of the `count` evenly-spaced lane centerlines (0, 2pi/n, ...). That
     half-corridor (≈656u) is ≥ width+shoulder, so gate approaches stay clear
+  - field mounts: the whole footprint of each of the 5 mounts (flat top +
+    graded side, baseRadius + MOUNT_CLEAR) — no trunk on a tilted mount side
   - rim wall + beyond: the belt ends INSIDE rim.inner
 
 Bands seeded:
@@ -24,8 +26,16 @@ Bands seeded:
 """
 import math
 
+from mesh_heights import mount_centers
+
 # Keep-out radius around the central shop (r < 600 of center per the map spec).
 SHOP_CLEAR = 600.0
+
+# Extra margin (units) past a mount's baseRadius kept clear of trees, so no
+# trunk lands on a graded mount side or crowds the climb onto the perch. The
+# whole mount footprint (flat top + walkable slope) is excluded — a tree on the
+# tilted side would float/clip, and one on the narrow top blocks the perch.
+MOUNT_CLEAR = 60.0
 
 # Verified-shipping dota tree models (real pak01 assets):
 #   tree_oak_00 — the engine's default temp-tree model (octarine TempTree) and
@@ -55,6 +65,16 @@ def _lane_half(arena):
     r = arena["ramps"]
     clr = arena.get("hillocks", {}).get("rampLaneClearance", 200)
     return r["width"] / 2 + r["shoulder"] + clr
+
+
+def near_mount(x, y, arena):
+    """True when (x, y) falls on a field mount's footprint (flat top + graded
+    side) plus MOUNT_CLEAR margin — trees stay off mounts entirely."""
+    m = arena.get("mounts")
+    if not m:
+        return False
+    clr = m["baseRadius"] + MOUNT_CLEAR
+    return any(math.hypot(x - cx, y - cy) < clr for cx, cy in mount_centers(arena))
 
 
 def in_lane(x, y, arena, r):
@@ -104,6 +124,8 @@ def _ring_band(arena, r_in, r_out, spacing, rate, ring_step, seed, tag):
             if rr < SHOP_CLEAR:
                 continue
             if in_lane(x, y, arena, rr):
+                continue
+            if near_mount(x, y, arena):
                 continue
             out.append({
                 "x": x,

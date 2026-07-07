@@ -34,10 +34,11 @@ def test_field_ring_stays_flat_and_dry():
     assert w[vidx(1792, 0)] is False
 
 def test_moat_vertex_off_ramp_is_water():
-    # (-2048, 0) → r=2048 in moat band; angle π is between ramp 2 (144°) and ramp 3 (216°)
+    # (-2560, 0) → r=2560 in moat band (2400..3000); angle π is between ramp 2
+    # (144°) and ramp 3 (216°), so off-ramp → wet
     h, w = painted()
-    assert w[vidx(-2048, 0)] is True
-    assert h[vidx(-2048, 0)] == 0
+    assert w[vidx(-2560, 0)] is True
+    assert h[vidx(-2560, 0)] == 0
 
 def test_ramp_vertex_in_moat_band_is_dry():
     # (2048, 0) → r=2048, angle 0 = ramp 0 center
@@ -47,8 +48,8 @@ def test_ramp_vertex_in_moat_band_is_dry():
 
 def test_rim_vertex_is_raised():
     h, _ = painted()
-    # 3328 = 13 cells: inside rim band (3200..3600)
-    assert h[vidx(3328, 0)] == 3
+    # 4352 = 17 cells: inside rim band (rim.inner..rim.outer = 4300..4500)
+    assert h[vidx(4352, 0)] == 3
 
 def test_outside_rim_stays_flat():
     h, w = painted()
@@ -103,8 +104,8 @@ def test_nonramp_wall_ring_is_raised():
     # 2 levels above both the court inside and the field outside.
     h, _ = painted()
     assert h[vidx(-1280, 0)] == 0  # r=1280: court floor inside the wall
-    assert h[vidx(-1536, 0)] == 2  # r=1536: wall band (1400..1784)
-    assert h[vidx(-2048, 0)] == 0  # r=2048: moat bed vertex stays level 0
+    assert h[vidx(-1792, 0)] == 2  # r=1792: wall band (1600..1856)
+    assert h[vidx(-2560, 0)] == 0  # r=2560: moat bed vertex stays level 0
 
 
 def test_hillocks_exist_and_stay_low():
@@ -133,3 +134,37 @@ def test_hillocks_deterministic():
     h1, _ = painted()
     h2, _ = painted()
     assert h1 == h2
+
+
+def _mount_centers():
+    m = ARENA["mounts"]
+    n = ARENA["ramps"]["count"]
+    seg = 2 * math.pi / n
+    off = math.radians(m["angleOffsetDeg"])
+    return [
+        (m["ringRadius"] * math.cos(seg * i + off),
+         m["ringRadius"] * math.sin(seg * i + off))
+        for i in range(n)
+    ]
+
+
+def test_hillocks_clear_of_mounts():
+    # (e) the outer-field hillock band overlaps the mount ring (centers at
+    # ringRadius=3600); no level-1 mound may land on a mount footprint, else a
+    # nav-blocking mound would sit on a graded mount side.
+    h, _ = painted()
+    vw = GRID_W + 1
+    base = ARENA["mounts"]["baseRadius"]
+    centers = _mount_centers()
+    found = 0
+    for j in range(GRID_H + 1):
+        for i in range(vw):
+            if h[j * vw + i] != 1:
+                continue
+            found += 1
+            x, y = ORIGIN[0] + i * CELL, ORIGIN[1] + j * CELL
+            for cx, cy in centers:
+                assert math.hypot(x - cx, y - cy) >= base, (
+                    f"hillock ({x:.0f},{y:.0f}) on mount at ({cx:.0f},{cy:.0f})"
+                )
+    assert found >= 2, "expected hillocks to still be painted around the mounts"

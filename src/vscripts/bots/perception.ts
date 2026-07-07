@@ -1,3 +1,4 @@
+import { shopPoints } from "../lib/arenaManifest";
 import { heroForPlayer } from "../lib/heroResolve";
 import { ThreatRecord, ThreatRegistry } from "./arrowTracker";
 import { perceivedThreats } from "./dodge";
@@ -37,10 +38,17 @@ export interface BotSnapshot {
 
 const MAX_PLAYER_SLOTS = 24;
 const SHOP_ENTITY_NAME = "archer_wars_shop_zone";
-// Mirrors ShopZone's map-center fallback: until the Hammer trigger entity is
-// placed, the shop system treats (0,0) as the zone center — bots must agree,
-// or they'd never path to shop while ShopZone happily sells at map center.
-const FALLBACK_SHOP_POS: Vec2 = { x: 0, y: 0 };
+
+/**
+ * Nearest shop origin to `selfPos`. Map v2 runs two shops (plateau center +
+ * west mount top), so a bot must beeline to whichever is closest rather than
+ * always the center — mirrors ShopZone, which sells at ANY zone.
+ */
+export function nearestShopPos(selfPos: Vec2, origins: readonly Vec2[]): Vec2 {
+    let best = origins[0];
+    for (const p of origins) if (dist(selfPos, p) < dist(selfPos, best)) best = p;
+    return best;
+}
 
 interface Track {
     pos: Vec2;
@@ -102,9 +110,6 @@ export class Perception {
         }
         enemies.sort((a, b) => a.distance - b.distance);
 
-        const shopEntity = Entities.FindByName(undefined, SHOP_ENTITY_NAME);
-        const shopOrigin = shopEntity?.GetAbsOrigin();
-
         return {
             now,
             selfPos,
@@ -113,8 +118,25 @@ export class Perception {
             gold: PlayerResource.GetGold(playerId),
             enemies,
             threats: perceivedThreats(this.registry.live(now), playerId, now, reactionMs),
-            shopPos: shopOrigin ? vec(shopOrigin.x, shopOrigin.y) : FALLBACK_SHOP_POS,
+            shopPos: nearestShopPos(selfPos, this.resolveShopOrigins()),
             insideShopZone,
         };
+    }
+
+    /**
+     * Every placed `archer_wars_shop_zone` entity, else the arena-manifest shop
+     * points — the same fallback ShopZone uses, so bots path to a real shop
+     * even before the Hammer triggers exist.
+     */
+    private resolveShopOrigins(): Vec2[] {
+        const origins: Vec2[] = [];
+        let handle = Entities.FindByName(undefined, SHOP_ENTITY_NAME);
+        while (handle) {
+            const o = handle.GetAbsOrigin();
+            origins.push(vec(o.x, o.y));
+            handle = Entities.FindByName(handle, SHOP_ENTITY_NAME);
+        }
+        if (origins.length > 0) return origins;
+        return shopPoints().map(p => vec(p[0], p[1]));
     }
 }
