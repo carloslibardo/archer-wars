@@ -7,9 +7,15 @@
 //    for custom games, so all language files must mirror the same token set);
 //  - every DOTA_Tooltip_ability_* value-label token points at a real ability
 //    and a real AbilityValues key (a typo silently hides the tooltip row);
-//  - resource files keep the UTF-8 BOM the engine encoding sniff requires
-//    (commit b42545f: BOM-less non-ASCII files fail to load AT ALL, which
-//    nulls every token in the file).
+//  - resource localization files are UTF-16 LE with a BOM (0xFF 0xFE). This is
+//    the encoding Dota's KeyValues localization loader (the one that feeds the
+//    NATIVE HUD ability tooltips) requires. Earlier UTF-8 attempts both failed:
+//    BOM-less non-ASCII nulled every token (commit b42545f), and UTF-8-with-BOM
+//    still showed NO tooltip at all — the UTF-8 BOM (0xEF 0xBB 0xBF) is misread
+//    as a UTF-16 code unit and corrupts the whole file. The panorama/localization
+//    system tolerates UTF-8; this resource/ KV system does not. Custom-UI archer
+//    names are hardcoded (localHud.ts / hud.xml) so they masked the load failure,
+//    leaving ability tooltips as the only visible casualty (2026-07-06).
 import { readdirSync, readFileSync } from "fs";
 import { join } from "path";
 import { describe, expect, it } from "vitest";
@@ -83,12 +89,12 @@ describe("hero ability wiring", () => {
 
 describe.each(addonFiles)("%s", file => {
     const raw = readFileSync(join(RESOURCE_DIR, file));
-    const text = raw.toString("utf8");
+    const text = raw.toString("utf16le");
     const kv = parseKV(text);
     const tokens = (kv["lang"] as KV)["Tokens"] as KV;
 
-    it("keeps the UTF-8 BOM the engine encoding sniff requires", () => {
-        expect(raw.subarray(0, 3)).toEqual(Buffer.from([0xef, 0xbb, 0xbf]));
+    it("is UTF-16 LE with a BOM (the encoding the KV localization loader requires)", () => {
+        expect(raw.subarray(0, 2)).toEqual(Buffer.from([0xff, 0xfe]));
     });
 
     it("has a name and _Description token for every hero ability", () => {
@@ -126,7 +132,7 @@ describe.each(addonFiles)("%s", file => {
     });
 
     it("mirrors the exact token set of addon_english.txt", () => {
-        const englishKV = parseKV(readFileSync(join(RESOURCE_DIR, "addon_english.txt"), "utf8"));
+        const englishKV = parseKV(readFileSync(join(RESOURCE_DIR, "addon_english.txt"), "utf16le"));
         const englishTokens = Object.keys(((englishKV["lang"] as KV)["Tokens"] as KV)).sort();
         expect(Object.keys(tokens).sort()).toEqual(englishTokens);
     });
