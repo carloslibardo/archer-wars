@@ -18,6 +18,16 @@ import { shopPoints } from "../lib/arenaManifest";
 
 const POLL_INTERVAL_SECONDS = 0.25;
 const DEFAULT_SHOP_ZONE_RADIUS = 300;
+// Design spec: shops are "always visible and exposed — deliberate ambush
+// bait". Permanent fog-of-war viewers over every shop for every FFA team make
+// that literal — the shop structure, its ring and its MinimapIcon render for
+// everyone from the horn (2026-07-07 playtest: west-mount shop never found —
+// a creature's minimap icon only draws while the unit is visible, and nothing
+// ever gave vision of it). AddFOWViewer is duration-based, so poll() re-adds
+// them on a cadence with overlap (35s viewer refreshed every 30s = no blink).
+const VISION_REFRESH_SECONDS = 30;
+const VISION_VIEWER_DURATION = 35;
+const SHOP_VISION_RADIUS = 500;
 // Nominal z for the manifest-derived fallback origins (map v2 puts shops on the
 // plateau top and a mount top, both z=384) — but GetGroundPosition snaps every
 // origin to the real surface before use, so this is only a placeholder that
@@ -52,9 +62,13 @@ export class ShopZone {
     private markerParticles: ParticleID[] = [];
     private structures: CDOTA_BaseNPC[] = [];
 
+    private lastVisionRefreshAt = -VISION_REFRESH_SECONDS;
+
     constructor(
         private readonly triggerName: string = "archer_wars_shop_zone",
         private readonly radius: number = DEFAULT_SHOP_ZONE_RADIUS,
+        /** Teams granted permanent shop vision (GameMode passes FFA_TEAMS). */
+        private readonly visionTeams: readonly DotaTeam[] = [],
     ) {
         if (IsServer()) {
             this.timerName = Timers.CreateTimer(POLL_INTERVAL_SECONDS, () => this.poll());
@@ -77,6 +91,11 @@ export class ShopZone {
         const origins = this.resolveShopOrigins();
         const nowInside = new Set<PlayerID>();
 
+        // visionTeams.length check FIRST: unit tests construct ShopZone without
+        // vision teams and provide no GameRules global — the short-circuit keeps
+        // GetGameTime out of that path entirely.
+        const refreshVision = this.visionTeams.length > 0 && this.shouldRefreshVision();
+
         for (let i = 0; i < origins.length; i++) {
             // Snap visuals to the surface: shops sit on the raised plateau top /
             // mount top (z=384), while the fallback origins are z=128. Detection
@@ -85,6 +104,12 @@ export class ShopZone {
             const grounded = GetGroundPosition(origins[i], undefined);
             this.ensureMarker(i, grounded);
             this.ensureStructure(i, grounded);
+
+            if (refreshVision) {
+                for (const team of this.visionTeams) {
+                    AddFOWViewer(team, grounded, SHOP_VISION_RADIUS, VISION_VIEWER_DURATION, false);
+                }
+            }
 
             // Reference team doesn't matter for filtering: BOTH combined with any
             // single reference team returns friendly-to-it + enemy-to-it, which is
@@ -118,6 +143,14 @@ export class ShopZone {
 
         this.insidePlayers = nowInside;
         return POLL_INTERVAL_SECONDS;
+    }
+
+    /** True once per VISION_REFRESH_SECONDS window (and arms the next window). */
+    private shouldRefreshVision(): boolean {
+        const now = GameRules.GetGameTime();
+        if (now - this.lastVisionRefreshAt < VISION_REFRESH_SECONDS) return false;
+        this.lastVisionRefreshAt = now;
+        return true;
     }
 
     /**
