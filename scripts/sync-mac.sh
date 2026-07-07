@@ -7,10 +7,15 @@
 # you rebuild, relaunch, and see yesterday's game ("still broken"). Run this
 # after every build to push the fresh artifacts into what Dota actually reads.
 #
-# Panorama (content/panorama) + lua (game/scripts) + loc (game/resource) are
-# read live from these dirs — NO Source2 recompile needed. Only the MAP vpk
-# (dual-shop terrain/mountains) needs the VM (scripts/vm-buildmap.ps1); this
-# script deliberately leaves game/maps + materials untouched.
+# lua (game/scripts) + loc (game/resource) ARE read live from these dirs — no
+# recompile needed. PANORAMA IS NOT: a normally-launched (non -tools) addon
+# serves COMPILED panorama from game/…/panorama/*.v{xml,css,js}_c, so editing
+# content/panorama source and re-syncing does NOTHING until resourcecompiler
+# rebuilds those on the VM (scripts/vm-buildpanorama.ps1 → pull game/panorama
+# back). Same for the MAP vpk (scripts/vm-buildmap.ps1). This script still
+# copies content/panorama so the VM/tools have fresh source, but the running
+# game only picks up UI changes after the VM compile.  (Root cause of the
+# 2026-07-08 "hotkeys / shop panel still stale after sync" report.)
 set -euo pipefail
 
 DOTA="$HOME/Library/Application Support/Steam/steamapps/common/dota 2 beta"
