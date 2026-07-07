@@ -71,6 +71,27 @@ public static class AWIn {
   public delegate bool EnumProc(IntPtr hWnd, IntPtr p);
   public struct RECT { public int Left, Top, Right, Bottom; }
 
+  // Real hover input. SetCursorPos alone does NOT post a WM_MOUSEMOVE to the
+  // game's Source 2 input queue, so Panorama's onmouseover / native ability
+  // tooltip never fires under a synthetic sweep (2026-07-07: overlay dismissed,
+  // cursor dead-on the icon, still no tooltip). SendInput with an ABSOLUTE MOVE
+  // injects a genuine mouse-move message the UI processes like a hardware move.
+  [StructLayout(LayoutKind.Sequential)] public struct MOUSEINPUT {
+    public int dx; public int dy; public uint mouseData; public uint dwFlags; public uint time; public IntPtr dwExtraInfo;
+  }
+  [StructLayout(LayoutKind.Sequential)] public struct INPUT { public uint type; public MOUSEINPUT mi; }
+  [DllImport("user32.dll")] public static extern uint SendInput(uint n, INPUT[] p, int cb);
+  // Absolute-move to screen pixel (x,y); sw/sh = primary-screen size in px.
+  public static void MoveAbs(int x, int y, int sw, int sh) {
+    if (x < 0) x = 0; if (y < 0) y = 0;
+    INPUT[] inp = new INPUT[1];
+    inp[0].type = 0; // INPUT_MOUSE
+    inp[0].mi.dx = (int)(x * 65535.0 / (sw - 1));
+    inp[0].mi.dy = (int)(y * 65535.0 / (sh - 1));
+    inp[0].mi.dwFlags = 0x8000 | 0x0001; // ABSOLUTE | MOVE
+    SendInput(1, inp, Marshal.SizeOf(typeof(INPUT)));
+  }
+
   // Minimize every visible titled top-level window EXCEPT the game ("Dota 2"):
   // in -tools the Asset Browser / Hammer / Console windows z-order above the
   // game and swallow the hover sweep, so screenshots caught the editor, not the
@@ -133,19 +154,20 @@ function Invoke-HoverSweep([string]$tag) {
     @{n="shoprow_ward"; fx=0.085; fy=0.342}, @{n="shoprow_swap"; fx=0.085; fy=0.388},
     @{n="shoprow_burst"; fx=0.085; fy=0.432}, @{n="shoprow_vision"; fx=0.085; fy=0.478}
   )
+  $screen = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
   foreach ($p in $points) {
     # Re-assert focus per point — an editor window can pop back between hovers,
     # and a tooltip only renders while the GAME window is the active foreground.
     [AWIn]::FocusGame() | Out-Null
     Start-Sleep -Milliseconds 300
     $x = $g.x + [int]($g.w * $p.fx); $y = $g.y + [int]($g.h * $p.fy)
-    # Two-step move: park a few px away, then slide onto the target so Panorama
-    # emits a fresh onmouseover (a single SetCursorPos onto a spot the cursor may
-    # already occupy after the focus dance can skip the enter event).
-    [AWIn]::SetCursorPos(($x - 40), $y) | Out-Null
-    Start-Sleep -Milliseconds 200
-    [AWIn]::SetCursorPos($x, $y) | Out-Null
-    Start-Sleep -Milliseconds 1700
+    # Two-step SendInput move: park a few px away, then slide onto the target so
+    # Panorama emits a fresh mouse-enter/onmouseover. SendInput (not SetCursorPos)
+    # posts the real WM_MOUSEMOVE the Source 2 UI needs to raise a tooltip.
+    [AWIn]::MoveAbs(($x - 40), $y, $screen.Width, $screen.Height)
+    Start-Sleep -Milliseconds 250
+    [AWIn]::MoveAbs($x, $y, $screen.Width, $screen.Height)
+    Start-Sleep -Milliseconds 1800
     Save-Shot ("hover_{0}_{1}" -f $tag, $p.n)
   }
 }
