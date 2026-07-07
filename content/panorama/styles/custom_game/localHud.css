@@ -61,3 +61,68 @@
     font-size: 12px;
     width: 50px;
 }
+
+/* Kit card (panorama/kitCard.ts) — self-rendered ability descriptions; the
+   native tooltip layer renders nothing in this addon (2026-07-07). */
+.KitCard__Button {
+    width: 100%;
+    height: 22px;
+    margin-top: 4px;
+    background-color: rgba(201, 162, 90, 0.25);
+    border: 1px solid rgba(201, 162, 90, 0.6);
+    border-radius: 3px;
+}
+
+.KitCard__Button:hover {
+    background-color: rgba(201, 162, 90, 0.5);
+}
+
+.KitCard__ButtonLabel {
+    horizontal-align: center;
+    vertical-align: center;
+    color: #e8c477;
+    font-size: 12px;
+    font-weight: bold;
+}
+
+.KitCard {
+    horizontal-align: center;
+    vertical-align: top;
+    x: 0px;
+    y: 220px;
+    width: 460px;
+    padding: 10px 12px;
+    flow-children: down;
+    background-color: rgba(10, 10, 14, 0.92);
+    border: 1px solid rgba(201, 162, 90, 0.7);
+    border-radius: 4px;
+}
+
+.KitCard__Row {
+    flow-children: right;
+    width: 100%;
+    margin-bottom: 8px;
+}
+
+.KitCard__Image {
+    width: 40px;
+    height: 40px;
+    margin-right: 10px;
+}
+
+.KitCard__Text {
+    flow-children: down;
+    width: fill-parent-flow(1);
+}
+
+.KitCard__Name {
+    color: #e8c477;
+    font-size: 14px;
+    font-weight: bold;
+}
+
+.KitCard__Desc {
+    color: #d8d8d8;
+    font-size: 12px;
+    width: 100%;
+}

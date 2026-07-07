@@ -11,6 +11,7 @@
         <include src="file://{resources}/scripts/custom_game/localHud.js" />
         <include src="file://{resources}/scripts/custom_game/shopPanel.js" />
         <include src="file://{resources}/scripts/custom_game/cameraClamp.js" />
+        <include src="file://{resources}/scripts/custom_game/kitCard.js" />
         <include src="file://{resources}/scripts/custom_game/heroPickHint.js" />
         <include src="file://{resources}/scripts/custom_game/classSelect.js" />
         <include src="file://{resources}/scripts/custom_game/botSelect.js" />
@@ -56,7 +57,16 @@
                 <ProgressBar id="LocalHudLocateBar" class="LocalHud__LocateBar" min="0" max="1" value="1" hittest="false" />
                 <Label id="LocalHudLocateTime" class="LocalHud__LocateTime" text="Ready" hittest="false" />
             </Panel>
+            <!-- Kit card trigger — hover/click shows self-rendered ability
+                 descriptions (native tooltip layer dead in this addon,
+                 2026-07-07; see panorama/kitCard.ts). -->
+            <Panel id="KitCardButton" class="KitCard__Button" hittest="true">
+                <Label class="KitCard__ButtonLabel" text="SKILLS — hover to read what each does" hittest="false" />
+            </Panel>
         </Panel>
+
+        <!-- Kit card body: one row per ability, built by kitCard.ts. -->
+        <Panel id="KitCard" class="KitCard" hittest="false" visible="false" />
 
         <!-- Always-visible shop reference panel: 19 items + in-zone status. -->
         <Panel id="ShopPanel" class="ShopPanel" hittest="true">
