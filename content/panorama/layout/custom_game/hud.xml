@@ -10,6 +10,7 @@
         <include src="file://{resources}/scripts/custom_game/killboard.js" />
         <include src="file://{resources}/scripts/custom_game/localHud.js" />
         <include src="file://{resources}/scripts/custom_game/shopPanel.js" />
+        <include src="file://{resources}/scripts/custom_game/cameraClamp.js" />
         <include src="file://{resources}/scripts/custom_game/heroPickHint.js" />
         <include src="file://{resources}/scripts/custom_game/classSelect.js" />
         <include src="file://{resources}/scripts/custom_game/botSelect.js" />
@@ -62,6 +63,16 @@
             <Label id="ShopPanelZoneStatus" class="ShopPanel__ZoneStatus" text="NOT IN SHOP ZONE" />
             <Label class="ShopPanel__ZoneHint" text="Shops = gold rings: map center + west mount" hittest="false" />
             <Panel id="ShopPanelItems" class="ShopPanel__Items" />
+        </Panel>
+
+        <!-- Self-owned item tooltip (shopPanel.ts drives it on row hover) —
+             the native DOTAShowAbilityTooltip layer renders nothing in this
+             addon (2026-07-07 playtest, both machines), so descriptions are
+             rendered by us. hittest=false all the way down. -->
+        <Panel id="ShopTooltip" class="ShopTooltip" hittest="false" visible="false">
+            <Label id="ShopTooltipName" class="ShopTooltip__Name" text="" hittest="false" />
+            <Label id="ShopTooltipCost" class="ShopTooltip__Cost" text="" hittest="false" />
+            <Label id="ShopTooltipDesc" class="ShopTooltip__Desc" text="" hittest="false" />
         </Panel>
 
         <!-- Hero-selection-only hint: the 4 playable archers + forced-swap toast. -->

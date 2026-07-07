@@ -41,6 +41,11 @@ export const ARENA = {
   // ratePct is high because the clearances leave an eligible ring only about
   // one grid cell wide — at 15% it painted a single ridge on the whole map.
   hillocks: { ratePct: 40, moatClearance: 256, spawnClearance: 150, rampLaneClearance: 200 },
+  // Camera clamp (2026-07-07 playtest: "map looks infinite — not respecting
+  // the boundaries") — rim.outer + 300 margin: the rim wall stays fully in
+  // frame at the edge, the void beyond it never does. Applied per player at
+  // the horn via SetCameraBoundsForPlayers (GameMode.StartGame).
+  cameraBound: 4800,
   river: { flow: "cw" as const, currentSpeed: 110 },
   slow: { shallowPct: 30 },
   projectile: { waterSpeedPct: 60 },

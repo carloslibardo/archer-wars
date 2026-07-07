@@ -167,6 +167,10 @@ describe("arena.json export contract", () => {
     expect(ARENA.mounts.baseRadius).toBe(570);     // 384->128 over 320u ≈ 39° WALKS
     expect(ARENA.mounts.z).toBe(384);
     expect(ARENA.mounts.angleOffsetDeg).toBe(18);  // clears ramp lanes + spawn angles
+    // Camera clamp (2026-07-07 playtest: "map looks infinite") — rim.outer
+    // 4500 + 300 margin so the rim wall is fully visible but the void isn't.
+    expect(ARENA.cameraBound).toBe(4800);
+    expect(ARENA.cameraBound).toBeGreaterThan(ARENA.rim.outer);
 
     // Inclusivity pins: probe EXACTLY on each seam using axis coordinates so
     // the radius is an exact integer. +x (angle 0) is ramp 0's centerline —

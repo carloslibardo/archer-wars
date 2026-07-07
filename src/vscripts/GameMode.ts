@@ -15,6 +15,7 @@ import { DifficultyChat } from "./systems/difficultyChat";
 import { BotSelect } from "./systems/botSelect";
 import { SpawnPositions } from "./systems/spawnPositions";
 import { TerrainZones } from "./systems/terrainZones";
+import { ARENA } from "./lib/arenaManifest";
 
 // Abilities (imported for side-effect registration — TSTL only emits files
 // that are transitively reachable from the entry point).
@@ -286,6 +287,19 @@ export class GameMode {
             GameRules.SetTimeOfDay(0.5);
             return 60;
         });
+        // Clamp every player's camera to the arena (2026-07-07 playtest: "map
+        // looks infinite") — bounds from the single-source arena manifest.
+        // Nil-guarded: the global is missing from dota-lua-types 4.38.2 (see
+        // lib/engineExtras.d.ts); if an engine build lacks it too, the
+        // Panorama-side clamp loop (panorama/cameraClamp.ts) still holds.
+        if (SetCameraBoundsForPlayers !== undefined) {
+            const ids: PlayerID[] = [];
+            for (let i = 0; i < 24; i++) {
+                if (PlayerResource.IsValidPlayerID(i as PlayerID)) ids.push(i as PlayerID);
+            }
+            const b = ARENA.cameraBound;
+            SetCameraBoundsForPlayers(ids, Vector(-b, -b, 0), Vector(b, b, 0));
+        }
         this.comeback.start();
     }
 
