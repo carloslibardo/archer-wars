@@ -102,3 +102,43 @@
     font-size: 11px;
     font-weight: bold;
 }
+
+/* Click-a-shop expanded mode (shopPanel.ts selection listener) — wider panel
+   so long item names + costs breathe while browsing from the shop itself. */
+.ShopPanel_Expanded {
+    width: 420px;
+}
+
+/* Self-owned hover tooltip (ShopTooltip in hud.xml) — sits just right of the
+   shop panel, matches its dark/gold palette. Native tooltips render nothing
+   in this addon (2026-07-07), so this card is the item description UI. */
+.ShopTooltip {
+    horizontal-align: left;
+    vertical-align: center;
+    x: 320px;
+    width: 300px;
+    padding: 10px 12px;
+    flow-children: down;
+    background-color: rgba(10, 10, 14, 0.92);
+    border: 1px solid rgba(201, 162, 90, 0.7);
+    border-radius: 4px;
+}
+
+.ShopTooltip__Name {
+    color: #e8c477;
+    font-size: 17px;
+    font-weight: bold;
+}
+
+.ShopTooltip__Cost {
+    color: #f0d48a;
+    font-size: 13px;
+    margin-bottom: 6px;
+}
+
+.ShopTooltip__Desc {
+    color: #d8d8d8;
+    font-size: 13px;
+    width: 100%;
+    text-overflow: shrink;
+}

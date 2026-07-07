@@ -23,6 +23,31 @@
     const localPlayerKey = String(Players.GetLocalPlayer());
     const buyButtons: Button[] = [];
 
+    // Self-owned hover tooltip (2026-07-07 playtest: no item descriptions on
+    // hover — the native DOTAShowAbilityTooltip layer renders nothing in this
+    // addon on either test machine). Localizes the SAME addon_*.txt keys the
+    // native tooltip would, but into our own always-renderable panel.
+    const tooltip = $("#ShopTooltip");
+    const tooltipName = $("#ShopTooltipName") as LabelPanel;
+    const tooltipCost = $("#ShopTooltipCost") as LabelPanel;
+    const tooltipDesc = $("#ShopTooltipDesc") as LabelPanel;
+
+    function showTooltip(internalName: string, displayName: string, cost: number): void {
+        if (!tooltip) return;
+        const nameKey = `DOTA_Tooltip_ability_${internalName}`;
+        const descKey = `${nameKey}_Description`;
+        const locName = $.Localize(nameKey);
+        const locDesc = $.Localize(descKey);
+        tooltipName.text = locName === nameKey ? displayName : locName;
+        tooltipCost.text = `${cost} gold`;
+        tooltipDesc.text = locDesc === descKey ? "" : locDesc;
+        tooltip.visible = true;
+    }
+
+    function hideTooltip(): void {
+        if (tooltip) tooltip.visible = false;
+    }
+
     function setZoneStatus(inside: boolean): void {
         insideZone = inside;
         zoneStatusLabel.text = inside ? "IN SHOP ZONE — buying enabled" : "NOT IN SHOP ZONE";
@@ -43,13 +68,16 @@
 
             const row = $.CreatePanel("Panel", itemsContainer!, "ShopRow_" + internalName);
             row.AddClass("ShopPanel__Row");
-            // Native item tooltip (name + Description + AbilityValues rows from
-            // addon_*.txt) on hover — items reuse the ability-tooltip event.
+            // Hover: fire the native item tooltip AND our self-owned card —
+            // the native layer renders nothing in this addon (2026-07-07,
+            // unresolved), so the custom card is the one the player sees.
             row.SetPanelEvent("onmouseover", () => {
                 $.DispatchEvent("DOTAShowAbilityTooltip", row, internalName);
+                showTooltip(internalName, data.displayName, data.cost);
             });
             row.SetPanelEvent("onmouseout", () => {
                 $.DispatchEvent("DOTAHideAbilityTooltip", row);
+                hideTooltip();
             });
 
             const itemImage = $.CreatePanel("DOTAItemImage", row, "ShopRowImage_" + internalName);
@@ -84,5 +112,18 @@
 
     CustomNetTables.SubscribeNetTableListener("archer_wars_shop", (_table, key, value) => {
         if (String(key) === localPlayerKey) setZoneStatus(toBool(value.insideShopZone));
+    });
+
+    // Click a shop structure → the panel visually expands (2026-07-07
+    // playtest: "clicking on the shop don't show the items store"). Buying
+    // stays zone-gated server-side; this is a readability affordance.
+    const rootPanel = $("#ShopPanel");
+    GameEvents.Subscribe("dota_player_update_selected_unit", () => {
+        if (!rootPanel) return;
+        const selection = Players.GetSelectedEntities(Players.GetLocalPlayer());
+        const isShop =
+            selection.length > 0 &&
+            Entities.GetUnitName(selection[0]) === "npc_archer_shop";
+        rootPanel.SetHasClass("ShopPanel_Expanded", isShop);
     });
 })();
