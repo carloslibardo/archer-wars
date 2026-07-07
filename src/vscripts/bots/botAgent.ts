@@ -6,6 +6,7 @@ import { applyAimError, interceptPoint } from "./aim";
 import { DifficultyParams } from "./difficulty";
 import { DodgeAssessment, assessThreat, mostUrgent } from "./dodge";
 import { CanPath, ProgressTracker, pursuitDestination, rollHuntWaypoint, updateProgress } from "./huntNav";
+import { combatDiag } from "./combatDiag";
 import { AbilityState, CastPlan, adviseKit } from "./kits/kitAdvisor";
 import { BotSnapshot, EnemyInfo, Perception } from "./perception";
 import { BotPersona } from "./persona";
@@ -25,6 +26,15 @@ const ENGAGE_BAND = 900;
 const SNIPER_BAND = 1400;
 const SNIPER_HERO = "npc_dota_hero_mirana"; // Sniper class overrides base mirana in place
 const DODGE_LOCK_SECONDS = 0.4;
+/**
+ * How long ENGAGE holds all new orders after issuing a cast. Turning to face
+ * the target plus the cast point (0.2-0.4s) exceeds the 0.25s think tick, so
+ * re-issuing orbit-move + cast every tick cancels the windup forever — the
+ * 2026-07-07 EngineDrive smoke: ~39 cast orders/s, zero arrows released,
+ * zero kills in 10 min (arrowBlocked=0 proved the cooldown never started).
+ * Expiry doubles as the stuck-cast timeout (target fled out of range).
+ */
+const CAST_HOLD_SECONDS = 0.9;
 const WAYPOINT_REACHED = 200;
 const WAYPOINT_TIMEOUT_SECONDS = 5;
 const HUNT_RANGE = 2500;
@@ -49,6 +59,8 @@ export class BotAgent {
     private currentTargetId?: PlayerID;
     private dodgeLockUntil = 0;
     private holdFireUntil = 0;
+    /** No new engage orders before this while a cast order is in flight. */
+    private castHoldUntil = 0;
     private waypoint?: Vec2;
     private waypointSetAt = 0;
     private lastSeenEnemyPos?: Vec2;
@@ -110,7 +122,16 @@ export class BotAgent {
         if (snap.enemies.length > 0 || this.lastSeenEnemyPos) this.lastContactAt = snap.now;
         if (this.reflex(hero, snap)) return;
 
+        const prevState = this.state;
         this.state = this.nextState(hero, snap);
+        if (this.state !== prevState) {
+            // Transition log (low-volume): makes combat liveness visible in the
+            // console — pairs with the [BotEngine] heartbeat diagnostics.
+            print(
+                `[BotAgent] p${this.playerId} ${prevState} -> ${this.state}` +
+                    ` (${snap.enemies.length} enemy visible)`,
+            );
+        }
         if (this.state !== "hunt") this.progress = undefined; // watchdog is hunt-only
         this.tryLocate(hero, snap, this.state);
         if (this.state === "engage") this.engage(hero, snap);
@@ -196,11 +217,25 @@ export class BotAgent {
         if (!enemy) return;
         this.lastSeenEnemyPos = enemy.pos;
 
+        combatDiag.engageTicks++;
+        // Let an in-flight cast finish: any move/cast order now would cancel
+        // the windup (see CAST_HOLD_SECONDS). GetCurrentActiveAbility clears
+        // once the cast completes or aborts, so this never over-holds.
+        if (snap.now < this.castHoldUntil && hero.GetCurrentActiveAbility() !== undefined) {
+            combatDiag.windupHolds++;
+            return;
+        }
         this.orbit(hero, snap, enemy);
-        if (snap.now < this.holdFireUntil) return;
+        if (snap.now < this.holdFireUntil) {
+            combatDiag.holdFireSkips++;
+            return;
+        }
 
         const plan = adviseKit(hero.GetUnitName(), this.kitContext(hero, snap, enemy), this.abilityStates(hero));
-        if (plan) return this.executeCast(hero, snap, plan);
+        if (plan) {
+            combatDiag.kitPlans++;
+            return this.executeCast(hero, snap, plan);
+        }
         this.fireArrow(hero, snap, enemy);
     }
 
@@ -335,8 +370,12 @@ export class BotAgent {
     }
 
     private fireArrow(hero: CDOTA_BaseNPC_Hero, snap: BotSnapshot, enemy: EnemyInfo): void {
+        combatDiag.arrowAttempts++;
         const arrow = hero.FindAbilityByName("archer_arrow");
-        if (!arrow || !arrow.IsFullyCastable()) return;
+        if (!arrow || !arrow.IsFullyCastable()) {
+            combatDiag.arrowNotCastable++;
+            return;
+        }
         const speed = arrow.GetSpecialValueFor("speed");
         let aimAt = enemy.pos;
         if (this.params.leadPrediction === "linear") {
@@ -347,6 +386,8 @@ export class BotAgent {
         }
         const withError = applyAimError(snap.selfPos, aimAt, this.params.aimErrorSigmaDeg, this.rng);
         hero.CastAbilityOnPosition(this.groundVector(withError), arrow, this.playerId);
+        this.castHoldUntil = snap.now + CAST_HOLD_SECONDS;
+        combatDiag.arrowCasts++;
     }
 
     private executeCast(hero: CDOTA_BaseNPC_Hero, snap: BotSnapshot, plan: CastPlan): void {
@@ -358,6 +399,7 @@ export class BotAgent {
         } else {
             hero.CastAbilityNoTarget(ability, this.playerId);
         }
+        this.castHoldUntil = snap.now + CAST_HOLD_SECONDS;
     }
 
     private kitContext(hero: CDOTA_BaseNPC_Hero, snap: BotSnapshot, enemy: EnemyInfo) {

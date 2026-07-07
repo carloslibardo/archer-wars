@@ -1,6 +1,7 @@
 import { heroForPlayer } from "../lib/heroResolve";
 import { ShopZone } from "../systems/shopZone";
 import { BotAgent } from "./botAgent";
+import { drainCombatDiag } from "./combatDiag";
 import { DifficultyParams, difficultyFromConvar } from "./difficulty";
 import { Perception } from "./perception";
 import { personaFor } from "./persona";
@@ -103,11 +104,34 @@ export class BotEngine {
     private startHeartbeat(): void {
         Timers.CreateTimer(HEARTBEAT_INTERVAL, () => {
             let alive = 0;
+            let seenPairs = 0;
+            let arrowsReady = 0;
+            const heroes: CDOTA_BaseNPC_Hero[] = [];
             for (const playerId of this.agents.keys()) {
                 const hero = heroForPlayer(playerId);
-                if (hero && !hero.IsNull() && hero.IsAlive()) alive++;
+                if (hero && !hero.IsNull() && hero.IsAlive()) {
+                    alive++;
+                    heroes.push(hero);
+                    const arrow = hero.FindAbilityByName("archer_arrow");
+                    if (arrow && arrow.IsFullyCastable()) arrowsReady++;
+                }
             }
-            print(`[BotEngine] heartbeat: ${alive}/${this.agents.size} bot hero(es) alive`);
+            // Combat-liveness diagnostics: how many enemy pairs currently pass
+            // the same fog check Perception gates engagement on, and how many
+            // bots could actually fire right now. "seen=0 forever" means the
+            // engagement gate (CanEntityBeSeenByMyTeam) never opens; "seen>0,
+            // no kills" points downstream (aim/cast).
+            for (const a of heroes) {
+                for (const b of heroes) {
+                    if (a === b || a.GetTeamNumber() === b.GetTeamNumber()) continue;
+                    if (a.CanEntityBeSeenByMyTeam(b)) seenPairs++;
+                }
+            }
+            print(
+                `[BotEngine] heartbeat: ${alive}/${this.agents.size} alive, ` +
+                    `${seenPairs} seen-pair(s), ${arrowsReady} arrow(s) ready | ` +
+                    drainCombatDiag(),
+            );
             return HEARTBEAT_INTERVAL;
         });
     }

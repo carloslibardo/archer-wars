@@ -33,6 +33,8 @@ interface FakeHeroOpts {
     unitName?: string;
     visibleToOthers?: boolean;
     castableAbilities?: string[];
+    /** Simulates a cast order in flight (turn + cast point windup). */
+    casting?: boolean;
 }
 
 /** A hero stub covering every method think() and its helpers call. */
@@ -57,6 +59,7 @@ function makeHero(id: number, opts: FakeHeroOpts = {}) {
         }),
         FindItemInInventory: () => undefined,
         GetItemInSlot: () => undefined,
+        GetCurrentActiveAbility: () => (opts.casting ? { IsNull: () => false } : undefined),
         MoveToPosition: vi.fn(),
         CastAbilityNoTarget: vi.fn(),
         CastAbilityOnPosition: vi.fn(),
@@ -121,6 +124,46 @@ describe("BotAgent.think() integration tick", () => {
         expect(() => agent.think()).not.toThrow();
         // Enemy in range → the bot moves (orbit) and/or fires — either way it
         // must have acted on the enemy.
+        const acted =
+            self.MoveToPosition.mock.calls.length > 0 ||
+            self.CastAbilityOnPosition.mock.calls.length > 0;
+        expect(acted).toBe(true);
+    });
+
+    it("holds engage orders while a cast is winding up (no windup-cancel loop)", () => {
+        // Regression: 2026-07-07 EngineDrive smoke — re-issuing orbit-move +
+        // cast every 0.25s tick cancelled the turn+cast-point windup forever
+        // (~39 cast orders/s, zero arrows released, zero kills in 10 min).
+        const selfOpts: FakeHeroOpts = { origin: { x: 0, y: 0, z: 128 } };
+        const self = makeHero(SELF_ID, selfOpts);
+        const enemy = makeHero(ENEMY_ID, { origin: { x: 600, y: 0, z: 128 } });
+        const heroes = new Map([[SELF_ID, self], [ENEMY_ID, enemy]]);
+        const agent = buildAgent();
+
+        // Tick 1: target acquired → human target-switch pause, orbit only.
+        installDota(heroes, new Map(), 10);
+        agent.think();
+
+        // Tick 2, past the pause → fires (sets the cast-hold window).
+        self.CastAbilityOnPosition.mockClear();
+        installDota(heroes, new Map(), 10.5);
+        agent.think();
+        expect(self.CastAbilityOnPosition).toHaveBeenCalledTimes(1);
+
+        // Tick 3, cast order still winding up → NO new orders.
+        selfOpts.casting = true;
+        self.MoveToPosition.mockClear();
+        self.CastAbilityOnPosition.mockClear();
+        installDota(heroes, new Map(), 10.75);
+        agent.think();
+        expect(self.MoveToPosition).not.toHaveBeenCalled();
+        expect(self.CastAbilityOnPosition).not.toHaveBeenCalled();
+
+        // Past the hold window (stuck-cast timeout) → orders flow again.
+        self.MoveToPosition.mockClear();
+        self.CastAbilityOnPosition.mockClear();
+        installDota(heroes, new Map(), 12);
+        agent.think();
         const acted =
             self.MoveToPosition.mock.calls.length > 0 ||
             self.CastAbilityOnPosition.mock.calls.length > 0;
