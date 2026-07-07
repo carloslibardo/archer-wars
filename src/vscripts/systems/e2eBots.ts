@@ -32,6 +32,7 @@ import { pickAvailable } from "../lib/pickAvailable";
 import { ClassSelect } from "./classSelect";
 import { ShopZone } from "./shopZone";
 import { BotEngine } from "../bots/botEngine";
+import { DifficultyParams, E2E_SMOKE_PROFILE } from "../bots/difficulty";
 
 const MAX_PLAYER_SLOTS = 24;
 const SEARCH_RADIUS = 6000;
@@ -45,6 +46,19 @@ function fillBotsEnabled(): boolean {
     // convar exists to switch fill OFF, so absence must not disable it.
     const value = Convars.GetInt("archer_wars_fill_bots");
     return value === undefined || value > 0;
+}
+
+/**
+ * Opt-in (default OFF): drive the e2e-seated fake clients through the REAL
+ * BotEngine (startFill's driveWithEngine path) instead of the simple e2e
+ * homing loop (E2EBots.think). Lets the headless smoke exercise the production
+ * bot path — the one a real lobby uses — which the default smoke never touches
+ * (start() vs startFill() divergence, the 2026-07-06 "bots idle" blind spot).
+ * Off by default so the proven, bounded e2e win loop stays the normal smoke.
+ * Engage with `+archer_wars_e2e_engine_drive 1` on the tools launch.
+ */
+function engineDriveEnabled(): boolean {
+    return (Convars.GetInt("archer_wars_e2e_engine_drive") ?? 0) > 0;
 }
 
 /**
@@ -127,7 +141,19 @@ export class E2EBots {
             return 60;
         });
         Timers.CreateTimer(1, () => this.assignClasses());
-        Timers.CreateTimer(2, () => this.think());
+        Timers.CreateTimer(2, () => {
+            // Opt-in: exercise the REAL BotEngine path in the smoke. The e2e
+            // fake clients ARE fake clients (dota_create_fake_clients), so
+            // botsToDrive()'s scan finds them and the engine drives them with
+            // the aggressive smoke profile for a bounded win. Runs once —
+            // driveWithEngine installs its own think timers — so return nothing
+            // (a re-scheduling return would spawn a second engine each tick).
+            if (engineDriveEnabled()) {
+                this.driveWithEngine(E2E_SMOKE_PROFILE);
+                return undefined;
+            }
+            return this.think();
+        });
         Timers.CreateTimer(3, () => this.logTerrainProfile());
     }
 
@@ -263,10 +289,16 @@ export class E2EBots {
         return ids;
     }
 
-    /** Real-match driver: one BotEngine agent per seated fake client. */
-    private driveWithEngine(): void {
-        const engine = new BotEngine(this.shopZone);
-        for (const playerId of this.botsToDrive()) {
+    /**
+     * Real-match driver: one BotEngine agent per seated bot. `profileOverride`
+     * is unset for real fill (difficulty comes from the convar) and set to the
+     * aggressive smoke profile when the e2e harness opts into engine-drive.
+     */
+    private driveWithEngine(profileOverride?: DifficultyParams): void {
+        const roster = this.botsToDrive();
+        print(`[BotEngine] fill driver engaging ${roster.length} seated bot(s)`);
+        const engine = new BotEngine(this.shopZone, profileOverride);
+        for (const playerId of roster) {
             engine.addBot(playerId);
         }
         engine.start();

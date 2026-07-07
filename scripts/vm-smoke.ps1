@@ -10,7 +10,8 @@ param(
   [string]$Dota   = "C:\steamcmd\steamapps\common\dota 2 beta",
   [string]$Addon  = "archer_wars",
   [int]$Kills     = 5,      # e2e win threshold override (bounded smoke run)
-  [int]$LoadSeconds = 360   # GPU/asset warmup (~2min) + time for bots to reach $Kills
+  [int]$LoadSeconds = 360,  # GPU/asset warmup (~2min) + time for bots to reach $Kills
+  [switch]$EngineDrive      # opt-in: drive smoke bots via the real BotEngine (production path) instead of the e2e homing loop
 )
 $ErrorActionPreference = "Continue"
 $win64  = Join-Path $Dota "game\bin\win64"
@@ -32,6 +33,7 @@ $args = @(
   "-novid","-tools","-addon",$Addon,"-condebug","-nominidumps","-nocrashdialog",
   "-windowed","-w","1280","-h","720",
   "+archer_wars_e2e","1","+archer_wars_e2e_kills","$Kills",
+  "+archer_wars_e2e_engine_drive",$(if ($EngineDrive) { "1" } else { "0" }),
   "+dota_launch_custom_game","$Addon","$Addon"
 )
 $proc = Start-Process -FilePath (Join-Path $win64 "dota2.exe") -ArgumentList $args -PassThru

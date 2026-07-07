@@ -1,3 +1,4 @@
+import { heroForPlayer } from "../lib/heroResolve";
 import { ShopZone } from "../systems/shopZone";
 import { BotAgent } from "./botAgent";
 import { DifficultyParams, difficultyFromConvar } from "./difficulty";
@@ -13,6 +14,8 @@ import { threatRegistry } from "./threatRegistrySingleton";
  * addBot time unless a profile override (e2e smoke) is supplied.
  */
 const BASE_THINK_INTERVAL = 0.25;
+/** Seconds between engine liveness heartbeat logs (real-game diagnostics). */
+const HEARTBEAT_INTERVAL = 5;
 
 interface AgentEntry {
     agent: BotAgent;
@@ -30,7 +33,20 @@ export class BotEngine {
     ) {}
 
     addBot(playerId: PlayerID): void {
-        if (!PlayerResource.IsFakeClient(playerId)) return; // humans are never bot-driven
+        // NO IsFakeClient gate here. Real-match fill bots are seated via
+        // GameRules.AddBotPlayerWithEntityScript (see E2EBots.startFill) — the
+        // cheat-free API that works on retail clients — and those bots do NOT
+        // register as fake clients (PlayerResource.IsFakeClient returns false
+        // for them, just as they register neither a selected nor an assigned
+        // hero, see lib/heroResolve.ts). The old `if (!IsFakeClient) return`
+        // gate therefore silently rejected EVERY fill bot: the engine started
+        // with 0 agents and no bot ever thought (2026-07-06 playtest: bots
+        // stood idle at spawn with class nameplates but never moved). The smoke
+        // test never caught it because e2e mode drives its console-seated fake
+        // clients through a separate loop (E2EBots.think), not this engine.
+        // The sole caller (E2EBots.driveWithEngine) passes only ids it just
+        // created via AddBotPlayerWithEntityScript, so the roster is human-free
+        // by construction — the engine trusts its curated caller.
         if (this.agents.has(playerId)) return;
         const params = this.profileOverride ?? difficultyFromConvar(Convars.GetInt("archer_wars_bot_difficulty") ?? 1);
         const persona = personaFor(playerId);
@@ -39,10 +55,15 @@ export class BotEngine {
             interval: BASE_THINK_INTERVAL * persona.thinkJitter,
         };
         this.agents.set(playerId, entry);
-        print(`[BOTS] agent added: player ${playerId} difficulty ${params.name}`);
+        print(`[BotEngine] bot added: player ${playerId} difficulty ${params.name}`);
         // Late-seated bot (engine already running): give it a think timer now
         // instead of waiting for a start() that already happened.
         if (this.started) this.startAgentTimer(playerId, entry);
+    }
+
+    /** Number of bots the engine will drive — used by boot logs and tests. */
+    public get driverCount(): number {
+        return this.agents.size;
     }
 
     /** Starts all think timers. Idempotent. */
@@ -50,8 +71,11 @@ export class BotEngine {
         if (this.started) return;
         this.started = true;
         // Shared velocity tracks tick once per base interval, before agents.
+        // Guarded (see startAgentTimer): a throw here would drop this timer and
+        // freeze velocity tracking for every bot.
         Timers.CreateTimer(BASE_THINK_INTERVAL, () => {
-            this.perception.updateTracks();
+            const [ok, err] = pcall(() => this.perception.updateTracks());
+            if (!ok) print(`[BotEngine] perception tick error: ${tostring(err)}`);
             return BASE_THINK_INTERVAL;
         });
         // Being hit reveals the attacker's direction (BotAgent.onDamaged) —
@@ -61,7 +85,31 @@ export class BotEngine {
         for (const [playerId, entry] of this.agents) {
             this.startAgentTimer(playerId, entry);
         }
-        print(`[BOTS] engine started: ${this.agents.size} agent(s)`);
+        print(`[BotEngine] started: driving ${this.agents.size} bot(s)`);
+        if (this.agents.size === 0) {
+            // Loud tell for the exact regression fixed above: a real match with
+            // fill bots seated but none registered here means the roster never
+            // reached the engine. Should never fire now — kept as a tripwire.
+            print("[BotEngine] WARNING: 0 agents — no bot will ever think");
+        }
+        this.startHeartbeat();
+    }
+
+    /**
+     * Low-frequency liveness log so real-game bot activity is visible in the
+     * console without a debugger: how many driven bots currently hold a live
+     * hero. HeroList is tiny (<= player count) so heroForPlayer is cheap.
+     */
+    private startHeartbeat(): void {
+        Timers.CreateTimer(HEARTBEAT_INTERVAL, () => {
+            let alive = 0;
+            for (const playerId of this.agents.keys()) {
+                const hero = heroForPlayer(playerId);
+                if (hero && !hero.IsNull() && hero.IsAlive()) alive++;
+            }
+            print(`[BotEngine] heartbeat: ${alive}/${this.agents.size} bot hero(es) alive`);
+            return HEARTBEAT_INTERVAL;
+        });
     }
 
     private onEntityHurt(event: EntityHurtEvent): void {
@@ -78,7 +126,16 @@ export class BotEngine {
 
     private startAgentTimer(playerId: PlayerID, entry: AgentEntry): void {
         Timers.CreateTimer(entry.interval + 0.01 * playerId, () => {
-            entry.agent.think();
+            // timers.lua DROPS a timer whose callback throws — it only
+            // re-inserts on success (see ExecuteTimers). So a single nil-index
+            // in one think() would permanently kill that bot's loop: no
+            // movement, no dodge, no retaliation, forever (the 2026-07-06
+            // "bots frozen even when attacked" tell). think() is exercised by
+            // no unit test and no smoke path (e2e uses its own driver), so a
+            // latent throw is plausible. pcall keeps the timer alive and
+            // surfaces the fault instead of silently freezing the bot.
+            const [ok, err] = pcall(() => entry.agent.think());
+            if (!ok) print(`[BotEngine] think() error, player ${playerId}: ${tostring(err)}`);
             return entry.interval;
         });
     }
