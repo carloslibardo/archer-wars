@@ -13,18 +13,55 @@
     if (!button || !card) return;
 
     const MAX_ABILITY_SLOTS = 9;
+    // Dota's default cast keys by kit slot — matches this mode's fixed layout
+    // (Q Arrow | W class shot | E Locate | D Fade | F class utility | R ult).
+    const SLOT_KEYS = ["Q", "W", "E", "D", "F", "R"];
 
     function localizeOr(key: string, fallback: string): string {
-        const value = $.Localize(key);
-        return value === key ? fallback : value;
+        // $.Localize only resolves addon_english.txt tokens with a '#' prefix;
+        // a bare key is returned unchanged, so every lookup here silently fell
+        // through to its fallback ("" for descriptions — the 2026-07-08
+        // "skills card shows nothing on hover" playtest report). A missing
+        // token comes back as the '#key' literal.
+        const value = $.Localize(`#${key}`);
+        return value === `#${key}` || value === key || value === "" ? fallback : value;
+    }
+
+    // The bottom-HUD portrait unit is what the player is actually reading the
+    // kit of; GetPlayerHeroEntityIndex alone returned -1 in playtests faster
+    // than the hero handle propagated, leaving the card permanently empty.
+    function resolveKitUnit(): EntityIndex {
+        const players = Players as typeof Players & { GetLocalPlayerPortraitUnit?: () => EntityIndex };
+        const portrait = players.GetLocalPlayerPortraitUnit ? players.GetLocalPlayerPortraitUnit() : -1;
+        if (portrait !== -1) return portrait;
+        return Players.GetPlayerHeroEntityIndex(Players.GetLocalPlayer());
+    }
+
+    function hotkeyFor(ability: AbilityEntityIndex, slot: number): string {
+        const abilities = Abilities as typeof Abilities & { GetKeybind?: (a: AbilityEntityIndex) => string };
+        const bound = abilities.GetKeybind ? abilities.GetKeybind(ability) : "";
+        return bound && bound.length > 0 ? bound : SLOT_KEYS[slot] ?? "";
+    }
+
+    function addDiagRow(message: string): void {
+        const diag = $.CreatePanel("Label", card!, "KitCardDiag");
+        diag.AddClass("KitCard__Diag");
+        diag.text = message;
+        $.Msg(`AW-KITCARD ${message}`);
     }
 
     function buildCard(): void {
         card!.RemoveAndDeleteChildren();
 
-        const hero = Players.GetPlayerHeroEntityIndex(Players.GetLocalPlayer());
-        if (hero === -1) return;
+        const hero = resolveKitUnit();
+        if (hero === -1) {
+            // Keep the card self-explaining instead of a bare black box — the
+            // player (and the next playtest screenshot) sees WHY it's empty.
+            addDiagRow("No hero yet — re-open after your archer spawns.");
+            return;
+        }
 
+        let rows = 0;
         for (let slot = 0; slot < MAX_ABILITY_SLOTS; slot++) {
             const ability = Entities.GetAbility(hero, slot);
             if (ability === -1) continue;
@@ -34,6 +71,10 @@
 
             const row = $.CreatePanel("Panel", card!, "KitCardRow_" + slot);
             row.AddClass("KitCard__Row");
+
+            const hotkeyLabel = $.CreatePanel("Label", row, "KitCardKey_" + slot);
+            hotkeyLabel.AddClass("KitCard__Hotkey");
+            hotkeyLabel.text = hotkeyFor(ability, slot);
 
             const image = $.CreatePanel("DOTAAbilityImage", row, "KitCardImage_" + slot);
             image.AddClass("KitCard__Image");
@@ -49,6 +90,12 @@
             const descLabel = $.CreatePanel("Label", textColumn, "KitCardDesc_" + slot);
             descLabel.AddClass("KitCard__Desc");
             descLabel.text = localizeOr(`DOTA_Tooltip_ability_${name}_Description`, "");
+            rows++;
+            $.Msg(`AW-KITCARD slot=${slot} ability=${name} name='${nameLabel.text}' descLen=${descLabel.text.length}`);
+        }
+
+        if (rows === 0) {
+            addDiagRow(`No readable abilities (hero entindex ${hero}).`);
         }
     }
 

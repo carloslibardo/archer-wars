@@ -104,6 +104,17 @@
     margin-bottom: 8px;
 }
 
+.KitCard__Hotkey {
+    width: 24px;
+    height: 40px;
+    margin-right: 6px;
+    color: #f0d48a;
+    font-size: 16px;
+    font-weight: bold;
+    text-align: center;
+    vertical-align: center;
+}
+
 .KitCard__Image {
     width: 40px;
     height: 40px;
@@ -123,6 +134,13 @@
 
 .KitCard__Desc {
     color: #d8d8d8;
+    font-size: 12px;
+    width: 100%;
+}
+
+/* Self-explaining empty state / diagnostics — never a bare black box. */
+.KitCard__Diag {
+    color: #d8a0a0;
     font-size: 12px;
     width: 100%;
 }

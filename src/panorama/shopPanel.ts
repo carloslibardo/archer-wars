@@ -32,16 +32,27 @@
     const tooltipCost = $("#ShopTooltipCost") as LabelPanel;
     const tooltipDesc = $("#ShopTooltipDesc") as LabelPanel;
 
-    function showTooltip(internalName: string, displayName: string, cost: number): void {
+    function localizeToken(key: string): string {
+        // $.Localize only resolves addon_english.txt tokens with a '#' prefix;
+        // a bare key is returned unchanged, so these lookups always fell back
+        // (empty descriptions — 2026-07-08 playtest). Missing tokens come back
+        // as the '#key' literal.
+        const value = $.Localize(`#${key}`);
+        return value === `#${key}` || value === key ? "" : value;
+    }
+
+    function showTooltip(internalName: string, displayName: string, cost: number, notes: string): void {
         if (!tooltip) return;
         const nameKey = `DOTA_Tooltip_ability_${internalName}`;
-        const descKey = `${nameKey}_Description`;
-        const locName = $.Localize(nameKey);
-        const locDesc = $.Localize(descKey);
-        tooltipName.text = locName === nameKey ? displayName : locName;
+        const locName = localizeToken(nameKey);
+        const locDesc = localizeToken(`${nameKey}_Description`);
+        tooltipName.text = locName !== "" ? locName : displayName;
         tooltipCost.text = `${cost} gold`;
-        tooltipDesc.text = locDesc === descKey ? "" : locDesc;
+        // Catalog `notes` ride the net table, so the description never depends
+        // on the loc file alone.
+        tooltipDesc.text = locDesc !== "" ? locDesc : notes;
         tooltip.visible = true;
+        $.Msg(`AW-SHOPTIP ${internalName} name='${tooltipName.text}' descLen=${tooltipDesc.text.length}`);
     }
 
     function hideTooltip(): void {
@@ -96,7 +107,7 @@
             // unresolved), so the custom card is the one the player sees.
             row.SetPanelEvent("onmouseover", () => {
                 $.DispatchEvent("DOTAShowAbilityTooltip", row, internalName);
-                showTooltip(internalName, data.displayName, data.cost);
+                showTooltip(internalName, data.displayName, data.cost, data.notes ?? "");
             });
             row.SetPanelEvent("onmouseout", () => {
                 $.DispatchEvent("DOTAHideAbilityTooltip", row);
