@@ -97,6 +97,17 @@ describe.each(addonFiles)("%s", file => {
         expect(raw.subarray(0, 2)).toEqual(Buffer.from([0xff, 0xfe]));
     });
 
+    it("has exactly ONE BOM and no stray U+FEFF anywhere (2026-07-07 regression)", () => {
+        // The jul06 UTF-8→UTF-16 conversion + later printf/iconv edit round-trips
+        // STACKED BOMs (file began FF FE ×3). The KV parser hits the stray
+        // U+FEFF garbage before "lang" and drops the whole file — every native
+        // tooltip rendered empty while this test stayed green, because it only
+        // asserted the FIRST two bytes.
+        expect(raw.subarray(2, 4), `${file}: double BOM`).not.toEqual(Buffer.from([0xff, 0xfe]));
+        const withoutBom = text.slice(1);
+        expect(withoutBom.includes("﻿"), `${file}: stray U+FEFF inside file`).toBe(false);
+    });
+
     it("has a name and _Description token for every hero ability", () => {
         for (const name of heroAbilities) {
             expect(tokens[`DOTA_Tooltip_ability_${name}`], `${file}: missing name token for ${name}`).toBeDefined();
