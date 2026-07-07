@@ -54,5 +54,32 @@
 		"CombatClassDefend"				"DOTA_COMBAT_CLASSDEFEND_NONE"
 		"VisionDaytimeRange"			"0"
 		"VisionNighttimeRange"			"0"
+		// Minimap presence — 2026-07-07 playtest: "didn't find the shop on the
+		// minimap, only [by walking to] the middle". Both runtime-spawned shops
+		// (center + west mount) get the standard shop icon.
+		"MinimapIcon"					"minimap_shop"
+		"MinimapIconSize"				"512"
+	}
+
+	// Placed ward — spawned by item_archer_ward (items/item_archer_ward.ts).
+	// Real observer-ward model so it READS as a ward (2026-07-07 playtest:
+	// the scout-bird invisiblebox looked like nothing). 1 HP + attackable:
+	// once revealed by an enemy Locate (abilities/archer_locate.ts) any archer
+	// destroys it in one hit. Spawned invisible (modifier_invisible added at
+	// spawn) — the counterplay is Locate, not eyesight.
+	"npc_archer_ward"
+	{
+		"BaseClass"						"npc_dota_creature"
+		"Model"							"models/props_gameplay/default_ward.vmdl"
+		"ModelScale"					"1.2"
+		"Level"							"1"
+		"StatusHealth"					"1"
+		"StatusMana"					"0"
+		"MovementCapabilities"			"DOTA_UNIT_CAP_MOVE_NONE"
+		"MovementSpeed"					"0"
+		"AttackCapabilities"			"DOTA_UNIT_CAP_NO_ATTACK"
+		"CombatClassAttack"				"DOTA_COMBAT_CLASSATTACK_NONE"
+		"CombatClassDefend"				"DOTA_COMBAT_CLASSDEFEND_NONE"
+		"HealthBarOffset"				"140"
 	}
 }

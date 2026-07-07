@@ -1,9 +1,13 @@
 import { BaseItem, registerAbility } from "../lib/dota_ts_adapter";
 
 /**
- * Ward — dossier: "Placeable, gives sight, lasts 5 minutes." Point-target
- * consumable that spawns a stationary vision-granting unit and consumes
- * itself, matching vanilla Dota's own Observer Ward pattern.
+ * Ward — "Placeable, gives sight, lasts 2 minutes." Point-target single-use
+ * consumable that spawns a stationary vision-granting ward unit, matching
+ * vanilla Dota's own Observer Ward pattern. 2026-07-07 playtest overhaul:
+ * real ward model (npc_archer_ward, not the invisiblebox scout bird), true
+ * consumable (SpendCharge + ItemPermanent 0 destroys the item — the old
+ * SetCurrentCharges(0) left it castable forever), and spawned invisible so
+ * the enemy counterplay is Locate's ward-reveal, not eyesight.
  */
 @registerAbility()
 export class item_archer_ward extends BaseItem {
@@ -13,8 +17,9 @@ export class item_archer_ward extends BaseItem {
         const duration = this.GetSpecialValueFor("duration");
         const visionRadius = this.GetSpecialValueFor("vision_radius");
 
-        const ward = CreateUnitByName("npc_archer_scout_bird", point, false, caster, caster, caster.GetTeam());
+        const ward = CreateUnitByName("npc_archer_ward", point, false, caster, caster, caster.GetTeam());
         if (ward) {
+            ward.AddNewModifier(caster, undefined, "modifier_invisible", {});
             ward.SetDayTimeVisionRange(visionRadius);
             ward.SetNightTimeVisionRange(visionRadius);
             Timers.CreateTimer(duration, () => {
@@ -22,6 +27,6 @@ export class item_archer_ward extends BaseItem {
             });
         }
 
-        this.SetCurrentCharges(0);
+        this.SpendCharge(0);
     }
 }
