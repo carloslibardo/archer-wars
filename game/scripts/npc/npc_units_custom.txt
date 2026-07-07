@@ -16,4 +16,29 @@
 		"CombatClassDefend"				"DOTA_COMBAT_CLASSDEFEND_NONE"
 		"UnitBehavior"					"DOTA_UNIT_CAP_NO_ATTACK | DOTA_UNIT_CAP_NO_TARGET"
 	}
+
+	// Shop centrepiece — spawned at runtime at the shop origin by
+	// systems/shopZone.ts#ensureStructure so the "gold ring at map center" has a
+	// real, visible landmark (2026-07-06 playtest: "no shop NPC/structure, only
+	// a green ring"). Invulnerable, no combat, no target, and given a 0 hull +
+	// phased after spawn so it never blocks the walkway through the ring.
+	//
+	// Model is a stable, always-mounted Dota structure (radiant tier-1 tower);
+	// swap to a bespoke shopkeeper/fountain model once confirmed in-VM.
+	"npc_archer_shop"
+	{
+		"override_creature"			"npc_dota_thinker"
+		"Model"							"models/props_structures/tower_good.vmdl"
+		"ModelScale"					"1.0"
+		"StatusHealth"					"1000"
+		"MovementSpeed"					"0"
+		"HasInventory"					"0"
+		"HullRadius"					"0"
+		"RingRadius"					"0"
+		"CombatClassAttack"				"DOTA_COMBAT_CLASSATTACK_NONE"
+		"CombatClassDefend"				"DOTA_COMBAT_CLASSDEFEND_NONE"
+		"UnitBehavior"					"DOTA_UNIT_CAP_NO_ATTACK | DOTA_UNIT_CAP_NO_TARGET"
+		"VisionDaytimeRange"			"0"
+		"VisionNighttimeRange"			"0"
+	}
 }

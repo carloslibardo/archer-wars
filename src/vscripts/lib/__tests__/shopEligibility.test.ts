@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canPurchase, denialReason, totalRecipeCost } from "../shopEligibility";
+import { canPurchase, denialReason, purchaseConfirmationMessage, totalRecipeCost } from "../shopEligibility";
 
 describe("canPurchase", () => {
   it("requires both zone presence and enough gold", () => {
@@ -26,5 +26,11 @@ describe("denialReason", () => {
 describe("totalRecipeCost", () => {
   it("sums recipe + item cost", () => {
     expect(totalRecipeCost(300, 600)).toBe(900);
+  });
+});
+
+describe("purchaseConfirmationMessage", () => {
+  it("names the purchased item so passive buys aren't silent", () => {
+    expect(purchaseConfirmationMessage("Dual Arrows")).toBe("Purchased: Dual Arrows");
   });
 });

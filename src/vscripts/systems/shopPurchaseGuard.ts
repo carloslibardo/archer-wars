@@ -1,4 +1,5 @@
 import { resolvePurchasedShopItem } from "../lib/itemCatalog";
+import { heroForPlayer } from "../lib/heroResolve";
 import { ShopZone } from "./shopZone";
 
 /**
@@ -31,7 +32,10 @@ export class ShopPurchaseGuard {
 
         if (this.shopZone.isPlayerInside(event.PlayerID)) return; // legitimate in-zone purchase
 
-        const hero = PlayerResource.GetSelectedHeroEntity(event.PlayerID);
+        // heroForPlayer, not GetSelectedHeroEntity: this game's force-hero +
+        // re-class flow leaves many players with an assigned-but-not-selected
+        // hero (see systems/shopPurchase.ts + lib/heroResolve.ts).
+        const hero = heroForPlayer(event.PlayerID);
         if (!hero || hero.IsNull()) return;
 
         const purchasedItem = hero.FindItemInInventory(event.itemname);

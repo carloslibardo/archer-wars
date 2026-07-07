@@ -28,6 +28,20 @@ describe("SHOP_ITEMS", () => {
     expect(welling.recipeCost).toBe(300);
     expect(welling.cost).toBe(600);
   });
+
+  it("includes the 3 elemental bows as purchasable artifacts (2026-07-06: reported 'missing')", () => {
+    // Regression lock: the bows were never missing from the catalog — they sit
+    // at the bottom of the cost-sorted shop panel and fell below the fold. Keep
+    // them present + priced so a future edit can't actually drop them.
+    for (const name of ["item_phoenix_shortbow", "item_jotnar_warbow", "item_raiju_longbow"]) {
+      const bow = findShopItem(name);
+      expect(bow, `${name} must be in the shop catalog`).toBeDefined();
+      expect(bow!.tab).toBe("artifacts");
+      expect(bow!.cost).toBe(1000);
+      // shopPurchase.ts charges the full cost, so resolving the final item must work.
+      expect(resolvePurchasedShopItem(name)?.cost).toBe(1000);
+    }
+  });
 });
 
 describe("resolvePurchasedShopItem", () => {

@@ -1,6 +1,11 @@
 .ShopPanel {
     width: 280px;
-    height: 360px;
+    /* Tall enough to show all 19 cost-sorted items without scrolling: the three
+       1000g elemental bows sit at the very bottom of the list, and in the old
+       360px panel they fell below the fold — read as "bows missing from the
+       shop" in the 2026-07-06 playtest even though they are in the catalog and
+       fully purchasable. overflow: scroll (below) stays as a backstop. */
+    height: 540px;
     /* Right-CENTER, not a bottom corner: bottom-right covered the native
        minimap for players running Dota's "Minimap on the right" option —
        minimap invisible all match (2026-07-05 playtest, flipped HUD:
@@ -46,8 +51,8 @@
 .ShopPanel__Row {
     flow-children: right;
     width: 100%;
-    height: 26px;
-    margin-bottom: 2px;
+    height: 24px;
+    margin-bottom: 1px;
     padding: 2px 4px;
     background-color: rgba(255, 255, 255, 0.03);
     border-radius: 2px;

@@ -117,6 +117,10 @@ export class GameMode {
         PrecacheResource("particle", "particles/units/heroes/hero_lina/lina_spell_light_strike_array.vpcf", context);
         // Shop-zone ground ring marker (systems/shopZone.ts#ensureMarker).
         PrecacheResource("particle", "particles/ui_mouseactions/range_display.vpcf", context);
+        // Shop centrepiece unit spawned at runtime (systems/shopZone.ts#ensureStructure).
+        // Precaching the unit pulls in its Model; belt-and-suspenders the model too.
+        PrecacheUnitByNameSync("npc_archer_shop", context);
+        PrecacheResource("model", "models/props_structures/tower_good.vmdl", context);
 
         // Custom heroes are never the map's forced hero, so the engine won't
         // precache them on its own — an un-precached hero makes
@@ -135,6 +139,7 @@ export class GameMode {
         // initializer reads `archer_wars_e2e_kills` via e2eKillTarget().
         Convars.RegisterConvar("archer_wars_e2e", "0", "Engage the headless e2e bot harness (tools only)", ConVarFlags.NONE);
         Convars.RegisterConvar("archer_wars_e2e_kills", "0", "e2e win-threshold override (0 = real KILLS_TO_WIN)", ConVarFlags.NONE);
+        Convars.RegisterConvar("archer_wars_e2e_engine_drive", "0", "e2e: drive seated bots via the real BotEngine instead of the homing loop (0 = off)", ConVarFlags.NONE);
         Convars.RegisterConvar("archer_wars_fill_bots", "1", "Fill empty FFA slots with bots in real matches (1 = on)", ConVarFlags.NONE);
         Convars.RegisterConvar("archer_wars_bot_difficulty", "1", "Bot difficulty: 0 easy, 1 medium, 2 hard, 3 unfair", ConVarFlags.NONE);
         Convars.RegisterConvar("archer_wars_bot_count", "-1", "Host-chosen bot count (-1 = fill all empty FFA slots, 0 = none)", ConVarFlags.NONE);

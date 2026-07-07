@@ -20,7 +20,7 @@
 		"BaseClass"						"item_lua"
 		"ScriptFile"					"items/item_archer_ward"
 		"ID"							"20001"
-		"AbilityBehavior"				"DOTA_ABILITY_BEHAVIOR_POINT | DOTA_ABILITY_BEHAVIOR_IMMEDIATE"
+		"AbilityBehavior"				"DOTA_ABILITY_BEHAVIOR_POINT"
 		"ItemCost"						"100"
 		"ItemShopTags"					"consumables"
 		"ItemQuality"					"component"

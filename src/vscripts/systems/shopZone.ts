@@ -43,6 +43,7 @@ export class ShopZone {
     private timerName?: string;
     private warnedMissingEntity = false;
     private markerParticle?: ParticleID;
+    private structure?: CDOTA_BaseNPC;
 
     constructor(
         private readonly triggerName: string = "archer_wars_shop_zone",
@@ -55,6 +56,10 @@ export class ShopZone {
 
     stop(): void {
         if (this.timerName) Timers.RemoveTimer(this.timerName);
+        if (this.structure !== undefined && !this.structure.IsNull()) {
+            this.structure.RemoveSelf();
+            this.structure = undefined;
+        }
     }
 
     isPlayerInside(playerId: PlayerID): boolean {
@@ -63,7 +68,15 @@ export class ShopZone {
 
     private poll(): number {
         const origin = this.resolveShopOrigin();
-        if (origin) this.ensureMarker(origin);
+        if (origin) {
+            // Snap visuals to the plateau surface: the shop sits on the raised
+            // map-center plateau (top z=384), while the fallback origin is z=128.
+            // Detection is a flat 2D radius check so z is irrelevant there, but a
+            // ring/structure drawn at z=128 would clip under the plateau.
+            const grounded = GetGroundPosition(origin, undefined);
+            this.ensureMarker(grounded);
+            this.ensureStructure(grounded);
+        }
         const nowInside = new Set<PlayerID>();
 
         if (origin) {
@@ -116,6 +129,36 @@ export class ShopZone {
         );
         ParticleManager.SetParticleControl(this.markerParticle, 0, origin);
         ParticleManager.SetParticleControl(this.markerParticle, 1, Vector(this.radius, 0, 0));
+    }
+
+    /**
+     * Spawns a single visible shop landmark (`npc_archer_shop`) at the ring's
+     * centre so the shop is more than a flat ground decal (2026-07-05/07-06
+     * playtest: "no shop NPC/structure, only a green ring"). Created lazily from
+     * poll() for the same reason as the marker (origin may resolve late), and
+     * made invulnerable + phased + zero-hull so it can never block the walkway
+     * through the ring. Server-only — units don't exist client-side.
+     */
+    private ensureStructure(origin: Vector): void {
+        if (!IsServer()) return;
+        if (this.structure !== undefined && !this.structure.IsNull()) return;
+
+        const unit = CreateUnitByName(
+            "npc_archer_shop",
+            origin,
+            false,
+            undefined,
+            undefined,
+            DotaTeam.NEUTRALS,
+        );
+        if (!unit) return;
+
+        unit.SetAbsOrigin(origin);
+        unit.AddNewModifier(unit, undefined, "modifier_invulnerable", {});
+        // Phased + zero hull: never blocks movement through the shop ring.
+        unit.AddNewModifier(unit, undefined, "modifier_phased", {});
+        unit.SetHullRadius(0);
+        this.structure = unit;
     }
 
     private resolveShopOrigin(): Vector | undefined {

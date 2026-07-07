@@ -27,3 +27,14 @@ export function denialReason(input: PurchaseCheckInput): "not_in_zone" | "insuff
 export function totalRecipeCost(recipeCost: number, itemCost: number): number {
     return recipeCost + itemCost;
 }
+
+/**
+ * Buyer-facing confirmation shown after a successful custom-shop purchase
+ * (`systems/shopPurchase.ts`). Passive proc items (Dual Arrows, Mana Siphon,
+ * the elemental bows) have no cast bar or on-cast VFX, so without this the
+ * only sign a purchase landed is the inventory icon — the 2026-07-06 playtest
+ * read that as "nothing happened". Kept pure + engine-free so it's unit-testable.
+ */
+export function purchaseConfirmationMessage(displayName: string): string {
+    return `Purchased: ${displayName}`;
+}
