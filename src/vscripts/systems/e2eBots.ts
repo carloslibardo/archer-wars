@@ -187,14 +187,23 @@ export class E2EBots {
      */
     private logTerrainProfile(): void {
         print(`[E2E][TERRAIN] map=${GetMapName()}`);
-        for (const r of [0, 700, 1400, 1700, 2200, 2800, 3400]) {
+        // Map v2 landmark radii along +X (ramp 0's flat gate): plateau top
+        // (<=1600), field ring beyond the plateau, the moat band (2400..3000, dry
+        // bridge on this on-ramp axis), the flat field ring out to rim.inner
+        // (4300), and 3800 as a clean flat-field sample the smoke gate anchors on.
+        for (const r of [0, 800, 1600, 2200, 2700, 3800, 4200]) {
             const h = GetGroundHeight(Vector(r, 0, 0), undefined);
             print(`[E2E][TERRAIN] r=${r} h=${h}`);
         }
         // Raised-geometry proof: +X crosses ramp 0's flat gate, so sample the
-        // wall ring OFF-ramp (angle 180°, mid wall band). Flat map ⇒ ~field.z.
-        const wallH = GetGroundHeight(Vector(-1500, 0, 0), undefined);
+        // rim wall OFF-ramp (angle 180°, mid wall band rim.inner..outer = 4300..
+        // 4500 → 4400). Flat map ⇒ ~field.z.
+        const wallH = GetGroundHeight(Vector(-4400, 0, 0), undefined);
         print(`[E2E][TERRAIN] wall h=${wallH}`);
+        // Mount-top proof: mount 2's flat top (the west shop perch) sits at
+        // z=384. Off the +X axis, so a distinct line the flat-field probes skip.
+        const mountH = GetGroundHeight(Vector(3423.8, 1112.5, 0), undefined);
+        print(`[E2E][TERRAIN] mount top (3423.8, 1112.5) h=${mountH}`);
         // Traversability proof: GridNav must route from the spawn ring across
         // the moat bridge and through the wall-ring gate onto the court. A
         // map whose ramps only clear water (wall unbroken) fails this —
@@ -227,12 +236,12 @@ export class E2EBots {
         // ramp 0's +X axis except the water probe (half-segment offset).
         const halfSeg = math.pi / ARENA.ramps.count;
         const segs: Array<[string, number, number, number, number]> = [
-            ["bridge 2700->1750 on-ramp", 2700, 0, 1750, 0],
-            ["climb 1750->1300 on-ramp", 1750, 0, 1300, 0],
-            ["water 2700->1750 off-ramp",
-                2700 * math.cos(halfSeg), 2700 * math.sin(halfSeg),
-                1750 * math.cos(halfSeg), 1750 * math.sin(halfSeg)],
-            ["field arc 2700 quarter-turn", 2700, 0, 0, 2700],
+            ["bridge 2900->2450 on-ramp", 2900, 0, 2450, 0],
+            ["climb 1900->1500 on-ramp", 1900, 0, 1500, 0],
+            ["water 2900->2450 off-ramp",
+                2900 * math.cos(halfSeg), 2900 * math.sin(halfSeg),
+                2450 * math.cos(halfSeg), 2450 * math.sin(halfSeg)],
+            ["field arc 2900 quarter-turn", 2900, 0, 0, 2900],
         ];
         for (const [label, x0, y0, x1, y1] of segs) {
             const len = GridNav.FindPathLength(Vector(x0, y0, 0), Vector(x1, y1, 0));

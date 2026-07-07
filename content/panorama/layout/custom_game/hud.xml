@@ -60,7 +60,7 @@
         <!-- Always-visible shop reference panel: 19 items + in-zone status. -->
         <Panel id="ShopPanel" class="ShopPanel" hittest="true">
             <Label id="ShopPanelZoneStatus" class="ShopPanel__ZoneStatus" text="NOT IN SHOP ZONE" />
-            <Label class="ShopPanel__ZoneHint" text="Shop = the gold ring at map center" hittest="false" />
+            <Label class="ShopPanel__ZoneHint" text="Shops = gold rings: map center + west mount" hittest="false" />
             <Panel id="ShopPanelItems" class="ShopPanel__Items" />
         </Panel>
 

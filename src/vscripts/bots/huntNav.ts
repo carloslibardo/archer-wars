@@ -90,7 +90,13 @@ export function rollHuntWaypoint(args: HuntRollArgs): Vec2 {
             return candidate;
         }
     }
-    return nearestPathable(rampEntryPoints(), selfPos, canPath) ?? nearestOf(rampEntryPoints(), selfPos);
+    // Nothing rolled clean: head for the nearest reachable ramp mouth that is
+    // NOT the one we already stand on — else a bot parked at a mouth re-picks
+    // its own feet and never roams (the MIN_WAYPOINT_DIST guard the roll and
+    // preferPlateau paths already apply, extended to this fallback). Only when
+    // no far mouth is reachable at all do we accept the nearest as a last resort.
+    const awayEntries = rampEntryPoints().filter(e => dist(selfPos, e) > MIN_WAYPOINT_DIST);
+    return nearestPathable(awayEntries, selfPos, canPath) ?? nearestOf(rampEntryPoints(), selfPos);
 }
 
 /**

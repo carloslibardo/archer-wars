@@ -162,11 +162,11 @@ if (Test-Path $log) {
     }
     $wallH = $null
     if ($logText -match "\[E2E\]\[TERRAIN\] wall h=(-?[\d.]+)") { $wallH = [double]$Matches[1] }
-    if (-not ($hs.ContainsKey(2800) -and $null -ne $wallH)) {
+    if (-not ($hs.ContainsKey(3800) -and $null -ne $wallH)) {
       $terrainFail = "terrain probe lines missing from console.log (e2e harness too old?)"
     }
-    elseif (($wallH - $hs[2800]) -lt 64) {
-      $terrainFail = "map renders FLAT: wall h=$wallH vs field h=$($hs[2800]) -- terrain not painted/compiled"
+    elseif (($wallH - $hs[3800]) -lt 64) {
+      $terrainFail = "map renders FLAT: wall h=$wallH vs field h=$($hs[3800]) -- terrain not painted/compiled"
     }
     # Traversability: the e2e harness asks GridNav for a spawn-ring -> center
     # path. Geometry can be present yet impassable (gates missing from the

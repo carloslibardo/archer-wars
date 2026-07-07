@@ -117,7 +117,10 @@ describe("rollHuntWaypoint", () => {
     const self = entries[0]; // standing exactly at the mouth
     const wp = rollHuntWaypoint({
       selfPos: self,
-      rng: seq(0.9, 0.98, 0.98), // full-range roll at (2400, 2400) — outer field under v2 geometry
+      rng: seq(0.9, 0.9, 0.9), // roll at (2000,2000) — inside v2 moat, so every
+      // roll is unpathable and control falls to the ramp-mouth fallback (the
+      // path whose missing MIN_WAYPOINT_DIST guard let a mouth-parked bot pick
+      // its own feet; teammate's huntNav fallback fix must roam it away instead)
       canPath: (_f, to) => dist(to, vec(0, 0)) > ARENA.moat.outer, // outer field only
       huntRange: 2500,
       preferPlateau: true,
