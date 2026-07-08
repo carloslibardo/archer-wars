@@ -5,5 +5,9 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
     test: {
         include: ["convex/**/*.test.ts"],
+        // convex-test executes Convex functions in an in-memory runtime that
+        // needs the edge-runtime globals (Request/Response/crypto, etc.).
+        environment: "edge-runtime",
+        server: { deps: { inline: ["convex-test"] } },
     },
 });
