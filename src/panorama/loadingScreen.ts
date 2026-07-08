@@ -6,12 +6,11 @@
 // lands. Fail-open: with no profile the stats panel stays in its placeholder.
 (function () {
     const root = $("#LoadingScreen");
-    if (!root) return;
-
     const statsPanel = $("#LoadingStats");
     const tierLabel = $("#LoadingTier") as LabelPanel;
     const killsLabel = $("#LoadingLifetimeKills") as LabelPanel;
     const winsLabel = $("#LoadingWins") as LabelPanel;
+    if (!root || !statsPanel || !tierLabel || !killsLabel || !winsLabel) return;
 
     function renderStats(): void {
         const entry = CustomNetTables.GetTableValue(
