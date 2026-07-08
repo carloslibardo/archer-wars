@@ -10,7 +10,9 @@
         "convex": "^1.17.0"
     },
     "devDependencies": {
+        "@edge-runtime/vm": "^5.0.0",
         "@types/node": "^26.1.0",
+        "convex-test": "^0.0.54",
         "typescript": "5.5.2",
         "vitest": "^2.0.0"
     }
