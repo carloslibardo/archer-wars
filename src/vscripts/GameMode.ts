@@ -231,7 +231,21 @@ export class GameMode {
         // ShopPurchaseGuard (refund + remove outside ShopZone).
         GameRules.SetUseUniversalShopMode(true);
         ListenToGameEvent("entity_killed", event => this.onEntityKilled(event), undefined);
+        ListenToGameEvent("player_chat", event => this.onPlayerChat(event), undefined);
         this.publishShopCatalog();
+    }
+
+    // Dev/playtest convenience: typing "-gold" (optionally "-gold 50000") in
+    // chat grants that player gold so shop items can be tested without grinding
+    // kills. Repeatable. Frictionless testing only — harmless in a private
+    // custom lobby (no ranked/economy to protect).
+    private onPlayerChat(event: { playerid: PlayerID; text: string }): void {
+        const text = event.text.trim();
+        if (!text.startsWith("-gold")) return;
+        const parts = text.split(" ");
+        const parsed = parts.length > 1 ? tonumber(parts[1]) : undefined;
+        const amount = parsed !== undefined && parsed > 0 ? Math.floor(parsed) : 20000;
+        PlayerResource.ModifyGold(event.playerid, amount, true, ModifyGoldReason.UNSPECIFIED);
     }
 
     // Mirrors `lib/itemCatalog.ts#SHOP_ITEMS` into a net table once at game
