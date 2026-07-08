@@ -16,6 +16,7 @@
         <include src="file://{resources}/scripts/custom_game/classSelect.js" />
         <include src="file://{resources}/scripts/custom_game/botSelect.js" />
         <include src="file://{resources}/scripts/custom_game/endScreen.js" />
+        <include src="file://{resources}/scripts/custom_game/loadingScreen.js" />
     </scripts>
 
     <styles>
@@ -28,6 +29,7 @@
         <include src="file://{resources}/styles/custom_game/classSelect.css" />
         <include src="file://{resources}/styles/custom_game/botSelect.css" />
         <include src="file://{resources}/styles/custom_game/endScreen.css" />
+        <include src="file://{resources}/styles/custom_game/loadingScreen.css" />
     </styles>
 
     <snippets>
@@ -169,6 +171,43 @@
         <Panel id="EndScreenPanel" class="EndScreen" visible="false" hittest="true">
             <Label id="EndScreenWinnerName" class="EndScreen__WinnerName" text="" />
             <Label id="EndScreenWinnerKills" class="EndScreen__WinnerKills" text="" />
+        </Panel>
+
+        <Panel id="LoadingScreen" class="LoadingScreen" hittest="false">
+            <Panel class="LoadingArrows" hittest="false">
+                <Panel class="LoadingArrow LoadingArrow--1" />
+                <Panel class="LoadingArrow LoadingArrow--2" />
+                <Panel class="LoadingArrow LoadingArrow--3" />
+                <Panel class="LoadingArrow LoadingArrow--4" />
+                <Panel class="LoadingArrow LoadingArrow--5" />
+            </Panel>
+            <Label class="LoadingTitle" text="ARCHER WARS" />
+            <Label class="LoadingTagline" text="First to 20 kills wins" />
+            <Panel class="LoadingClassStrip" hittest="false">
+                <Panel class="LoadingClassPip LoadingClassPip--assault" />
+                <Panel class="LoadingClassPip LoadingClassPip--sniper" />
+                <Panel class="LoadingClassPip LoadingClassPip--shadow" />
+                <Panel class="LoadingClassPip LoadingClassPip--demo" />
+            </Panel>
+            <Panel id="LoadingStats" class="LoadingStats" hittest="false">
+                <Panel class="LoadingStat">
+                    <Label id="LoadingTier" class="LoadingStatValue" text="—" />
+                    <Label class="LoadingStatCaption" text="TIER" />
+                </Panel>
+                <Panel class="LoadingStat">
+                    <Label id="LoadingLifetimeKills" class="LoadingStatValue" text="—" />
+                    <Label class="LoadingStatCaption" text="LIFETIME KILLS" />
+                </Panel>
+                <Panel class="LoadingStat">
+                    <Label id="LoadingWins" class="LoadingStatValue" text="—" />
+                    <Label class="LoadingStatCaption" text="WINS" />
+                </Panel>
+            </Panel>
+            <Panel class="LoadingPips" hittest="false">
+                <Panel class="LoadingPip LoadingPip--1" />
+                <Panel class="LoadingPip LoadingPip--2" />
+                <Panel class="LoadingPip LoadingPip--3" />
+            </Panel>
         </Panel>
     </Panel>
 </root>
