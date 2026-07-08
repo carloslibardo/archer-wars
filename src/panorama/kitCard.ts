@@ -66,11 +66,21 @@
             const ability = Entities.GetAbility(hero, slot);
             if (ability === -1) continue;
             const name = Abilities.GetAbilityName(ability);
-            // Skip engine filler + talents — only real kit abilities get rows.
-            if (!name || name.startsWith("generic_") || name.startsWith("special_bonus")) continue;
+            // Only this mode's own kit gets rows. Every kit ability is
+            // archer_* — this also drops the base hero's innate (Clinkz
+            // "Infernal Shred" leaked into the card with raw %value%
+            // placeholders, 2026-07-08 R7 playtest), engine filler, and
+            // talents in one check.
+            if (!name || !name.startsWith("archer_")) continue;
 
             const row = $.CreatePanel("Panel", card!, "KitCardRow_" + slot);
             row.AddClass("KitCard__Row");
+            // No native hover pass-through: a hittest-able DOTAAbilityImage
+            // auto-fires the native ability tooltip, which renders as an empty
+            // black frame in this addon (native layer unpopulated — see the
+            // AW-TIPDUMP probes in hud.ts). The card is self-owned UI.
+            row.hittest = false;
+            row.hittestchildren = false;
 
             const hotkeyLabel = $.CreatePanel("Label", row, "KitCardKey_" + slot);
             hotkeyLabel.AddClass("KitCard__Hotkey");
@@ -99,17 +109,55 @@
         }
     }
 
+    // Hover previews the card; a 2.5s grace keeps it readable after the
+    // cursor leaves the (small) pill — the instant mouseout-hide made hover
+    // feel broken ("hover not working but we have this toggle modal", R7
+    // playtest). Click pins it open until clicked again.
+    let pinned = false;
+    let hideHandle: ScheduleID | undefined;
+
+    function cancelScheduledHide(): void {
+        if (hideHandle !== undefined) {
+            $.CancelScheduled(hideHandle);
+            hideHandle = undefined;
+        }
+    }
+
     function show(): void {
+        cancelScheduledHide();
         buildCard();
         card!.visible = true;
     }
 
     function hide(): void {
+        cancelScheduledHide();
+        pinned = false;
         card!.visible = false;
     }
 
-    button.SetPanelEvent("onmouseover", show);
-    button.SetPanelEvent("onmouseout", hide);
-    // Click toggles it sticky for reading long descriptions.
-    button.SetPanelEvent("onactivate", () => (card!.visible ? hide() : show()));
+    button.SetPanelEvent("onmouseover", () => {
+        cancelScheduledHide();
+        if (!card!.visible) show();
+    });
+    button.SetPanelEvent("onmouseout", () => {
+        if (pinned) return;
+        cancelScheduledHide();
+        hideHandle = $.Schedule(2.5, () => {
+            hideHandle = undefined;
+            if (!pinned) card!.visible = false;
+        });
+    });
+    button.SetPanelEvent("onactivate", () => {
+        if (card!.visible && pinned) {
+            hide();
+        } else {
+            show();
+            pinned = true;
+        }
+    });
+
+    // Boot-hide: XML visible="false" is not reliably applied at runtime (the
+    // sibling #ShopTooltip rendered boot-visible as an empty black box —
+    // 2026-07-08 AW-TIPDUMP probe). JS owns visibility from the first frame.
+    hide();
 })();

@@ -132,7 +132,7 @@ if (Test-Path $log) {
   ($lines | Select-String -Pattern "\[CS\] localId" | ForEach-Object { $_.Line } | Select-Object -Last 5) | Add-Content $result
 
   "--- AW UI DIAG (loc/hero probes + kit card / shop tooltip) ---" | Add-Content $result
-  ($lines | Select-String -Pattern "AW-DIAG|AW-KITCARD|AW-SHOPTIP|Archer Wars Hud loaded|cameraClamp loaded" | ForEach-Object { $_.Line }) | Add-Content $result
+  ($lines | Select-String -Pattern "AW-[A-Z]+|Archer Wars Hud loaded|cameraClamp loaded" | ForEach-Object { $_.Line }) | Add-Content $result
 
   "--- GAMERULES STATE ---" | Add-Content $result
   ($lines | Select-String -Pattern "entering state 'DOTA_GAMERULES" | ForEach-Object { $_.Line }) | Add-Content $result

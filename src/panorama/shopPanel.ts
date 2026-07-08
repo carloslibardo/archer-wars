@@ -102,15 +102,16 @@
 
             const row = $.CreatePanel("Panel", itemsContainer!, "ShopRow_" + internalName);
             row.AddClass("ShopPanel__Row");
-            // Hover: fire the native item tooltip AND our self-owned card —
-            // the native layer renders nothing in this addon (2026-07-07,
-            // unresolved), so the custom card is the one the player sees.
+            // Hover: our self-owned card ONLY. The native DOTAShowAbilityTooltip
+            // dispatch that used to fire here spawned a degenerate EMPTY tooltip
+            // frame (the "black box" in the 2026-07-08 R7 playtest — native layer
+            // draws the frame but never populates it in this addon) which sat on
+            // TOP of this populated card and hid it. Keep native out of this path
+            // until the layer itself is proven healthy (AW-TIPDUMP probes, hud.ts).
             row.SetPanelEvent("onmouseover", () => {
-                $.DispatchEvent("DOTAShowAbilityTooltip", row, internalName);
                 showTooltip(internalName, data.displayName, data.cost, data.notes ?? "");
             });
             row.SetPanelEvent("onmouseout", () => {
-                $.DispatchEvent("DOTAHideAbilityTooltip", row);
                 hideTooltip();
             });
 
@@ -141,6 +142,14 @@
 
     buildRows();
 
+    // Boot-hide. hud.xml declares visible="false" on #ShopTooltip but the
+    // 2026-07-08 AW-TIPDUMP smoke probe showed the panel visible=true with
+    // empty labels at t+31 with ZERO interaction — the compiled-in attribute
+    // is not applied at runtime for this panel (VM and Mac both). That
+    // boot-visible empty panel is the persistent "black box" from the R7
+    // playtest. JS owns visibility from the first frame instead.
+    hideTooltip();
+
     const initialZone = CustomNetTables.GetTableValue("archer_wars_shop", localPlayerKey);
     setZoneStatus(initialZone ? toBool(initialZone.insideShopZone) : false);
 
@@ -153,4 +162,29 @@
     // server-side; this is a readability affordance.
     GameEvents.Subscribe("dota_player_update_query_unit", refreshShopClicked);
     GameEvents.Subscribe("dota_player_update_selected_unit", refreshShopClicked);
+
+    // Render self-test (AW-SHOPTIPSTATE): drive the exact hover path once at
+    // t+33 so the headless smoke log — and a live screenshot — carries proof of
+    // whether the populated tooltip actually draws (text heights > 0) or the
+    // labels lay out empty. Flashes for 0.6s, then hides itself.
+    $.Schedule(33, () => {
+        const probeItem = "item_archer_ward";
+        const entry = CustomNetTables.GetTableValue("archer_wars_shop_catalog", probeItem);
+        $.Msg(`AW-SHOPCAT ${probeItem} ${JSON.stringify(entry)}`);
+        showTooltip(
+            probeItem,
+            entry ? entry.displayName : "?",
+            entry ? entry.cost : 0,
+            entry ? (entry.notes ?? "") : ""
+        );
+        $.Schedule(0.6, () => {
+            $.Msg(
+                `AW-SHOPTIPSTATE vis=${tooltip ? tooltip.visible : "null"} name='${tooltipName.text}' ` +
+                    `nameH=${tooltipName.actuallayoutheight} cost='${tooltipCost.text}' ` +
+                    `desc='${tooltipDesc.text}' descH=${tooltipDesc.actuallayoutheight} ` +
+                    `tipW=${tooltip ? tooltip.actuallayoutwidth : -1} tipH=${tooltip ? tooltip.actuallayoutheight : -1}`
+            );
+            hideTooltip();
+        });
+    });
 })();
