@@ -241,6 +241,12 @@ export class GameMode {
         const state = GameRules.State_Get();
 
         if (state === GameState.CUSTOM_GAME_SETUP) {
+            // Load cross-match profiles early (behind a guard) so the loading
+            // overlay can show lifetime stats before gameplay starts. If no
+            // human is seated yet, this no-ops and the GAME_IN_PROGRESS call
+            // below retries.
+            this.progression.fetchProfiles();
+
             // War3-legacy flow: no team-select screen either. FFA teams are 10
             // single-slot teams (configure()), so there is nothing meaningful
             // to choose — finish setup quickly and let the engine auto-assign
