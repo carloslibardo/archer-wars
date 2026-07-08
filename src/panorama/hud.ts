@@ -103,6 +103,82 @@ $.Msg("Archer Wars Hud loaded");
         });
     });
 
+    // Live hover forensics (2026-07-08 Mac playtest: programmatic tooltips all
+    // RENDER — text/custom/vanilla/entity dumps above — and class-card CLICKS
+    // land, yet hovering the real ability bar shows nothing). Every 2s for the
+    // first 4 minutes, log the real cursor position, whether any tooltip is
+    // currently mounted (Tooltips manager child count), and which of OUR
+    // hittest-able panels contain the cursor. Reading the log after a manual
+    // hover-the-bar session splits the remaining suspects:
+    //   tipKids>0 while user sees nothing  -> tooltip mounts but never
+    //     composites (launch-flag / comp-layer suspicion);
+    //   tipKids=0 and over=[SomePanel]     -> that panel eats the hover;
+    //   tipKids=0 and over=[]              -> bar never dispatches (input path).
+    (function () {
+        const WATCH_IDS = [
+            "ShopPanel",
+            "KitCardButton",
+            "KitCard",
+            "ClassSelectPanel",
+            "LocalHudPanel",
+            "KillboardPanel",
+            "HeroPickHintPanel",
+            "EndScreenPanel",
+            "BotSelectPanel",
+            "LoadingScreen",
+        ];
+
+        function tooltipManager(): Panel | null {
+            // Walk down from the top-level root to the DOTATooltipManager.
+            const queue: Panel[] = [rootPanel()];
+            let visited = 0;
+            while (queue.length > 0 && visited < MAX_NODES) {
+                const p = queue.shift()!;
+                visited++;
+                if (p.paneltype === "DOTATooltipManager") return p;
+                for (let i = 0; i < p.GetChildCount(); i++) queue.push(p.GetChild(i)!);
+            }
+            return null;
+        }
+
+        function contains(p: Panel, x: number, y: number): boolean {
+            const pos = p.GetPositionWithinWindow();
+            return (
+                x >= pos.x &&
+                y >= pos.y &&
+                x <= pos.x + p.actuallayoutwidth &&
+                y <= pos.y + p.actuallayoutheight
+            );
+        }
+
+        let ticks = 0;
+        let lastX = -1;
+        let lastY = -1;
+        const tips = tooltipManager();
+        function pollHover(): void {
+            ticks++;
+            const cur = GameUI.GetCursorPosition();
+            const moved = cur[0] !== lastX || cur[1] !== lastY;
+            lastX = cur[0];
+            lastY = cur[1];
+            // Only log when the mouse actually moved since the last tick —
+            // an idle cursor floods the log with identical lines.
+            if (moved) {
+                const over: string[] = [];
+                for (const id of WATCH_IDS) {
+                    const p = $(`#${id}`);
+                    if (p && p.visible && contains(p, cur[0], cur[1])) {
+                        over.push(`${id}(hit=${p.hittest})`);
+                    }
+                }
+                const tipKids = tips ? tips.GetChildCount() : -1;
+                $.Msg(`AW-HOVER t=${ticks * 2}s cur=${cur[0]},${cur[1]} tipKids=${tipKids} over=[${over.join(" ")}]`);
+            }
+            if (ticks * 2 < 240) $.Schedule(2, pollHover);
+        }
+        $.Schedule(10, pollHover);
+    })();
+
     // Entity-context probe — hovering the REAL ability bar goes through
     // DOTAShowAbilityTooltipForEntityIndex (level/cooldown/mana pulled from
     // the live entity), a different path than the name-only dispatch above.
