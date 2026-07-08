@@ -89,22 +89,29 @@ describe("hero ability wiring", () => {
 
 describe.each(addonFiles)("%s", file => {
     const raw = readFileSync(join(RESOURCE_DIR, file));
-    const text = raw.toString("utf16le");
-    const kv = parseKV(text);
+    const text = raw.toString("utf8");
+    const kv = parseKV(text.replace(/^﻿/, ""));
     const tokens = (kv["lang"] as KV)["Tokens"] as KV;
 
-    it("is UTF-16 LE with a BOM (the encoding the KV localization loader requires)", () => {
-        expect(raw.subarray(0, 2)).toEqual(Buffer.from([0xff, 0xfe]));
+    it("is UTF-8 with a BOM (the encoding Source 2 actually ingests — 020ac4a)", () => {
+        // History: these files were UTF-16 LE (War3 heritage) and Source 2
+        // silently never loaded them — $.Localize returned raw token names
+        // and every native tooltip rendered empty. Commit 020ac4a converted
+        // them to UTF-8 w/ BOM and the live client immediately localized
+        // ('Shoot Arrow' verified in the 2026-07-08 Mac log). This test used
+        // to pin UTF-16 — the OPPOSITE of the working encoding.
+        expect(raw.subarray(0, 3)).toEqual(Buffer.from([0xef, 0xbb, 0xbf]));
+        expect(raw.subarray(0, 2), `${file}: UTF-16 BOM — Source 2 won't load it`).not.toEqual(
+            Buffer.from([0xff, 0xfe]),
+        );
     });
 
     it("has exactly ONE BOM and no stray U+FEFF anywhere (2026-07-07 regression)", () => {
-        // The jul06 UTF-8→UTF-16 conversion + later printf/iconv edit round-trips
-        // STACKED BOMs (file began FF FE ×3). The KV parser hits the stray
-        // U+FEFF garbage before "lang" and drops the whole file — every native
-        // tooltip rendered empty while this test stayed green, because it only
-        // asserted the FIRST two bytes.
-        expect(raw.subarray(2, 4), `${file}: double BOM`).not.toEqual(Buffer.from([0xff, 0xfe]));
-        const withoutBom = text.slice(1);
+        // Encoding round-trips (printf/iconv edits) have STACKED BOMs before.
+        // The KV parser hits the stray U+FEFF garbage before "lang" and drops
+        // the whole file — every native tooltip renders empty while a
+        // first-bytes-only assertion stays green.
+        const withoutBom = text.replace(/^﻿/, "");
         expect(withoutBom.includes("﻿"), `${file}: stray U+FEFF inside file`).toBe(false);
     });
 
@@ -143,7 +150,7 @@ describe.each(addonFiles)("%s", file => {
     });
 
     it("mirrors the exact token set of addon_english.txt", () => {
-        const englishKV = parseKV(readFileSync(join(RESOURCE_DIR, "addon_english.txt"), "utf16le"));
+        const englishKV = parseKV(readFileSync(join(RESOURCE_DIR, "addon_english.txt"), "utf8").replace(/^﻿/, ""));
         const englishTokens = Object.keys(((englishKV["lang"] as KV)["Tokens"] as KV)).sort();
         expect(Object.keys(tokens).sort()).toEqual(englishTokens);
     });

@@ -172,7 +172,14 @@ $.Msg("Archer Wars Hud loaded");
                     }
                 }
                 const tipKids = tips ? tips.GetChildCount() : -1;
-                $.Msg(`AW-HOVER t=${ticks * 2}s cur=${cur[0]},${cur[1]} tipKids=${tipKids} over=[${over.join(" ")}]`);
+                // KitCardButton :hover style state — if this flips true while
+                // the cursor is on the button, hover events reach our panels
+                // at all (splits input-dead from tooltip-path-dead).
+                const kitBtn = $("#KitCardButton");
+                const kitHover = kitBtn ? kitBtn.BHasHoverStyle() : false;
+                $.Msg(
+                    `AW-HOVER t=${ticks * 2}s cur=${cur[0]},${cur[1]} tipKids=${tipKids} kitHover=${kitHover} over=[${over.join(" ")}]`
+                );
             }
             if (ticks * 2 < 240) $.Schedule(2, pollHover);
         }

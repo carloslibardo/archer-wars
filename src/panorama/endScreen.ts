@@ -46,12 +46,30 @@
                 `+${delta.killsDelta} lifetime kills (${delta.tier}${delta.tierUp === 1 ? " — TIER UP!" : ""})${toNext}`;
         }
 
+        $.Msg(`AW-ENDSCREEN show state=${Game.GetState()} winner=${winner}`);
         panel!.visible = true;
+    }
+
+    // Reset when a match is (re)starting: the HUD instance can survive a
+    // rematch/restart in the same lobby, so without this the previous match's
+    // end screen — a fullscreen 75%-black panel — stays mounted over the new
+    // match (2026-07-08 playtest: dark screen + dead hover from first second).
+    function hideEndScreen(): void {
+        if (!panel!.visible) return;
+        $.Msg(`AW-ENDSCREEN hide state=${Game.GetState()}`);
+        panel!.visible = false;
+        const progress = $("#EndScreenProgress");
+        if (progress) progress.DeleteAsync(0); // stale guard also blocked next match's line
     }
 
     GameEvents.Subscribe("dota_game_state_change", event => {
         if (event.new_state === DOTA_GameState.DOTA_GAMERULES_STATE_POST_GAME) showEndScreen();
+        else hideEndScreen();
     });
+
+    // Belt-and-suspenders for the persisted-HUD case where no state-change
+    // event fires after the rematch: hide at load if we are mid-match.
+    if (Game.GetState() < DOTA_GameState.DOTA_GAMERULES_STATE_POST_GAME) hideEndScreen();
 
     // The result net table is written asynchronously after POST_GAME (HTTP
     // round-trip) — re-show so a late write still lands on the end screen.

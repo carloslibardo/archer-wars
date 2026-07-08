@@ -2,8 +2,11 @@ import { describe, expect, it } from "vitest";
 import { plannedAbilityLevels, SLOT_MAX_LEVELS, SLOT_PRIORITY } from "../autoLevelPlan";
 
 describe("plannedAbilityLevels", () => {
-  it("gives a usable Q at hero level 1", () => {
-    expect(plannedAbilityLevels(1)).toEqual([1, 0, 0, 0, 0, 0]);
+  it("makes every non-ult skill usable from hero level 1 (2026-07-08 playtest: dark icons, no hotkeys)", () => {
+    // W3 Archer Wars baseline: Q/W/E/D/F all castable from first spawn —
+    // only the ult waits. A level-0 ability renders dark with no hotkey
+    // label, which read as "hotkeys not appearing" in the playtest.
+    expect(plannedAbilityLevels(1)).toEqual([1, 1, 1, 1, 1, 0]);
   });
 
   it("unlocks the ult (slot 5) at hero level 6, not before", () => {

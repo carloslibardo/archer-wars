@@ -168,7 +168,14 @@
         <Panel id="BotSelectPanel" class="BotSelect" visible="false" hittest="true" />
 
         <!-- Hidden until GameRules reaches POST_GAME; full-screen winner banner. -->
-        <Panel id="EndScreenPanel" class="EndScreen" visible="false" hittest="true">
+        <!-- hittest=false: the end screen is announcement-only (no buttons).
+             With hittest=true its fullscreen surface silently captured every
+             mouseover — native ability/item/shop hover tooltips all died while
+             unhandled clicks still fell through to the world, so the game
+             stayed playable and the theft was invisible (2026-07-08 playtest:
+             "hover tooltips still dead" + mysteriously dark screen = this
+             panel's 75%-black background lingering from the previous match). -->
+        <Panel id="EndScreenPanel" class="EndScreen" visible="false" hittest="false">
             <Label id="EndScreenWinnerName" class="EndScreen__WinnerName" text="" />
             <Label id="EndScreenWinnerKills" class="EndScreen__WinnerKills" text="" />
         </Panel>

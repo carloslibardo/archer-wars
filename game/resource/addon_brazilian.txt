@@ -14,6 +14,8 @@
 		"addon_game_name"		"Archer Wars"
 
 		// Archers (each overrides a base hero in place — loc key is the base name)
+		"npc_archer_shop"		"Loja dos Arqueiros"
+
 		"npc_dota_hero_windrunner"		"Assault"
 		"npc_dota_hero_mirana"			"Sniper"
 		"npc_dota_hero_drow_ranger"		"Shadow"

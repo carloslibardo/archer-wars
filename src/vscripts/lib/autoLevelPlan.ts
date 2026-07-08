@@ -26,6 +26,14 @@ export const SLOT_PRIORITY: readonly number[] = [0, 1, 0, 1, 0, 5, 0, 1, 1, 4, 5
  * many landed on each slot, clamped to that slot's max. Never decreases a slot
  * (levels only go up), so callers can apply the result idempotently.
  */
+/**
+ * Level-1 floor: every non-ult slot is castable from the first spawn, like
+ * the original W3 Archer Wars. Without it, level-0 abilities render dark
+ * with no hotkey label (2026-07-08 playtest: "hotkeys not appearing") and
+ * the HUD's "Locate: Ready" bar lies about an uncastable skill.
+ */
+const SLOT_BASELINE: readonly number[] = [1, 1, 1, 1, 1, 0];
+
 export function plannedAbilityLevels(
     heroLevel: number,
     priority: readonly number[] = SLOT_PRIORITY,
@@ -37,6 +45,11 @@ export function plannedAbilityLevels(
         const slot = priority[i];
         if (targets[slot] < maxLevels[slot]) {
             targets[slot] += 1;
+        }
+    }
+    if (heroLevel >= 1) {
+        for (let slot = 0; slot < targets.length; slot++) {
+            targets[slot] = Math.max(targets[slot], Math.min(SLOT_BASELINE[slot], maxLevels[slot]));
         }
     }
     return targets;
