@@ -30,8 +30,10 @@ import { ARENA, rampEntryPoints, rampTopPoints } from "../lib/arenaManifest";
 import { heroForPlayer } from "../lib/heroResolve";
 import { pickAvailable } from "../lib/pickAvailable";
 import { ClassSelect } from "./classSelect";
+import type { ShopPurchase } from "./shopPurchase";
 import { ShopZone } from "./shopZone";
 import { SkillsExercise } from "./skillsExercise";
+import { QualityGate } from "./qualityGate/qualityGate";
 import { BotEngine } from "../bots/botEngine";
 import { DifficultyParams, E2E_SMOKE_PROFILE } from "../bots/difficulty";
 import { ALLOWED_ARCHER_HEROES, TIER_LOCKED_HERO_LIST } from "./heroPick";
@@ -74,6 +76,18 @@ function skillsExerciseEnabled(): boolean {
 }
 
 /**
+ * Opt-in (default OFF): the publish quality gate — same all-7-classes seating
+ * as the skills exercise, but instead of the cast-release sweep it runs
+ * QualityGate's ability-effect sweep, shop buy+effect sweep, and full match
+ * phase (systems/qualityGate/qualityGate.ts). Mutually exclusive with plain
+ * `archer_wars_e2e_skills`; when both are set the quality gate wins (it's the
+ * strict superset). `+archer_wars_e2e_quality 1`.
+ */
+function qualityGateEnabled(): boolean {
+    return (Convars.GetInt("archer_wars_e2e_quality") ?? 0) > 0;
+}
+
+/**
  * Host-chosen bot count from `archer_wars_bot_count` (set pre-horn by the
  * bot-selection panel / systems/botSelect.ts). `-1` (default, or missing
  * convar) means "fill every empty FFA slot" — the legacy behaviour. `0` means
@@ -102,6 +116,9 @@ export class E2EBots {
     constructor(
         private readonly classSelect: ClassSelect,
         private readonly shopZone: ShopZone,
+        // Needed only by the quality-gate path (buys go through the real
+        // handler, not a faked client event — see QualityGate.dispatchBuy).
+        private readonly shopPurchase: ShopPurchase,
         // The 10 single-slot FFA teams (GameMode.ts FFA_TEAMS). Injected
         // because the ambient DotaTeam enum can't live in a vitest-covered
         // module (see lib/pickAvailable.ts) and GameMode already imports us.
@@ -163,6 +180,18 @@ export class E2EBots {
         // poll, so a single successful write lifts it for good.
         for (const t of [2, 5, 8, 12]) {
             Timers.CreateTimer(t, () => this.classSelect.dismissOverlayForHumansForTest());
+        }
+        if (qualityGateEnabled()) {
+            if (skillsExerciseEnabled()) {
+                print("[QGATE] both archer_wars_e2e_skills and archer_wars_e2e_quality set — quality gate takes precedence");
+            }
+            // Same all-7-classes seating as the skills sweep, then the full
+            // ability+item+match certification instead of the plain cast
+            // exerciser. Same settle beat before building the plan.
+            Timers.CreateTimer(1, () => this.assignAllClassesForSkills());
+            Timers.CreateTimer(8, () => new QualityGate(this.botsToDrive(), this.shopZone, this.shopPurchase).start());
+            Timers.CreateTimer(3, () => this.logTerrainProfile());
+            return;
         }
         if (skillsExerciseEnabled()) {
             // Skills sweep replaces the match: deterministic classes covering

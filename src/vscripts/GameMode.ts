@@ -108,7 +108,7 @@ export class GameMode {
     // Hard movement leash at the arena edge (2026-07-08 playtest: players
     // camped the void past the rim). See systems/mapBounds.ts.
     private mapBounds = new MapBounds();
-    private e2eBots = new E2EBots(this.classSelect, this.shopZone, FFA_TEAMS);
+    private e2eBots = new E2EBots(this.classSelect, this.shopZone, this.shopPurchase, FFA_TEAMS);
 
     public static Precache(this: void, context: CScriptPrecacheContext) {
         // All paths verified to load in the headless smoke. The original
@@ -147,6 +147,7 @@ export class GameMode {
         Convars.RegisterConvar("archer_wars_e2e_kills", "0", "e2e win-threshold override (0 = real KILLS_TO_WIN)", ConVarFlags.NONE);
         Convars.RegisterConvar("archer_wars_e2e_engine_drive", "0", "e2e: drive seated bots via the real BotEngine instead of the homing loop (0 = off)", ConVarFlags.NONE);
         Convars.RegisterConvar("archer_wars_e2e_skills", "0", "e2e: run the all-class all-skill cast exerciser instead of the match loop (0 = off)", ConVarFlags.NONE);
+        Convars.RegisterConvar("archer_wars_e2e_quality", "0", "e2e: run the publish quality gate (ability+item effect sweep, then a full match) instead of the match loop (0 = off)", ConVarFlags.NONE);
         Convars.RegisterConvar("archer_wars_e2e_hoveritems", "0", "e2e: grant player 0 a vanilla + custom item for the hover-tooltip sweep (0 = off)", ConVarFlags.NONE);
         Convars.RegisterConvar("archer_wars_fill_bots", "1", "Fill empty FFA slots with bots in real matches (1 = on)", ConVarFlags.NONE);
         Convars.RegisterConvar("archer_wars_bot_difficulty", "1", "Bot difficulty: 0 easy, 1 medium, 2 hard, 3 unfair", ConVarFlags.NONE);

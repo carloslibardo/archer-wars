@@ -37,7 +37,11 @@ export class ShopPurchase {
         );
     }
 
-    private onBuyRequest(playerId: PlayerID, itemName: string): void {
+    // Public (was private) so the publish quality gate (systems/qualityGate/
+    // qualityGate.ts, tools-only) can call the REAL buy handler directly for
+    // every catalog item instead of faking a client CustomGameEvent — no
+    // behavior change, access-modifier-only.
+    public onBuyRequest(playerId: PlayerID, itemName: string): void {
         const item = findShopItem(itemName);
         if (!item) return;
 

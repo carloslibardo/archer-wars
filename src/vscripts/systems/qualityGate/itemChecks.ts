@@ -152,6 +152,16 @@ const castOnlyCheck: EffectCheck = { tier: "cast-only", snapshot: () => ({}), as
 // proc roll). Base arrow damage is read off the caster's own archer_arrow
 // ability (`GetSpecialValueFor("damage")`) so the assertion is a genuine
 // base+bonus threshold, not just "some damage happened".
+//
+// kind is "counter" with attemptsFrom:1 (NOT "stat", the plan's original
+// filing — a bug caught in review 2026-07-08): the flat damage bonus only
+// shows up on a fired arrow, but "stat" items skip firing entirely
+// (QualityGate.dispatchStatItemEffect grades a victimless snapshot for
+// caster-only deltas like boots' movement speed). reinforcedBowCheck below
+// needs a live victim and an actual arrow hit, so it MUST run through the
+// same arrow-firing loop dispatch as proc/counter/sampled items — a fixed
+// 1-attempt "counter" is the correct fit (the bonus is deterministic, not
+// probabilistic, so it should land on the very first — and only — arrow).
 // ---------------------------------------------------------------------------
 const reinforcedBowCheck: EffectCheck = {
     tier: "effect",
@@ -381,7 +391,7 @@ export const ITEM_CHECKS: Record<string, ItemCheck> = {
     item_burst_gem: { kind: "active", check: burstGemCheck },
     item_pull_gem: { kind: "active", check: pullGemCheck },
     item_vision_gem: { kind: "active", check: castOnlyCheck },
-    item_reinforced_bow: { kind: "stat", check: reinforcedBowCheck },
+    item_reinforced_bow: { kind: "counter", check: reinforcedBowCheck, attemptsFrom: 1 },
     item_lifesteal_mask: { kind: "sampled", check: lifestealMaskCheck, attemptsFrom: 3 },
     item_marksmans_luck: { kind: "sampled", check: marksmansLuckCheck, attemptsFrom: "crit_chance" },
     item_dual_arrows: { kind: "counter", check: dualArrowsCheck, attemptsFrom: "hits_needed" },
