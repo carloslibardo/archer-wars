@@ -2,22 +2,24 @@ import { describe, expect, it } from "vitest";
 import { plannedAbilityLevels, SLOT_MAX_LEVELS, SLOT_PRIORITY } from "../autoLevelPlan";
 
 describe("plannedAbilityLevels", () => {
-  it("makes every non-ult skill usable from hero level 1 (2026-07-08 playtest: dark icons, no hotkeys)", () => {
-    // W3 Archer Wars baseline: Q/W/E/D/F all castable from first spawn —
-    // only the ult waits. A level-0 ability renders dark with no hotkey
-    // label, which read as "hotkeys not appearing" in the playtest.
-    expect(plannedAbilityLevels(1)).toEqual([1, 1, 1, 1, 1, 0]);
+  it("starts with only Q at hero level 1 (2026-07-08 R10: progressive unlock, not all-from-spawn)", () => {
+    // Carlos R10: "start with Q and the others need to be upgraded by each
+    // level." Un-reached slots stay level 0 (dark, no hotkey) — intended
+    // "not unlocked yet", reversing the R9 level-1 floor.
+    expect(plannedAbilityLevels(1)).toEqual([1, 0, 0, 0, 0, 0]);
   });
 
-  it("unlocks the ult (slot 5) at hero level 6, not before", () => {
-    expect(plannedAbilityLevels(5)[5]).toBe(0);
-    expect(plannedAbilityLevels(6)[5]).toBe(1);
+  it("unlocks one new slot each level: all six kit slots by hero level 6 (ult last)", () => {
+    expect(plannedAbilityLevels(2)).toEqual([1, 1, 0, 0, 0, 0]); // +W
+    expect(plannedAbilityLevels(3)).toEqual([1, 1, 1, 0, 0, 0]); // +E
+    expect(plannedAbilityLevels(4)).toEqual([1, 1, 1, 1, 0, 0]); // +D
+    expect(plannedAbilityLevels(5)).toEqual([1, 1, 1, 1, 1, 0]); // +F, ult still locked
+    expect(plannedAbilityLevels(6)).toEqual([1, 1, 1, 1, 1, 1]); // +R (ult) at 6
   });
 
-  it("maxes Q and W by hero level 9", () => {
-    const lvl9 = plannedAbilityLevels(9);
-    expect(lvl9[0]).toBe(4); // Q max
-    expect(lvl9[1]).toBe(4); // W max
+  it("maxes Q and W by the full build (hero level 12/13), strengthening after unlock", () => {
+    expect(plannedAbilityLevels(12)[0]).toBe(4); // Q max at 12
+    expect(plannedAbilityLevels(13)[1]).toBe(4); // W max at 13
   });
 
   it("reaches a full build at hero level 13 and never exceeds slot maxes", () => {
