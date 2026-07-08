@@ -48,6 +48,24 @@ function applyElementalEffect(
             slowPct: sourceItem.GetSpecialValueFor("slow_pct"),
             duration: sourceItem.GetSpecialValueFor("slow_duration"),
         });
+        // Frost bite: on-hit cold damage + a visible ice burst on the target.
+        const frostDamage = sourceItem.GetSpecialValueFor("frost_damage");
+        if (frostDamage > 0) {
+            ApplyDamage({
+                victim: target,
+                attacker: caster,
+                damage: frostDamage,
+                damage_type: DamageTypes.MAGICAL,
+                ability,
+            });
+        }
+        const burst = ParticleManager.CreateParticle(
+            "particles/units/heroes/hero_crystalmaiden/maiden_crystal_nova_explosion.vpcf",
+            ParticleAttachment.ABSORIGIN,
+            target,
+        );
+        ParticleManager.SetParticleControl(burst, 0, target.GetAbsOrigin());
+        ParticleManager.ReleaseParticleIndex(burst);
     } else {
         target.AddNewModifier(caster, ability, "modifier_lightning_arrow", {
             armorReduction: sourceItem.GetSpecialValueFor("armor_reduction"),

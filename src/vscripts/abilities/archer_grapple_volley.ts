@@ -36,7 +36,7 @@ export class archer_grapple_volley extends BaseAbility {
             ProjectileManager.CreateLinearProjectile({
                 Ability: this,
                 Source: caster,
-                EffectName: "particles/units/heroes/hero_drow/drow_frost_arrow.vpcf",
+                EffectName: "particles/units/heroes/hero_pudge/pudge_meathook.vpcf",
                 vSpawnOrigin: (origin + dir * 60) as Vector,
                 fDistance: range,
                 fStartRadius: 60,

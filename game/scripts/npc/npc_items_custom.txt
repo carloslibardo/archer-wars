@@ -485,9 +485,10 @@
 		"ItemQuality"					"artifact"
 		"AbilityValues"
 		{
-			"proc_chance"				"15"
+			"proc_chance"				"100"
 			"slow_pct"					"50"
 			"slow_duration"				"1.5"
+			"frost_damage"				"40"
 		}
 	}
 
@@ -552,6 +553,7 @@
 			"burn_damage_per_tick"		"12"
 			"slow_pct"					"50"
 			"slow_duration"				"1.5"
+			"frost_damage"				"40"
 			"armor_reduction"			"4"
 			"debuff_duration"			"3"
 			"arrow_speed_mult"			"1.4"
