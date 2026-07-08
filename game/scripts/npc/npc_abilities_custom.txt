@@ -147,6 +147,8 @@
 			"speed"						"1400"
 			"range"						"1200"
 			"pull_duration"				"0.8 0.9 1.0 1.1"
+			"damage"					"80 120 160 200"
+			"stun_duration"				"0.6"
 		}
 	}
 
@@ -231,7 +233,7 @@
 		"MaxLevel"						"1"
 		"AbilityValues"
 		{
-			"duration"					"20"
+			"duration"					"8"
 			"vision_radius"				"900"
 		}
 	}
@@ -299,6 +301,8 @@
 			"speed"						"1500"
 			"range"						"1200"
 			"pull_duration"				"1.4"
+			"damage"					"100"
+			"stun_duration"				"0.8"
 		}
 	}
 }

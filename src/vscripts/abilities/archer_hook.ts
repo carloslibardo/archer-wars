@@ -40,11 +40,19 @@ export class archer_hook extends BaseAbility {
         if (!target) return true;
         const caster = this.GetCaster();
         const anchor = caster.GetAbsOrigin();
+        ApplyDamage({
+            victim: target,
+            attacker: caster,
+            damage: this.GetSpecialValueFor("damage"),
+            damage_type: DamageTypes.MAGICAL,
+            ability: this,
+        });
         target.AddNewModifier(caster, this, "modifier_grapple_pull", {
             anchorX: anchor.x,
             anchorY: anchor.y,
             anchorZ: anchor.z,
             duration: this.GetSpecialValueFor("pull_duration"),
+            stunDuration: this.GetSpecialValueFor("stun_duration"),
         });
         return true;
     }

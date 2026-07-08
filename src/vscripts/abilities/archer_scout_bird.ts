@@ -13,13 +13,16 @@ import "../modifiers/modifier_archer_fade";
  * and Shadow. Demolitionist gets `archer_detonate` in this slot instead
  * (pairing with its Explosive Arrow kit) — see PLAN2-BUILD-TODO.md.
  *
- * v1 keeps the bird stationary (spawned at the target point) rather than a
- * moving/patrolling companion — per the design spec's own principle that v1
- * archers use existing Dota bases with "no custom model work"; a moving bird
- * would need bespoke unit AI. It grants vision for a duration then expires;
- * the WC3 Falcon's "backlash damage if the bird dies" mechanic is dropped
- * for v1 since the bird is invisible/untargetable (nothing can kill it),
- * which is itself already a simplification the Dota version made over WC3.
+ * v2 (2026-07-08 feedback batch, Item 1): the bird is handed to the owner
+ * via `SetControllableByPlayer` + `SetOwner` so it's an owner-flown cloaked
+ * scout — the player selects and moves it to reveal the area for a few
+ * seconds (duration now 8s, down from 20s) before it auto-expires. This
+ * replaces v1's stationary spawn-at-target-point behavior, which per the
+ * design spec's own v1 principle ("no custom model work") never gave the
+ * player control. The WC3 Falcon's "backlash damage if the bird dies"
+ * mechanic is still dropped since the bird is invisible/untargetable
+ * (nothing can kill it), which is itself already a simplification the Dota
+ * version made over WC3.
  */
 @registerAbility()
 export class archer_scout_bird extends BaseAbility {
@@ -38,6 +41,12 @@ export class archer_scout_bird extends BaseAbility {
             caster.GetTeam(),
         );
         if (bird) {
+            const owner = caster.GetPlayerOwner();
+            if (owner !== undefined) {
+                const playerId = owner.GetPlayerID();
+                bird.SetControllableByPlayer(playerId, true);
+                bird.SetOwner(caster);
+            }
             bird.AddNewModifier(caster, this, "modifier_archer_fade", { duration });
             bird.SetDayTimeVisionRange(visionRadius);
             bird.SetNightTimeVisionRange(visionRadius);

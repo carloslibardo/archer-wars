@@ -2,12 +2,12 @@
 "DOTAUnits"
 {
 	// Scout Bird — spawned by `archer_scout_bird` (abilities/archer_scout_bird.ts).
-	// v1.1 (2026-07-08 R9 feedback, spec item 2): owner-visible hawk — stock
-	// Dota beastmaster_hawk model at 0.8 scale — so casting F actually shows
-	// something (v1's invisiblebox.vmdl rendered nothing, just a floating
-	// healthbar). Still cloaked from ENEMIES via modifier_archer_fade, which
-	// stays on the ability/modifier side; this unit is otherwise unchanged
-	// (stationary, 1 HP, no combat).
+	// v1.2 (2026-07-08 R10 feedback, spec item 1): owner-controllable flying
+	// scout — the owner is handed control (SetControllableByPlayer/SetOwner in
+	// TS) and can fly it around for 8s to scout, instead of it sitting still.
+	// Still cloaked from ENEMIES via modifier_archer_fade. Grants its own
+	// vision (v1.1's stock hawk model + fixed CreateUnitByName carry over
+	// unchanged: 1 HP, no combat).
 	"npc_archer_scout_bird"
 	{
 		// BaseClass is REQUIRED — "override_creature" is not a real KV key, so
@@ -20,8 +20,10 @@
 		"Level"							"1"
 		"StatusHealth"					"1"
 		"StatusMana"					"0"
-		"MovementCapabilities"			"DOTA_UNIT_CAP_MOVE_NONE"
-		"MovementSpeed"					"0"
+		"MovementCapabilities"			"DOTA_UNIT_CAP_MOVE_FLY"
+		"MovementSpeed"					"350"
+		"VisionDaytimeRange"			"900"
+		"VisionNighttimeRange"			"900"
 		"AttackCapabilities"			"DOTA_UNIT_CAP_NO_ATTACK"
 		"CombatClassAttack"				"DOTA_COMBAT_CLASSATTACK_NONE"
 		"CombatClassDefend"				"DOTA_COMBAT_CLASSDEFEND_NONE"

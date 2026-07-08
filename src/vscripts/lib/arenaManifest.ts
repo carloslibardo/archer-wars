@@ -51,6 +51,23 @@ export const ARENA = {
   projectile: { waterSpeedPct: 60 },
 } as const;
 
+/** Hard movement leash radius: the field edge, just inside the rim wall.
+ * Players walking past this camp the void (2026-07-08 playtest glitch). */
+export const MAX_PLAY_RADIUS = ARENA.rim.inner;
+
+/** Pure clamp: if `p` is beyond MAX_PLAY_RADIUS, returns the nearest point on
+ * the boundary circle; else returns `p` unchanged. `clamped` flags whether it moved. */
+export function clampToArena(p: Vec2): { x: number; y: number; clamped: boolean } {
+  const r = distFromCenter(p);
+  if (r <= MAX_PLAY_RADIUS || r === 0) return { x: p[0], y: p[1], clamped: false };
+  const scale = MAX_PLAY_RADIUS / r;
+  return {
+    x: ARENA.center[0] + (p[0] - ARENA.center[0]) * scale,
+    y: ARENA.center[1] + (p[1] - ARENA.center[1]) * scale,
+    clamped: true,
+  };
+}
+
 export type Vec2 = readonly [number, number];
 export type Zone = "plateau" | "cliff" | "field" | "shallow" | "deep" | "rim";
 

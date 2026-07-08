@@ -15,6 +15,7 @@ import { DifficultyChat } from "./systems/difficultyChat";
 import { BotSelect } from "./systems/botSelect";
 import { SpawnPositions } from "./systems/spawnPositions";
 import { TerrainZones } from "./systems/terrainZones";
+import { MapBounds } from "./systems/mapBounds";
 import { ARENA } from "./lib/arenaManifest";
 
 // Abilities (imported for side-effect registration — TSTL only emits files
@@ -83,7 +84,7 @@ const RESPAWN_SECONDS = 5;
 // death-loss in this mode, so the shop economy + hero leveling are funded here
 // rather than relying on Dota's implicit, untuned default hero bounty.
 const KILL_BOUNTY_GOLD = 150;
-const KILL_BOUNTY_XP = 120;
+const KILL_BOUNTY_XP = 160;
 const FFA_TEAMS = [
     DotaTeam.GOODGUYS, DotaTeam.BADGUYS,
     DotaTeam.CUSTOM_1, DotaTeam.CUSTOM_2, DotaTeam.CUSTOM_3, DotaTeam.CUSTOM_4,
@@ -104,6 +105,9 @@ export class GameMode {
     private classSelect = new ClassSelect(this.progression);
     private autoLevel = new AutoLevel();
     private terrainZones = new TerrainZones();
+    // Hard movement leash at the arena edge (2026-07-08 playtest: players
+    // camped the void past the rim). See systems/mapBounds.ts.
+    private mapBounds = new MapBounds();
     private e2eBots = new E2EBots(this.classSelect, this.shopZone, FFA_TEAMS);
 
     public static Precache(this: void, context: CScriptPrecacheContext) {

@@ -1,4 +1,5 @@
 import { BaseModifierMotionHorizontal, registerModifier } from "../lib/dota_ts_adapter";
+import "./modifier_grapple_stun";
 
 /**
  * Shared horizontal-motion "grapple pull" — moves the modifier's parent unit
@@ -19,12 +20,15 @@ export class modifier_grapple_pull extends BaseModifierMotionHorizontal {
     private anchorY = 0;
     private anchorZ = 0;
     private endTime = 0;
+    private stunDuration = 0;
+    private arrived = false;
 
-    OnCreated(params: { anchorX: number; anchorY: number; anchorZ: number; duration: number }): void {
+    OnCreated(params: { anchorX: number; anchorY: number; anchorZ: number; duration: number; stunDuration: number }): void {
         this.anchorX = params.anchorX;
         this.anchorY = params.anchorY;
         this.anchorZ = params.anchorZ;
         this.endTime = GameRules.GetGameTime() + params.duration;
+        this.stunDuration = params.stunDuration;
 
         // 2026-07-08 root cause (R9 feedback): this modifier is linked as
         // LuaModifierMotionType.HORIZONTAL, but the engine only calls
@@ -44,6 +48,12 @@ export class modifier_grapple_pull extends BaseModifierMotionHorizontal {
     OnDestroy(): void {
         if (!IsServer()) return;
         this.GetParent().RemoveHorizontalMotionController(this);
+
+        if (this.arrived && this.stunDuration > 0) {
+            this.GetParent().AddNewModifier(this.GetCaster(), this.GetAbility(), "modifier_grapple_stun", {
+                duration: this.stunDuration,
+            });
+        }
     }
 
     OnHorizontalMotionInterrupted(): void {
@@ -69,6 +79,7 @@ export class modifier_grapple_pull extends BaseModifierMotionHorizontal {
 
         const now = GameRules.GetGameTime();
         if (now >= this.endTime) {
+            this.arrived = true;
             this.Destroy();
             return;
         }
@@ -79,6 +90,7 @@ export class modifier_grapple_pull extends BaseModifierMotionHorizontal {
         toAnchor.z = 0;
 
         if (toAnchor.Length() < 40) {
+            this.arrived = true;
             this.Destroy();
             return;
         }

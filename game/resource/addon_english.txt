@@ -46,7 +46,7 @@
 		"DOTA_Tooltip_ability_archer_detonate"				"Detonate"
 		"DOTA_Tooltip_ability_archer_detonate_Description"		"Detonate every charge planted by your arrows for area damage."
 		"DOTA_Tooltip_ability_archer_scout_bird"			"Summon Hawk"
-		"DOTA_Tooltip_ability_archer_scout_bird_Description"		"Summon a cloaked hawk at the target point, granting vision of the area for a duration. Invisible to enemies."
+		"DOTA_Tooltip_ability_archer_scout_bird_Description"		"Summon a cloaked scout hawk you can fly around for 8 seconds, revealing the area. Invisible to enemies."
 		"DOTA_Tooltip_ability_archer_holy_arrow"			"Holy Arrow"
 		"DOTA_Tooltip_ability_archer_holy_arrow_Description"		"A blazing comet arrow dealing heavy damage over a huge range."
 		"DOTA_Tooltip_ability_archer_locate"				"Locate"
