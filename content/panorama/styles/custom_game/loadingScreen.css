@@ -1,0 +1,163 @@
+/* Loading overlay — all motion is CSS keyframes, no external art
+   (design spec 2026-07-07 §A). Class-color accents mirror the four archers. */
+
+.LoadingScreen {
+    width: 100%;
+    height: 100%;
+    background-color: gradient( radial, 50% 40%, 0% 0%, 120% 120%, from( #10131c ), to( #05060a ) );
+    opacity: 1;
+    transition-property: opacity;
+    transition-duration: 0.6s;
+    transition-timing-function: ease-in-out;
+    flow-children: down;
+    horizontal-align: center;
+    vertical-align: middle;
+}
+
+/* Gameplay started — fade out, then the overlay stops catching layout. */
+.LoadingScreen_Hidden {
+    opacity: 0;
+    visibility: collapse;
+}
+
+/* ---- Streaking "arrow" trails across the backdrop ---- */
+.LoadingArrows {
+    width: 100%;
+    height: 100%;
+    z-index: 0;
+    opacity: 0.55;
+}
+.LoadingArrow {
+    width: 220px;
+    height: 3px;
+    border-radius: 2px;
+    background-color: gradient( linear, 0% 0%, 100% 0%, from( #0000 ), to( #7fd4ff ) );
+    x: -240px;
+    opacity: 0;
+    animation-name: ArrowStreak;
+    animation-duration: 2.6s;
+    animation-timing-function: ease-in;
+    animation-iteration-count: infinite;
+}
+.LoadingArrow--2 { y: 120px; animation-delay: 0.5s; }
+.LoadingArrow--3 { y: 260px; animation-delay: 1.1s; background-color: gradient( linear, 0% 0%, 100% 0%, from( #0000 ), to( #ff9b6b ) ); }
+.LoadingArrow--4 { y: 400px; animation-delay: 1.7s; }
+.LoadingArrow--5 { y: 540px; animation-delay: 2.2s; background-color: gradient( linear, 0% 0%, 100% 0%, from( #0000 ), to( #b39bff ) ); }
+
+@keyframes ArrowStreak {
+    0%   { x: -240px; opacity: 0; }
+    15%  { opacity: 0.9; }
+    85%  { opacity: 0.9; }
+    100% { x: 1920px; opacity: 0; }
+}
+
+/* ---- Title ---- */
+.LoadingTitle {
+    font-size: 68px;
+    font-weight: black;
+    color: #eaf3ff;
+    text-align: center;
+    letter-spacing: 6px;
+    wash-color: #7fd4ff;
+    z-index: 1;
+    animation-name: TitlePulse;
+    animation-duration: 2.4s;
+    animation-timing-function: ease-in-out;
+    animation-iteration-count: infinite;
+}
+@keyframes TitlePulse {
+    0%   { wash-color: #3a6a8c; pre-transform-scale2d: 1.0; }
+    50%  { wash-color: #9fe1ff; pre-transform-scale2d: 1.03; }
+    100% { wash-color: #3a6a8c; pre-transform-scale2d: 1.0; }
+}
+
+.LoadingTagline {
+    font-size: 22px;
+    color: #9fb3c8;
+    text-align: center;
+    margin-top: 6px;
+    letter-spacing: 2px;
+    z-index: 1;
+}
+
+/* ---- Four class-color accent strip ---- */
+.LoadingClassStrip {
+    flow-children: right;
+    horizontal-align: center;
+    margin-top: 18px;
+    z-index: 1;
+}
+.LoadingClassPip {
+    width: 54px;
+    height: 6px;
+    margin: 0px 5px;
+    border-radius: 3px;
+    animation-name: PipGlow;
+    animation-duration: 1.8s;
+    animation-iteration-count: infinite;
+    animation-timing-function: ease-in-out;
+}
+.LoadingClassPip--assault { background-color: #7fd4ff; }
+.LoadingClassPip--sniper  { background-color: #ffd166; animation-delay: 0.2s; }
+.LoadingClassPip--shadow  { background-color: #b39bff; animation-delay: 0.4s; }
+.LoadingClassPip--demo    { background-color: #ff9b6b; animation-delay: 0.6s; }
+@keyframes PipGlow {
+    0%   { opacity: 0.35; }
+    50%  { opacity: 1.0; }
+    100% { opacity: 0.35; }
+}
+
+/* ---- Lifetime-stats panel: hidden shimmer until data lands ---- */
+.LoadingStats {
+    flow-children: right;
+    horizontal-align: center;
+    margin-top: 34px;
+    opacity: 0.25;
+    transition-property: opacity;
+    transition-duration: 0.5s;
+    z-index: 1;
+}
+.LoadingStats_Ready { opacity: 1.0; }
+.LoadingStat {
+    flow-children: down;
+    width: 150px;
+    horizontal-align: center;
+}
+.LoadingStatValue {
+    font-size: 40px;
+    font-weight: bold;
+    color: #eaf3ff;
+    text-align: center;
+}
+.LoadingStatCaption {
+    font-size: 15px;
+    color: #7f93a8;
+    text-align: center;
+    letter-spacing: 1px;
+}
+
+/* ---- Loading pips ---- */
+.LoadingPips {
+    flow-children: right;
+    horizontal-align: center;
+    margin-top: 30px;
+    z-index: 1;
+}
+.LoadingPip {
+    width: 12px;
+    height: 12px;
+    border-radius: 6px;
+    margin: 0px 6px;
+    background-color: #7fd4ff;
+    animation-name: PipBounce;
+    animation-duration: 1.2s;
+    animation-iteration-count: infinite;
+    animation-timing-function: ease-in-out;
+}
+.LoadingPip--2 { animation-delay: 0.15s; }
+.LoadingPip--3 { animation-delay: 0.3s; }
+@keyframes PipBounce {
+    0%   { opacity: 0.3; y: 0px; }
+    50%  { opacity: 1.0; y: -8px; }
+    100% { opacity: 0.3; y: 0px; }
+}
