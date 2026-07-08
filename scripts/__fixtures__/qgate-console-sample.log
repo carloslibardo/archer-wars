@@ -1,0 +1,21 @@
+-- synthetic console.log excerpt for dry-running vm-qgate.ps1's parse/verdict
+-- logic (scripts/vm-qgate.ps1 section 4). NOT real Dota output -- a minimal
+-- set of [QGATE] protocol lines covering Phase A (abilities), Phase B
+-- (items), Phase C (match), plus one FAIL of each phase so the FAIL-line
+-- grep and SUMMARY-driven exit-1 path both have something to match.
+[QGATE] MARK abilities/Archer t=12.4
+[QGATE] PASS abilities archer_arrow (victim HP dropped 620->540)
+[QGATE] PASS abilities archer_spread_shot (victim HP dropped 540->480)
+[QGATE] FAIL abilities archer_hook (no pull: moved<250u, no pull/stun modifier (victim at 512,1024))
+[QGATE] MARK abilities/Shadow t=48.9
+[QGATE] PASS abilities shadow_bolt (victim HP dropped 480->410)
+[QGATE] PASS abilities shadow_grapple_volley (victim displaced 640u toward caster)
+[QGATE] MARK items/item_archer_ward t=210.2
+[QGATE] PASS items item_archer_ward (gold spent 50->0, ward unit found)
+[QGATE] PASS items item_swap_gem (positions exchanged, caster within 140u of victim old pos)
+[QGATE] FAIL items item_jotnar_warbow (no frost proc within cap: attempt 24/24, modifier_frost_arrow never applied)
+[QGATE] PASS items item_raiju_longbow (proc on attempt 3/24, modifier_lightning_arrow applied)
+[QGATE] MARK match/e2e t=612.7
+[E2E] win team=Radiant kills=5
+[QGATE] SUMMARY pass=39 fail=2
+[QGATE] done

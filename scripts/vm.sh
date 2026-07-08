@@ -17,5 +17,73 @@ case "${1:-}" in
            --format='get(networkInterfaces[0].accessConfigs[0].natIP)' ;;
   tunnel) exec gcloud compute start-iap-tunnel "$VM" 22 --local-host-port=localhost:2222 --project="$P" --zone="$Z" ;;
   ssh)   shift; ssh -i "$KEY" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -p 2222 builder@localhost "$@" ;;
-  *) echo "usage: $0 {create|start|stop|ip|tunnel|ssh}"; exit 1 ;;
+  qgate)
+    # Full local automated cert run (spec 2026-07-08-publish-quality-gate):
+    # start VM if stopped -> sync repo to main -> trigger the aw_qgate
+    # scheduled task (Interactive principal, session 1 -- same requirement as
+    # the existing aw_smoke_* tasks) -> poll C:\aw-qgate-result.txt for the
+    # terminal line -> scp back result/chapters/mp4/console.log to
+    # artifacts/qgate/<timestamp>/ -> print summary + FAIL lines -> stop VM.
+    #
+    # NOTE: there is no prior "smoke" subcommand in this file to mirror (none
+    # exists as of 2026-07-08 -- the aw_smoke_* tasks are triggered manually,
+    # see docs/runbooks/local-mac-sync.md). The sync/schtasks/poll/scp steps
+    # below are new, built from that runbook's manual SSH recipe plus this
+    # file's existing start/stop/ssh/tunnel conventions.
+    SSH_OPTS=(-i "$KEY" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -p 2222)
+    RVM='C:\aw\archer-wars'
+
+    STATUS="$(gcloud compute instances describe "$VM" --project="$P" --zone="$Z" --format='get(status)')"
+    if [ "$STATUS" != "RUNNING" ]; then
+      gcloud compute instances start "$VM" --project="$P" --zone="$Z"
+    fi
+
+    gcloud compute start-iap-tunnel "$VM" 22 --local-host-port=localhost:2222 --project="$P" --zone="$Z" &
+    TUNNEL_PID=$!
+    trap 'kill "$TUNNEL_PID" 2>/dev/null' EXIT
+    for i in $(seq 1 30); do
+      ssh "${SSH_OPTS[@]}" builder@localhost "echo ready" >/dev/null 2>&1 && break
+      sleep 2
+    done
+
+    echo "syncing $VM to main..."
+    ssh "${SSH_OPTS[@]}" builder@localhost \
+      "cd $RVM; git -c credential.helper= fetch https://x-access-token:\$(gh auth token)@github.com/carloslibardo/archer-wars.git main; git reset --hard FETCH_HEAD" \
+      | grep -v x-access-token
+
+    echo "running aw_qgate scheduled task..."
+    ssh "${SSH_OPTS[@]}" builder@localhost "schtasks /run /tn aw_qgate"
+
+    echo "polling C:\\aw-qgate-result.txt for completion (bounded run, ~20min)..."
+    for i in $(seq 1 120); do
+      sleep 30
+      OUT="$(ssh "${SSH_OPTS[@]}" builder@localhost 'Get-Content C:\aw-qgate-result.txt' 2>/dev/null || true)"
+      if echo "$OUT" | grep -q "QGATE DONE"; then
+        echo "qgate finished."
+        break
+      fi
+    done
+
+    TS="$(date -u +%Y%m%dT%H%M%SZ)"
+    OUTDIR="artifacts/qgate/$TS"
+    mkdir -p "$OUTDIR"
+    scp -P 2222 -i "$KEY" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
+      builder@localhost:C:/aw-qgate-result.txt "$OUTDIR/" 2>/dev/null || true
+    scp -P 2222 -i "$KEY" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
+      builder@localhost:C:/aw-qgate-chapters.txt "$OUTDIR/" 2>/dev/null || true
+    scp -P 2222 -i "$KEY" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
+      builder@localhost:C:/aw-qgate.mp4 "$OUTDIR/" 2>/dev/null || true
+    scp -P 2222 -i "$KEY" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
+      "builder@localhost:C:/steamcmd/steamapps/common/dota 2 beta/game/dota/console.log" "$OUTDIR/" 2>/dev/null || true
+
+    echo "--- QGATE SUMMARY ($OUTDIR/aw-qgate-result.txt) ---"
+    grep -E "QGATE RESULT|QGATE FAIL|QGATE DONE" "$OUTDIR/aw-qgate-result.txt" 2>/dev/null || echo "(result file not pulled)"
+    echo "--- FAIL LINES ---"
+    grep -E "\[QGATE\] FAIL" "$OUTDIR/aw-qgate-result.txt" 2>/dev/null || true
+
+    kill "$TUNNEL_PID" 2>/dev/null || true
+    trap - EXIT
+    gcloud compute instances stop "$VM" --project="$P" --zone="$Z"
+    ;;
+  *) echo "usage: $0 {create|start|stop|ip|tunnel|ssh|qgate}"; exit 1 ;;
 esac
