@@ -14,6 +14,9 @@
 		// Shop obelisk unit (selecting it showed raw "#NPC_ARCHER_SHOP",
 		// 2026-07-08 playtest screenshot)
 		"npc_archer_shop"		"Archer Shop"
+		// Scout Hawk unit (portrait showed raw "#NPC_ARCHER_SCOUT_BIRD",
+		// 2026-07-08 R9 feedback item 2)
+		"npc_archer_scout_bird"		"Scout Hawk"
 
 		// Archers (each overrides a base hero in place — loc key is the base name)
 		"npc_dota_hero_windrunner"		"Assault"
@@ -43,7 +46,7 @@
 		"DOTA_Tooltip_ability_archer_detonate"				"Detonate"
 		"DOTA_Tooltip_ability_archer_detonate_Description"		"Detonate every charge planted by your arrows for area damage."
 		"DOTA_Tooltip_ability_archer_scout_bird"			"Summon Hawk"
-		"DOTA_Tooltip_ability_archer_scout_bird_Description"		"Summon a scouting hawk; if it dies you lose a portion of your max health."
+		"DOTA_Tooltip_ability_archer_scout_bird_Description"		"Summon a cloaked hawk at the target point, granting vision of the area for a duration. Invisible to enemies."
 		"DOTA_Tooltip_ability_archer_holy_arrow"			"Holy Arrow"
 		"DOTA_Tooltip_ability_archer_holy_arrow_Description"		"A blazing comet arrow dealing heavy damage over a huge range."
 		"DOTA_Tooltip_ability_archer_locate"				"Locate"

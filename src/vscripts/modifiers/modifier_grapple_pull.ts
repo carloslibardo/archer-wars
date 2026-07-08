@@ -25,6 +25,29 @@ export class modifier_grapple_pull extends BaseModifierMotionHorizontal {
         this.anchorY = params.anchorY;
         this.anchorZ = params.anchorZ;
         this.endTime = GameRules.GetGameTime() + params.duration;
+
+        // 2026-07-08 root cause (R9 feedback): this modifier is linked as
+        // LuaModifierMotionType.HORIZONTAL, but the engine only calls
+        // UpdateHorizontalMotion once ApplyHorizontalMotionController() has
+        // been started on this buff. Without it, Hook (W) / Grapple Volley
+        // (R) / Pull Gem all played their cast animation and rooted the
+        // target (CheckState ROOTED) but never actually pulled anything —
+        // "animates but no effect". Start the controller here and self
+        // -destroy if the engine refuses it (already has another
+        // horizontal/vertical controller active).
+        if (!IsServer()) return;
+        if (!this.ApplyHorizontalMotionController()) {
+            this.Destroy();
+        }
+    }
+
+    OnDestroy(): void {
+        if (!IsServer()) return;
+        this.GetParent().RemoveHorizontalMotionController(this);
+    }
+
+    OnHorizontalMotionInterrupted(): void {
+        this.Destroy();
     }
 
     IsHidden(): boolean {

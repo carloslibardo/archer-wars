@@ -15,6 +15,9 @@
 
 		// Archers (each overrides a base hero in place — loc key is the base name)
 		"npc_archer_shop"		"Loja dos Arqueiros"
+		// Scout Hawk unit (portrait showed raw "#NPC_ARCHER_SCOUT_BIRD",
+		// 2026-07-08 R9 feedback item 2)
+		"npc_archer_scout_bird"		"Falcão Batedor"
 
 		"npc_dota_hero_windrunner"		"Assault"
 		"npc_dota_hero_mirana"			"Sniper"
@@ -43,7 +46,7 @@
 		"DOTA_Tooltip_ability_archer_detonate"				"Detonate"
 		"DOTA_Tooltip_ability_archer_detonate_Description"		"Detona todas as cargas plantadas pelas suas flechas, causando dano em área."
 		"DOTA_Tooltip_ability_archer_scout_bird"			"Summon Hawk"
-		"DOTA_Tooltip_ability_archer_scout_bird_Description"		"Invoca um falcão explorador; se ele morrer, você perde parte da sua vida máxima."
+		"DOTA_Tooltip_ability_archer_scout_bird_Description"		"Invoca um falcão camuflado no ponto alvo, concedendo visão da área por um tempo. Invisível para os inimigos."
 		"DOTA_Tooltip_ability_archer_holy_arrow"			"Holy Arrow"
 		"DOTA_Tooltip_ability_archer_holy_arrow_Description"		"Uma flecha-cometa flamejante que causa dano pesado a uma distância enorme."
 		"DOTA_Tooltip_ability_archer_locate"				"Locate"

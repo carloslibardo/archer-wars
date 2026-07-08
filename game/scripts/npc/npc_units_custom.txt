@@ -2,10 +2,12 @@
 "DOTAUnits"
 {
 	// Scout Bird — spawned by `archer_scout_bird` (abilities/archer_scout_bird.ts).
-	// v1 is a stationary, cloaked vision-granting unit (no custom model/AI —
-	// see the ability file's DESIGN-FRESH note); based on the engine's generic
-	// invisible "thinker" unit rather than a visible ward model, since the bird
-	// is always invisible in-kit anyway.
+	// v1.1 (2026-07-08 R9 feedback, spec item 2): owner-visible hawk — stock
+	// Dota beastmaster_hawk model at 0.8 scale — so casting F actually shows
+	// something (v1's invisiblebox.vmdl rendered nothing, just a floating
+	// healthbar). Still cloaked from ENEMIES via modifier_archer_fade, which
+	// stays on the ability/modifier side; this unit is otherwise unchanged
+	// (stationary, 1 HP, no combat).
 	"npc_archer_scout_bird"
 	{
 		// BaseClass is REQUIRED — "override_creature" is not a real KV key, so
@@ -13,7 +15,8 @@
 		// call ("Cannot create an entity because entity class is NULL",
 		// 2026-07-07 smoke) — the ward item spent gold and spawned nothing.
 		"BaseClass"						"npc_dota_creature"
-		"Model"							"models/development/invisiblebox.vmdl"
+		"Model"							"models/heroes/beastmaster/beastmaster_hawk.vmdl"
+		"ModelScale"					"0.8"
 		"Level"							"1"
 		"StatusHealth"					"1"
 		"StatusMana"					"0"

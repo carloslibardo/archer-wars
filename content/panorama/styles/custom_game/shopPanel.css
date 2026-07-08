@@ -21,12 +21,21 @@
     flow-children: down;
 }
 
+/* Header row (2026-07-08 R9 Item 5): zone status + collapse toggle. Stays
+   visible even when the panel is collapsed — zone status is safety-relevant
+   (buy-gating) info the player shouldn't lose. */
+.ShopPanel__Header {
+    flow-children: right;
+    width: 100%;
+    margin-bottom: 6px;
+}
+
 .ShopPanel__ZoneStatus {
+    width: fill-parent-flow(1);
     color: #ff8080;
     font-size: 14px;
     font-weight: bold;
-    horizontal-align: center;
-    margin-bottom: 6px;
+    vertical-align: center;
 }
 
 .ShopPanel__ZoneHint {
@@ -38,6 +47,43 @@
 
 .ShopPanel__ZoneStatus_Inside {
     color: #7dff8a;
+}
+
+.ShopPanel__Toggle {
+    width: 60px;
+    height: 20px;
+    background-color: rgba(201, 162, 90, 0.25);
+    border: 1px solid rgba(201, 162, 90, 0.6);
+    border-radius: 2px;
+    horizontal-align: right;
+}
+
+.ShopPanel__Toggle:hover {
+    background-color: rgba(201, 162, 90, 0.5);
+}
+
+.ShopPanel__ToggleLabel {
+    horizontal-align: center;
+    vertical-align: center;
+    color: #e8c477;
+    font-size: 10px;
+    font-weight: bold;
+}
+
+/* Collapsed state — header (zone status + toggle) stays, list + hint hide.
+   Fixed height (not "auto"/fit-children — unproven in this addon's Panorama
+   build; matches the existing fixed-px-per-state pattern used by
+   .ShopPanel_Expanded below). Tune after next playtest if the header wraps. */
+.ShopPanel_Collapsed {
+    height: 64px;
+}
+
+.ShopPanel_Collapsed .ShopPanel__ZoneHint {
+    visibility: collapse;
+}
+
+.ShopPanel_Collapsed .ShopPanel__Items {
+    visibility: collapse;
 }
 
 .ShopPanel__Items {
@@ -145,4 +191,132 @@
     font-size: 13px;
     width: 100%;
     text-overflow: shrink;
+}
+
+/* Big obelisk-opened shop window (2026-07-08 R9 Item 4) — centered modal,
+   NOT fullscreen: hittest=true lives ONLY on #ShopWindow itself (hud.xml);
+   everything outside stays hittest=false so this can never repeat the
+   EndScreen hover-theft (a fullscreen hittest panel swallowed every
+   mouseover HUD-wide, 2026-07-08). Grid of large tiles built by
+   shopPanel.ts from the same archer_wars_shop_catalog net table as the
+   sidebar. */
+.ShopWindow {
+    horizontal-align: center;
+    vertical-align: center;
+    width: 70%;
+    max-width: 900px;
+    height: 70%;
+    max-height: 720px;
+    background-color: rgba(10, 10, 14, 0.94);
+    border: 2px solid #c9a25a;
+    border-radius: 6px;
+    padding: 16px;
+    flow-children: down;
+}
+
+.ShopWindow__Header {
+    flow-children: right;
+    width: 100%;
+    height: 32px;
+    margin-bottom: 8px;
+}
+
+.ShopWindow__Title {
+    width: fill-parent-flow(1);
+    color: #e8c477;
+    font-size: 22px;
+    font-weight: bold;
+    vertical-align: center;
+}
+
+.ShopWindow__Close {
+    width: 32px;
+    height: 32px;
+    background-color: rgba(201, 162, 90, 0.25);
+    border: 1px solid rgba(201, 162, 90, 0.6);
+    border-radius: 3px;
+}
+
+.ShopWindow__Close:hover {
+    background-color: rgba(201, 162, 90, 0.5);
+}
+
+.ShopWindow__Close Label {
+    horizontal-align: center;
+    vertical-align: center;
+    color: #e8c477;
+    font-size: 16px;
+    font-weight: bold;
+}
+
+.ShopWindow__Zone {
+    width: 100%;
+    color: #ff8080;
+    font-size: 13px;
+    font-weight: bold;
+    horizontal-align: center;
+    margin-bottom: 8px;
+}
+
+.ShopWindow__Zone_Inside {
+    color: #7dff8a;
+}
+
+.ShopWindow__Grid {
+    width: 100%;
+    height: fill-parent-flow(1);
+    flow-children: right-wrap;
+    overflow: squish scroll;
+}
+
+/* ~96px square tiles per spec (Item 4: "big squares and hover it to see the
+   effect before buy"). */
+.ShopWindow__Tile {
+    width: 96px;
+    height: 128px;
+    margin: 6px;
+    padding: 6px;
+    flow-children: down;
+    horizontal-align: center;
+    background-color: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(201, 162, 90, 0.4);
+    border-radius: 4px;
+}
+
+.ShopWindow__Tile:hover {
+    background-color: rgba(201, 162, 90, 0.2);
+    border: 1px solid rgba(201, 162, 90, 0.8);
+}
+
+/* Out-of-zone dim/disable (Item 4 acceptance: "out-of-zone the tiles render
+   dimmed"); driven by shopPanel.ts#setZoneStatus toggling `.enabled` on
+   every window tile, same mechanism as the sidebar's Buy buttons. */
+.ShopWindow__Tile:disabled {
+    background-color: rgba(120, 120, 120, 0.08);
+    border: 1px solid rgba(120, 120, 120, 0.3);
+    opacity: 0.45;
+}
+
+.ShopWindow__TileImage {
+    width: 64px;
+    height: 64px;
+    horizontal-align: center;
+    margin-bottom: 4px;
+}
+
+.ShopWindow__TileName {
+    width: 100%;
+    color: #e6e6e6;
+    font-size: 11px;
+    text-align: center;
+    horizontal-align: center;
+    text-overflow: shrink;
+}
+
+.ShopWindow__TileCost {
+    width: 100%;
+    color: #c9a25a;
+    font-size: 11px;
+    text-align: center;
+    horizontal-align: center;
 }

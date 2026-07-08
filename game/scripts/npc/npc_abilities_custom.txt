@@ -15,7 +15,9 @@
 		"AbilityTextureName"			"windrunner_powershot"
 		"AbilityCastRange"				"1500 1600 1700 1800"
 		"AbilityCastPoint"				"0.2"
-		"AbilityCooldown"				"1.5 1.4 1.3 1.2"
+		// 2026-07-08 balance pass (R9 feedback, arrow spam): cooldown doubled
+		// so skillshot dodge windows matter again.
+		"AbilityCooldown"				"3.0 2.8 2.6 2.4"
 		"AbilityManaCost"				"0"
 		"MaxLevel"						"4"
 		"AbilityValues"
@@ -161,7 +163,9 @@
 		"AbilityTextureName"			"clinkz_strafe"
 		"AbilityCastRange"				"1400"
 		"AbilityCastPoint"				"0.25"
-		"AbilityCooldown"				"3"
+		// 2026-07-08 balance pass (R9 feedback): raised to match the other
+		// class W shots (spread_shot 8, sniper_shot 10) — was an outlier at 3.
+		"AbilityCooldown"				"8"
 		"AbilityManaCost"				"20"
 		"MaxLevel"						"4"
 		"AbilityValues"

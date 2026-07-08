@@ -11,7 +11,6 @@
         <include src="file://{resources}/scripts/custom_game/localHud.js" />
         <include src="file://{resources}/scripts/custom_game/shopPanel.js" />
         <include src="file://{resources}/scripts/custom_game/cameraClamp.js" />
-        <include src="file://{resources}/scripts/custom_game/kitCard.js" />
         <include src="file://{resources}/scripts/custom_game/heroPickHint.js" />
         <include src="file://{resources}/scripts/custom_game/classSelect.js" />
         <include src="file://{resources}/scripts/custom_game/botSelect.js" />
@@ -59,22 +58,40 @@
                 <ProgressBar id="LocalHudLocateBar" class="LocalHud__LocateBar" min="0" max="1" value="1" hittest="false" />
                 <Label id="LocalHudLocateTime" class="LocalHud__LocateTime" text="Ready" hittest="false" />
             </Panel>
-            <!-- Kit card trigger — hover/click shows self-rendered ability
-                 descriptions (native tooltip layer dead in this addon,
-                 2026-07-07; see panorama/kitCard.ts). -->
-            <Panel id="KitCardButton" class="KitCard__Button" hittest="true">
-                <Label class="KitCard__ButtonLabel" text="SKILLS — hover to read what each does" hittest="false" />
-            </Panel>
         </Panel>
 
-        <!-- Kit card body: one row per ability, built by kitCard.ts. -->
-        <Panel id="KitCard" class="KitCard" hittest="false" visible="false" />
-
-        <!-- Always-visible shop reference panel: 19 items + in-zone status. -->
+        <!-- Always-visible shop reference panel: 19 items + in-zone status.
+             Header row stays visible even when #ShopPanelToggle collapses the
+             list — zone status is safety-relevant (buy-gating) info the
+             player shouldn't lose (2026-07-08 R9 Item 5). -->
         <Panel id="ShopPanel" class="ShopPanel" hittest="true">
-            <Label id="ShopPanelZoneStatus" class="ShopPanel__ZoneStatus" text="NOT IN SHOP ZONE" />
-            <Label class="ShopPanel__ZoneHint" text="Shops = gold rings: map center + west mount" hittest="false" />
+            <Panel id="ShopPanelHeader" class="ShopPanel__Header" hittest="false">
+                <Label id="ShopPanelZoneStatus" class="ShopPanel__ZoneStatus" text="NOT IN SHOP ZONE" />
+                <Button id="ShopPanelToggle" class="ShopPanel__Toggle" hittest="true">
+                    <Label id="ShopPanelToggleLabel" class="ShopPanel__ToggleLabel" text="SHOP ▾" hittest="false" />
+                </Button>
+            </Panel>
+            <Label id="ShopPanelZoneHint" class="ShopPanel__ZoneHint" text="Shops = gold rings: map center + west mount" hittest="false" />
             <Panel id="ShopPanelItems" class="ShopPanel__Items" />
+        </Panel>
+
+        <!-- Big obelisk-opened shop window (2026-07-08 R9 Item 4). Centered
+             modal, NOT fullscreen: hittest=true lives ONLY on this panel —
+             everything else in the HUD stays hittest=false, so this can never
+             repeat the EndScreen hover-theft (2026-07-08: a fullscreen
+             hittest panel swallowed every mouseover HUD-wide). JS
+             (shopPanel.ts) owns boot visibility — XML visible="false" is not
+             reliably honored at runtime in this addon (same lesson as
+             #ShopTooltip below). -->
+        <Panel id="ShopWindow" class="ShopWindow" hittest="true" visible="false">
+            <Panel class="ShopWindow__Header" hittest="false">
+                <Label id="ShopWindowTitle" class="ShopWindow__Title" text="#npc_archer_shop" localize="true" hittest="false" />
+                <Button id="ShopWindowClose" class="ShopWindow__Close">
+                    <Label text="✕" hittest="false" />
+                </Button>
+            </Panel>
+            <Label id="ShopWindowZone" class="ShopWindow__Zone" text="" hittest="false" />
+            <Panel id="ShopWindowGrid" class="ShopWindow__Grid" />
         </Panel>
 
         <!-- Self-owned item tooltip (shopPanel.ts drives it on row hover) —
