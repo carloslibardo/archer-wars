@@ -152,15 +152,24 @@ export class E2EBots {
             GameRules.SetTimeOfDay(0.5);
             return 60;
         });
+        // Dismiss the desktop client's class-select overlay in EVERY e2e path
+        // (combat drive AND skills sweep) — the full-screen modal otherwise
+        // swallows the HUD/shop hover sweep that proves tooltips render
+        // (2026-07-08: dismiss was only wired into the skillsExercise branch,
+        // so the combat smoke's overlay never lifted and every hover shot
+        // caught the modal). Retry across the first ~12s: start() can run
+        // before the desktop client is a valid seated player, and the panorama
+        // overlay reads the durable archer_wars_class net-table on its 0.25s
+        // poll, so a single successful write lifts it for good.
+        for (const t of [2, 5, 8, 12]) {
+            Timers.CreateTimer(t, () => this.classSelect.dismissOverlayForHumansForTest());
+        }
         if (skillsExerciseEnabled()) {
             // Skills sweep replaces the match: deterministic classes covering
             // all 7 kits, no combat driver, then the cast-by-cast exerciser.
             // Class swaps run through async precache (ClassSelect), so give
             // the roster a beat to settle before building the cast queue.
             Timers.CreateTimer(1, () => this.assignAllClassesForSkills());
-            // Dismiss the desktop client's class-select overlay so the smoke's
-            // HUD/shop hover sweep hits the live tooltips instead of the modal.
-            Timers.CreateTimer(2, () => this.classSelect.dismissOverlayForHumansForTest());
             Timers.CreateTimer(8, () => new SkillsExercise(this.botsToDrive()).start());
             Timers.CreateTimer(3, () => this.logTerrainProfile());
             return;

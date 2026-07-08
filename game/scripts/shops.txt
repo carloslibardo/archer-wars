@@ -1,0 +1,58 @@
+// Native shop layout for Archer Wars — replaces Dota's default item store
+// with the mode's 19 purchasable items (lib/itemCatalog.ts is the catalog
+// source of truth; keep the two in sync by hand, itemCatalog.test.ts pins the
+// list). This powers the NATIVE shop UI (shop button / clicking a shop):
+// items browse with native hover tooltips and quickbuy, and out-of-zone
+// purchases are refunded server-side by systems/shopPurchaseGuard.ts.
+//
+// Category keys must be vanilla tab names (consumables / attributes /
+// weapons_armor / misc / basics / artifacts — see Dota's own scripts/shops.txt).
+// Marksman's Luck tiers 2/3 and the boot/bow finals build via their recipes
+// from the base item, so only base + final items are listed.
+"dota_shops"
+{
+	"consumables"
+	{
+		"item"		"item_archer_ward"
+	}
+
+	"attributes"
+	{
+		"item"		"item_swap_gem"
+		"item"		"item_sacrificial_gem"
+		"item"		"item_burst_gem"
+		"item"		"item_pull_gem"
+		"item"		"item_vision_gem"
+	}
+
+	"weapons_armor"
+	{
+		"item"		"item_dual_arrows"
+		"item"		"item_mana_siphon"
+		"item"		"item_astral_compass"
+		"item"		"item_marksmans_luck"
+		"item"		"item_marksmans_luck_2"
+		"item"		"item_marksmans_luck_3"
+		"item"		"item_lifesteal_mask"
+		"item"		"item_reinforced_bow"
+	}
+
+	"misc"
+	{
+		"item"		"item_elven_boots"
+		"item"		"item_eagle_eye"
+	}
+
+	"basics"
+	{
+		"item"		"item_welling_boots"
+		"item"		"item_enchanted_boots"
+	}
+
+	"artifacts"
+	{
+		"item"		"item_phoenix_shortbow"
+		"item"		"item_jotnar_warbow"
+		"item"		"item_raiju_longbow"
+	}
+}

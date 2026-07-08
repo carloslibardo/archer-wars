@@ -143,6 +143,7 @@ export class GameMode {
         Convars.RegisterConvar("archer_wars_e2e_kills", "0", "e2e win-threshold override (0 = real KILLS_TO_WIN)", ConVarFlags.NONE);
         Convars.RegisterConvar("archer_wars_e2e_engine_drive", "0", "e2e: drive seated bots via the real BotEngine instead of the homing loop (0 = off)", ConVarFlags.NONE);
         Convars.RegisterConvar("archer_wars_e2e_skills", "0", "e2e: run the all-class all-skill cast exerciser instead of the match loop (0 = off)", ConVarFlags.NONE);
+        Convars.RegisterConvar("archer_wars_e2e_hoveritems", "0", "e2e: grant player 0 a vanilla + custom item for the hover-tooltip sweep (0 = off)", ConVarFlags.NONE);
         Convars.RegisterConvar("archer_wars_fill_bots", "1", "Fill empty FFA slots with bots in real matches (1 = on)", ConVarFlags.NONE);
         Convars.RegisterConvar("archer_wars_bot_difficulty", "1", "Bot difficulty: 0 easy, 1 medium, 2 hard, 3 unfair", ConVarFlags.NONE);
         Convars.RegisterConvar("archer_wars_bot_count", "-1", "Host-chosen bot count (-1 = fill all empty FFA slots, 0 = none)", ConVarFlags.NONE);
@@ -218,6 +219,13 @@ export class GameMode {
         // vs. XP, which we don't want here). Name/signature unverified by a
         // real compile — see PLAN2-BUILD-TODO.md.
         mode.SetLoseGoldOnDeath(false);
+        // Native item store (scripts/shops.txt lists the 19 custom items):
+        // universal shop mode delivers purchases straight to the inventory
+        // anywhere on the map — this arena has no fountain/home shop trigger,
+        // so without it every native-store purchase would strand in the stash.
+        // The "buy only inside a gold ring" rule stays enforced server-side by
+        // ShopPurchaseGuard (refund + remove outside ShopZone).
+        GameRules.SetUseUniversalShopMode(true);
         ListenToGameEvent("entity_killed", event => this.onEntityKilled(event), undefined);
         this.publishShopCatalog();
     }
@@ -276,6 +284,21 @@ export class GameMode {
             this.progression.fetchProfiles();
             this.e2eBots.start();
             this.e2eBots.startFill();
+            // Hover-tooltip forensics (2026-07-08 R8 "hover shows nothing"):
+            // seed the LOCAL human's inventory with one VANILLA item and one
+            // custom item so the VM hover sweep can tell "all native tooltips
+            // dead" apart from "only our custom data breaks them". Tools-only
+            // convar; inert in real matches.
+            if (IsInToolsMode() && Convars.GetInt("archer_wars_e2e_hoveritems") === 1) {
+                Timers.CreateTimer(30, () => {
+                    const hero = PlayerResource.GetSelectedHeroEntity(0 as PlayerID);
+                    if (!hero || hero.IsNull()) return 5;
+                    hero.AddItemByName("item_blink");
+                    hero.AddItemByName("item_dual_arrows");
+                    print("[HOVERITEMS] granted item_blink + item_dual_arrows to player 0");
+                    return undefined;
+                });
+            }
         }
         if (state === GameState.POST_GAME) {
             this.progression.reportMatch();

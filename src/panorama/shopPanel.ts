@@ -50,7 +50,14 @@
         tooltipCost.text = `${cost} gold`;
         // Catalog `notes` ride the net table, so the description never depends
         // on the loc file alone.
-        tooltipDesc.text = locDesc !== "" ? locDesc : notes;
+        let desc = locDesc !== "" ? locDesc : notes;
+        // Out-of-zone the Buy buttons are disabled with no visual reason —
+        // read as "cannot select nothing" (2026-07-08 R8 playtest). Spell out
+        // the unlock condition right in the card.
+        if (!insideZone) {
+            desc += "\n\nTo buy: walk into a gold shop ring (map center or west mount).";
+        }
+        tooltipDesc.text = desc;
         tooltip.visible = true;
         $.Msg(`AW-SHOPTIP ${internalName} name='${tooltipName.text}' descLen=${tooltipDesc.text.length}`);
     }

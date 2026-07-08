@@ -34,7 +34,7 @@
     background-color: gradient( linear, 0% 0%, 100% 0%, from( #0000 ), to( #7fd4ff ) );
     x: -240px;
     opacity: 0;
-    animation-name: ArrowStreak;
+    animation-name: 'ArrowStreak';
     animation-duration: 2.6s;
     animation-timing-function: ease-in;
     animation-iteration-count: infinite;
@@ -44,7 +44,7 @@
 .LoadingArrow--4 { y: 400px; animation-delay: 1.7s; }
 .LoadingArrow--5 { y: 540px; animation-delay: 2.2s; background-color: gradient( linear, 0% 0%, 100% 0%, from( #0000 ), to( #b39bff ) ); }
 
-@keyframes ArrowStreak {
+@keyframes 'ArrowStreak' {
     0%   { x: -240px; opacity: 0; }
     15%  { opacity: 0.9; }
     85%  { opacity: 0.9; }
@@ -60,12 +60,12 @@
     letter-spacing: 6px;
     wash-color: #7fd4ff;
     z-index: 1;
-    animation-name: TitlePulse;
+    animation-name: 'TitlePulse';
     animation-duration: 2.4s;
     animation-timing-function: ease-in-out;
     animation-iteration-count: infinite;
 }
-@keyframes TitlePulse {
+@keyframes 'TitlePulse' {
     0%   { wash-color: #3a6a8c; pre-transform-scale2d: 1.0; }
     50%  { wash-color: #9fe1ff; pre-transform-scale2d: 1.03; }
     100% { wash-color: #3a6a8c; pre-transform-scale2d: 1.0; }
@@ -92,7 +92,7 @@
     height: 6px;
     margin: 0px 5px;
     border-radius: 3px;
-    animation-name: PipGlow;
+    animation-name: 'PipGlow';
     animation-duration: 1.8s;
     animation-iteration-count: infinite;
     animation-timing-function: ease-in-out;
@@ -101,7 +101,7 @@
 .LoadingClassPip--sniper  { background-color: #ffd166; animation-delay: 0.2s; }
 .LoadingClassPip--shadow  { background-color: #b39bff; animation-delay: 0.4s; }
 .LoadingClassPip--demo    { background-color: #ff9b6b; animation-delay: 0.6s; }
-@keyframes PipGlow {
+@keyframes 'PipGlow' {
     0%   { opacity: 0.35; }
     50%  { opacity: 1.0; }
     100% { opacity: 0.35; }
@@ -149,14 +149,14 @@
     border-radius: 6px;
     margin: 0px 6px;
     background-color: #7fd4ff;
-    animation-name: PipBounce;
+    animation-name: 'PipBounce';
     animation-duration: 1.2s;
     animation-iteration-count: infinite;
     animation-timing-function: ease-in-out;
 }
 .LoadingPip--2 { animation-delay: 0.15s; }
 .LoadingPip--3 { animation-delay: 0.3s; }
-@keyframes PipBounce {
+@keyframes 'PipBounce' {
     0%   { opacity: 0.3; y: 0px; }
     50%  { opacity: 1.0; y: -8px; }
     100% { opacity: 0.3; y: 0px; }
