@@ -7,7 +7,7 @@ import "../modifiers/modifier_grapple_pull";
  * for this ability, but no assets or code from that are reused here — this is
  * an independent point-target grapple projectile that, on hitting the first
  * enemy hero, pulls them toward the caster via `modifier_grapple_pull`
- * (a from-scratch horizontal-motion controller, see that file).
+ * (a from-scratch interval-driven pull, see that file).
  */
 @registerAbility()
 export class archer_hook extends BaseAbility {
@@ -34,9 +34,11 @@ export class archer_hook extends BaseAbility {
             iVisionRadius: 200,
         });
         caster.EmitSound("Hero_Pudge.RotatingHook");
+        print("[GRAPPLE] hook cast — projectile launched");
     }
 
     OnProjectileHit(target: CDOTA_BaseNPC | undefined, _location: Vector): boolean {
+        print(`[GRAPPLE] hook OnProjectileHit target=${target ? target.GetUnitName() : "nil"}`);
         if (!target) return true;
         const caster = this.GetCaster();
         const anchor = caster.GetAbsOrigin();
