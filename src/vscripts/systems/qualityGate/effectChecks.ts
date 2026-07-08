@@ -35,6 +35,10 @@ export interface Snapshot {
     casterHp?: number;
     casterMana?: number;
     casterSpeed?: number;
+    // Added for Task 2 item checks (mana-siphon target reading, welling boots'
+    // max-health delta) — additive-optional, zero behavior change to Task 1.
+    victimMana?: number;
+    casterMaxHp?: number;
 }
 export interface EffectCheck {
     tier: "effect" | "cast-only";
