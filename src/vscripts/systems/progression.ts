@@ -25,6 +25,7 @@ export class Progression {
     /** playerId -> profile. Empty until fetchProfiles' response lands. */
     private profiles = new Map<PlayerID, Profile>();
     private reported = false;
+    private fetched = false;
 
     constructor(private readonly score: ScoreTracker) {}
 
@@ -43,8 +44,10 @@ export class Progression {
     }
 
     public fetchProfiles(): void {
+        if (this.fetched) return;
         const humans = this.seatedHumans();
-        if (humans.length === 0) return;
+        if (humans.length === 0) return; // no humans yet — let a later state retry
+        this.fetched = true;
         const steamIds = humans.map(h => h.steamId);
         postJson("/profiles", { steamIds }, result => {
             const profiles = (result as { profiles?: Profile[] } | undefined)?.profiles;
