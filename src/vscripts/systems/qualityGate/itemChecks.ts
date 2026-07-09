@@ -391,7 +391,11 @@ export const ITEM_CHECKS: Record<string, ItemCheck> = {
     item_burst_gem: { kind: "active", check: burstGemCheck },
     item_pull_gem: { kind: "active", check: pullGemCheck },
     item_vision_gem: { kind: "active", check: castOnlyCheck },
-    item_reinforced_bow: { kind: "counter", check: reinforcedBowCheck, attemptsFrom: 1 },
+    // attemptsFrom 4 (not 1): the flat bonus is deterministic and lands on the
+    // FIRST arrow that connects — but a single fired arrow can whiff a bot that
+    // strafes during the 1.3s travel window, which would false-FAIL a 1-attempt
+    // cap. 4 arrows gives whiff headroom; the very first hit still passes.
+    item_reinforced_bow: { kind: "counter", check: reinforcedBowCheck, attemptsFrom: 4 },
     item_lifesteal_mask: { kind: "sampled", check: lifestealMaskCheck, attemptsFrom: 3 },
     item_marksmans_luck: { kind: "sampled", check: marksmansLuckCheck, attemptsFrom: "crit_chance" },
     item_dual_arrows: { kind: "counter", check: dualArrowsCheck, attemptsFrom: "hits_needed" },

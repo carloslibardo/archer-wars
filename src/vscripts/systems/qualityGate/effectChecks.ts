@@ -116,7 +116,12 @@ export const ABILITY_CHECKS: Record<string, EffectCheck> = {
     archer_sniper_shot_deadeye: damageCheck,
     archer_explosive_arrow: damageCheck,
     archer_holy_arrow: damageCheck,
-    archer_detonate: damageCheck,
+    // Detonate drains explosiveChargeRegistry (charges planted by
+    // archer_explosive_arrow); cast in isolation there are zero charges, so it
+    // deals no damage and a damage assertion would false-FAIL every run. The
+    // charge->detonate combo damage is covered by explosive_arrow's own
+    // damageCheck. Cast-only here just proves the cast releases cleanly.
+    archer_detonate: castOnly,
     archer_hook: grappleCheck,
     archer_grapple_volley: grappleCheck,
     archer_fade: casterModifierCheck("modifier_archer_fade"),

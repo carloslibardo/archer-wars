@@ -176,6 +176,34 @@ const ACTIVE_ITEM_KIND: Record<string, CastKind> = {
 const VERIFY_DELAY = 0.6;
 const CAST_GAP = 1.4;
 const MAX_RETRIES = 3;
+// Global backstop: if the driving tick timer ever dies mid-sweep (e.g. a Lua
+// error thrown inside a verify() closure kills the self-rescheduling callback,
+// so the chain never re-arms), nothing else would ever print SUMMARY/done and
+// the VM runner would poll to its own hard timeout with no verdict. This
+// independent one-shot timer force-calls finish() (idempotent) after an
+// absolute budget, guaranteeing the [QGATE] SUMMARY + done sentinel always
+// prints. Sized well past the worst-case sweep (7 kits + 19 items + retries)
+// plus the full MATCH_TIMEOUT_SECONDS Phase C.
+const GLOBAL_WATCHDOG_SECONDS = 900;
+// Most casts verify at VERIFY_DELAY (0.6s) — but a projectile in flight, a
+// delayed-impact AoE, or a hook still reeling hasn't landed its effect by then,
+// so those get a per-subject longer verify window (keyed by ability OR active-
+// item internal name). Values track the KV travel/impact timings in
+// npc_abilities_custom.txt (sniper_shot_deadeye speed 2600/range 3600 ≈ 1.4s
+// travel; holy_arrow impact_delay 1.2s; grapple reel ~1s).
+const VERIFY_DELAY_OVERRIDE: Record<string, number> = {
+    archer_arrow: 1.3,
+    archer_spread_shot: 1.2,
+    archer_spread_shot_volley: 1.2,
+    archer_sniper_shot: 1.4,
+    archer_sniper_shot_deadeye: 1.7,
+    archer_explosive_arrow: 1.2,
+    archer_holy_arrow: 1.6,
+    archer_hook: 1.2,
+    archer_grapple_volley: 1.2,
+    item_pull_gem: 1.2,
+};
+const verifyDelayFor = (subject: string): number => VERIFY_DELAY_OVERRIDE[subject] ?? VERIFY_DELAY;
 // Phase C polls GameRules.State_Get() rather than grepping our own console
 // output — the [E2E] WIN/POST_GAME transition is already the real signal
 // GameMode.ts's onEntityKilled drives; the VM runner (Task 4) does its own
@@ -230,6 +258,16 @@ export class QualityGate {
         this.scheduler = new GateScheduler<RunStep>(abSteps, matchStep);
         print(`[QGATE] exercising ${abSteps.length} ability/item step(s) + match across ${this.roster.length} bot(s)`);
         Timers.CreateTimer(CAST_GAP, () => this.tick());
+        // Independent global backstop — see GLOBAL_WATCHDOG_SECONDS. Runs even
+        // if the tick chain dies, so [QGATE] SUMMARY + done always print and the
+        // VM runner never polls to a verdictless timeout.
+        Timers.CreateTimer(GLOBAL_WATCHDOG_SECONDS, () => {
+            if (!this.finished) {
+                print(`[QGATE] global watchdog fired at ${GLOBAL_WATCHDOG_SECONDS}s — forcing finish`);
+                this.finish();
+            }
+            return undefined;
+        });
     }
 
     /** Live kit per seated bot — mirrors SkillsExercise's queue-build exactly. */
@@ -331,7 +369,7 @@ export class QualityGate {
         this.castByKind(hero, ability, kind, target, step.playerId);
 
         this.pending = { verify: () => this.verifyAbility(step, ability, check.assert, ctx, snap) };
-        return VERIFY_DELAY;
+        return verifyDelayFor(step.subject);
     }
 
     private verifyAbility(
@@ -385,7 +423,13 @@ export class QualityGate {
         const goldBefore = PlayerResource.GetGold(this.itemCarrier);
         this.shopPurchase.onBuyRequest(this.itemCarrier, step.subject);
         const spent = PlayerResource.GetGold(this.itemCarrier) < goldBefore;
-        const owned = hero.FindItemInInventory(step.subject);
+        // Fused fallback: buying the 3rd elemental bow immediately triggers
+        // shopPurchase.tryMergeElementalBow (fires on every onBuyRequest), which
+        // consumes all 3 components into item_elemental_bow — so
+        // FindItemInInventory(step.subject) comes back nil for a bow that WAS
+        // successfully bought. Accept the fused bow's presence as proof of a
+        // successful component buy.
+        const owned = this.resolveItemHandle(hero, step.subject);
         if (spent && owned && !owned.IsNull()) {
             this.recordPass(step, `bought (cost ${cost})`);
         } else {
@@ -439,7 +483,7 @@ export class QualityGate {
                 this.afterEffectCleanup(step, hero);
             },
         };
-        return VERIFY_DELAY;
+        return verifyDelayFor(step.subject);
     }
 
     private dispatchStatItemEffect(step: RunStep, check: ItemCheck, hero: CDOTA_BaseNPC_Hero): number {
@@ -462,7 +506,7 @@ export class QualityGate {
      * versus the probabilistic "proc"/"sampled" kinds.
      */
     private dispatchLoopItemEffect(step: RunStep, check: ItemCheck, hero: CDOTA_BaseNPC_Hero): number {
-        const item = hero.FindItemInInventory(step.subject);
+        const item = this.resolveItemHandle(hero, step.subject);
         if (!item || item.IsNull()) {
             this.recordFail(step, "item not in inventory at effect step");
             return CAST_GAP;
@@ -490,7 +534,10 @@ export class QualityGate {
         hero.CastAbilityOnPosition(target.GetAbsOrigin(), arrow, this.itemCarrier);
 
         this.pending = { verify: () => this.verifyLoopAttempt(step, check, ctx, snap, maxAttempts, hero) };
-        return VERIFY_DELAY;
+        // Effect is an on-hit proc off a fired archer_arrow — wait the arrow's
+        // own travel window, not the bare 0.6s (the projectile hasn't reached
+        // the victim by then, so a proc-modifier/HP-drop assert would false-FAIL).
+        return verifyDelayFor("archer_arrow");
     }
 
     private verifyLoopAttempt(
@@ -522,7 +569,12 @@ export class QualityGate {
     private loopCap(check: ItemCheck, item: CDOTABaseAbility): number {
         if (typeof check.attemptsFrom === "number") return Math.max(1, check.attemptsFrom);
         const raw = check.attemptsFrom ? item.GetSpecialValueFor(check.attemptsFrom) : 0;
-        return check.kind === "counter" ? Math.max(1, Math.floor(raw)) : attemptCapForProcChance(raw);
+        // Counter items (Dual Arrows, Astral Compass) trigger their payoff on
+        // exactly the Nth hit — but the counter only advances on hits that
+        // CONNECT, and a bot can strafe out of a 1.3s arrow's path. Fire N+3
+        // arrows, not exactly N, so up to 3 whiffs still let the Nth clean hit
+        // land its follow-up; the first passing attempt is still the real Nth.
+        return check.kind === "counter" ? Math.max(1, Math.floor(raw)) + 3 : attemptCapForProcChance(raw);
     }
 
     /** Removes the item after grading UNLESS it's one of the 3 elemental
@@ -592,6 +644,24 @@ export class QualityGate {
     }
 
     // -- shared helpers -----------------------------------------------------
+
+    /**
+     * Returns the item handle for `name`, falling back to the fused
+     * `item_elemental_bow` when `name` is one of the 3 component bows and it's
+     * no longer directly in inventory (auto-merged on the 3rd bow's purchase).
+     * The fused bow procs all 3 elements per arrow, so a component's on-hit
+     * proc (e.g. Raiju's lightning) still fires through it — testing the fused
+     * bow's handle is a faithful stand-in for the consumed component.
+     */
+    private resolveItemHandle(hero: CDOTA_BaseNPC_Hero, name: string): CDOTA_Item | undefined {
+        const direct = hero.FindItemInInventory(name);
+        if (direct && !direct.IsNull()) return direct;
+        if ((ELEMENTAL_BOW_COMPONENTS as readonly string[]).includes(name)) {
+            const fused = hero.FindItemInInventory(ELEMENTAL_BOW_ITEM);
+            if (fused && !fused.IsNull()) return fused;
+        }
+        return direct;
+    }
 
     private castByKind(
         hero: CDOTA_BaseNPC_Hero,
