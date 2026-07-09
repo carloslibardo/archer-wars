@@ -79,8 +79,44 @@ Every one of these currently encodes the *old* arena's radii/shape and must be u
 - **Asset licensing** — mitigated by using only stock Dota 2 props/materials (same posture as `trees.py` today); no War3 asset ripping, clean-room dressing only.
 - **Scope creep into "genuinely needs Hammer"** — if the layout research (approach step 1) concludes the tile-grid model can't express the desired shape, this spec's timeline changes (VM/Hammer work is manual, not agent-drivable) — surface that early rather than discovering it mid-implementation.
 
-## Open questions for Carlos
+## Decisions (resolved by Carlos 2026-07-09)
 
-1. **Arena shape and size** — do you want to keep the current 4300u rim-inner leash radius (and its concentric plateau/moat/mounts bands) and just re-dress it more densely as forest, or do you want a genuinely different shape (e.g., a single open clearing without the central plateau/moat/mounts, closer to War3's flatter layout)? This determines whether `clampToArena` needs a real rewrite (see Risks) or just new constants.
-2. **Spawn seating** — keep 1v1-style opposite-end seating implied by War3 Archer Wars, or keep the current 10-spawn ring (FFA-capable)? This is currently a CLI flag (`--spawns 10 --radius 3000` in `scripts/vm-buildmap.ps1`), not derived from the manifest — worth deciding whether to fix that drift as part of this work regardless of the count chosen.
-3. **Ruins/rocks as gameplay cover or pure dressing?** — the original War3 map used them as pure visual variety with no gameplay effect. Should this repo's ruins/rocks stay non-blocking dressing (simplest, matches reference), or double as line-of-sight-blocking cover (would then need `arrowCliffImpact`-style integration, materially increasing scope)?
+1. **Arena shape and size → RECTANGULAR CLEARING.** Replace the concentric
+   plateau/moat/mounts rings with a single flat rectangular forest clearing,
+   most faithful to War3's boxy layout. **Consequence (now IN scope):**
+   `clampToArena` (`arenaManifest.ts:60-69`) must be rewritten from
+   scale-to-circle to a rectangular (axis-aligned box) clamp —
+   `clamp(x, -halfW, halfW)` / `clamp(y, -halfH, halfH)`, with the same
+   FindClearSpaceForUnit snap-back — and the camera-bound apply site
+   (`ARENA.cameraBound` → `SetCameraBoundsForPlayers`), `mapBounds.ts`, and
+   every consumer in the coupling table re-derived to the box extents rather
+   than a single radius. `MAX_PLAY_RADIUS` becomes a
+   `{halfWidth, halfHeight}` pair (a `PLAY_HALF_EXTENTS`); a `MAX_PLAY_RADIUS`
+   compatibility shim (= min half-extent) is kept only where a scalar is still
+   needed (e.g. spawn-ring radius default) to bound the blast radius of the
+   change. Chosen over a circular clearing (cheaper, kept circular math) for
+   fidelity — the boxy shape is the recognizable War3 silhouette.
+
+2. **Spawn seating → KEEP FFA 10-SPAWN RING.** Matches the live
+   `GameMode FFA_TEAMS` mode (1v1 opposite-ends seating would cap the match at
+   2 players and fight the mode). The spawn ring is re-fitted inside the new
+   rectangular boundary (inscribed ring, radius = min half-extent minus a
+   margin) and — fixing the current drift — the `--spawns 10 --radius 3000`
+   CLI values in `scripts/vm-buildmap.ps1` are **derived from the manifest**
+   (`arenaManifest.ts`) instead of hand-passed, so the map geometry and the
+   engine-side spawn/leash math can never diverge again.
+
+3. **Ruins/rocks → LINE-OF-SIGHT COVER (new mechanic).** Ruins/rocks are not
+   pure dressing: they block arrows and vision like cliffs. **Consequence (now
+   IN scope):** a new arrow-vs-cover collision, modeled on the existing
+   `arrowCliffImpact` integration — each ruin prop registers a blocking
+   volume (center + radius, emitted by `mapgen/ruins.py` into `arena.json`
+   alongside its visual placement, so the code-side blockers and the visible
+   props are generated from one source and stay in lockstep), and the arrow
+   projectile pipeline checks segment-vs-circle intersection against those
+   volumes, impacting (and destroying the arrow) at the cover edge. Vision:
+   ruins get `ent_dota_tree`-style / `LinkLuaModifier` vision-blocker treatment
+   or a GridNav/`FOW` blocker, whichever the arrowCliffImpact path already
+   uses. This materially increases scope + retest surface (Phase C + a new
+   arrow-blocked-by-ruin unit test) — accepted deliberately for gameplay depth
+   matching the War3 feel.
