@@ -168,9 +168,11 @@ def make_ruin(dm, x, y, z, index, model, yaw):
 # `dota_minimap_boundary` point entities (min-corner + max-corner). Without them
 # the client falls back to the full playable-area guess and the minimap reads as
 # an oversized, off-scale window — "the map looks infinite" (2026-07-07
-# playtest). ±MINIMAP_BOUNDARY is rim.outer (4500 in arena.json) + a 100u margin
-# so the whole rim ring is on the minimap without cropping the outer wall.
-MINIMAP_BOUNDARY = 4600.0
+# playtest). ±MINIMAP_BOUNDARY matches the overview-texture window (gen_minimap.py
+# HALF=4800 == cameraBound) so the in-client minimap icon extent registers exactly
+# with the rendered PNG — the whole box rim + corners fit without cropping or
+# misscale (aligned 2026-07-09 with the rectangular-rim overview re-crop).
+MINIMAP_BOUNDARY = 4800.0
 
 
 def make_minimap_boundary(dm, x, y, corner):

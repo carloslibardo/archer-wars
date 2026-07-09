@@ -255,10 +255,10 @@ def place_trees(arena, seed=1337):
     # wall... should read as a SOLID, unbroken War3 wall, not scattered dots
     # with gaps"). The pre-P3-3 belt was a single 220u-spaced row at inset
     # 250 (144 trees on this arena.json) — a thin line with visible gaps.
-    # Stack 4 rows at increasing insets, each tighter-spaced (150u vs the old
-    # 220u), so the wall has real depth: a shallow row right at the boundary
-    # plus 3 rows behind it, staggered by seed so they don't line up into
-    # visible lanes.
+    # Stack 3 rows at increasing insets, each tighter-spaced (160u vs the old
+    # 220u), so the wall has real depth: a shallow row near the boundary plus
+    # two rows behind it, staggered by seed so they don't line up into visible
+    # lanes.
     PERIMETER_ROW_INSETS = (150.0, 320.0, 490.0)
     for row_i, inset in enumerate(PERIMETER_ROW_INSETS):
         trees += _box_perimeter_band(

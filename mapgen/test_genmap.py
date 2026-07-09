@@ -57,7 +57,7 @@ def test_spawn_radius_defaults_from_arena_json(tmp_path):
 
 def test_minimap_boundary_entities(tmp_path):
     """The map bakes two dota_minimap_boundary point entities at the arena
-    rim (±4600 = rim.outer 4500 + margin) so the native minimap window and the
+    rim (±4800 = overview window == cameraBound) so the native minimap window and the
     world agree (2026-07-07 playtest: "map looks infinite"). Runs off the
     fixture seed — boundary emission is unconditional, like the spawn ring."""
     seed = _seed_path()
@@ -70,8 +70,8 @@ def test_minimap_boundary_entities(tmp_path):
     text = out.read_text(encoding="utf-8")
     assert text.count("dota_minimap_boundary") == 2, "expected exactly 2 boundary ents"
     # Both corner origins present (kv2 vector attr: "origin" "vector3" "x y z").
-    assert '"-4600.0 -4600.0' in text, "min-corner boundary origin missing"
-    assert '"4600.0 4600.0' in text, "max-corner boundary origin missing"
+    assert '"-4800.0 -4800.0' in text, "min-corner boundary origin missing"
+    assert '"4800.0 4800.0' in text, "max-corner boundary origin missing"
 
 
 def test_terrain_flag_paints_grid(tmp_path):
