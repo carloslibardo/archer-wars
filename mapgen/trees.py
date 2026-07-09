@@ -137,6 +137,59 @@ def _ring_band(arena, r_in, r_out, spacing, rate, ring_step, seed, tag):
     return out
 
 
+def _box_perimeter_band(arena, inset, spacing, seed, tag):
+    """Scatter trees along the 4 edges of the rectangular play boundary
+    (``arena["play"]``), ``inset`` units inside the box, walking each edge at
+    ~``spacing`` intervals with the same deterministic hash jitter as
+    ``_ring_band`` — a dense War3-style forest WALL that reads as a solid
+    rectangular perimeter, not the old circular rim belt.
+
+    Every candidate point is clamped back inside the box (jitter can only
+    push a slot deeper in, never past the boundary) and still runs through
+    the existing shop/ramp-lane/mount keep-outs, which are pure radius+angle
+    checks with no cap — they apply unchanged out at the box edge.
+    """
+    play = arena.get("play")
+    if not play:
+        return []
+    hw, hh = play["halfWidth"], play["halfHeight"]
+    ex, ey = hw - inset, hh - inset
+
+    def _edge_slots(edge_idx, length, place):
+        out = []
+        n = max(4, int(length / spacing))
+        for i in range(n):
+            h = _hash(seed * 2654435761 ^ (tag * 40503), edge_idx * 131071 + i)
+            t = -length / 2 + length * i / max(1, n - 1)
+            jt = (((h >> 16) & 0xFF) / 255.0 - 0.5) * spacing * 0.6
+            jr = (((h >> 24) & 0xFF) / 255.0 - 0.5) * inset * 0.6
+            x, y = place(t + jt, jr)
+            x = max(-hw, min(hw, x))
+            y = max(-hh, min(hh, y))
+            r = math.hypot(x, y)
+            if r < SHOP_CLEAR:
+                continue
+            if in_lane(x, y, arena, r):
+                continue
+            if near_mount(x, y, arena):
+                continue
+            out.append({
+                "x": x,
+                "y": y,
+                "model": TREE_MODELS[h % len(TREE_MODELS)],
+                "yaw": (h >> 8) % 360,
+                "tag": tag,
+            })
+        return out
+
+    out = []
+    out += _edge_slots(0, 2 * ex, lambda t, jr: (t, ey + jr))    # top edge
+    out += _edge_slots(1, 2 * ex, lambda t, jr: (t, -ey - jr))   # bottom edge
+    out += _edge_slots(2, 2 * ey, lambda t, jr: (ex + jr, t))    # right edge
+    out += _edge_slots(3, 2 * ey, lambda t, jr: (-ex - jr, t))   # left edge
+    return out
+
+
 def place_trees(arena, seed=1337):
     """Return deterministic ent_dota_tree placements for the mesh arena.
 
@@ -159,5 +212,11 @@ def place_trees(arena, seed=1337):
     trees += _ring_band(
         arena, plat - 220.0, plat - 60.0,
         spacing=200.0, rate=0.8, ring_step=80.0, seed=seed + 7, tag=1,
+    )
+    # Rectangular perimeter belt hugging the War3 play-box boundary (2026-07-09
+    # map-fidelity pass) — dense enough that the boundary reads as a solid
+    # forest wall with no visible void beyond the field belt above.
+    trees += _box_perimeter_band(
+        arena, inset=250.0, spacing=220.0, seed=seed + 13, tag=2,
     )
     return trees

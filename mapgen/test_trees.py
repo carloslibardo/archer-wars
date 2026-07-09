@@ -47,10 +47,16 @@ def test_ramp_lane_corridors_clear():
 
 
 def test_bands_only_plateau_edge_or_field_belt():
+    # tag 2 (box perimeter belt, Phase 1 Task 5) reaches past the old circular
+    # belt_out near the box corners by design — the rectangular wall follows
+    # the box, not a ring. It's covered separately by
+    # test_perimeter_belt_hugs_the_box (stays inside arena["play"]).
     plateau = ARENA["plateau"]["radius"]
     belt_in = ARENA["moat"]["outer"]
     belt_out = ARENA["rim"]["inner"]
     for t in place_trees(ARENA):
+        if t["tag"] == 2:
+            continue
         r = _r(t)
         on_plateau = r < plateau
         in_belt = belt_in < r < belt_out
@@ -75,3 +81,19 @@ def test_both_bands_populated():
     tags = {t["tag"] for t in ts}
     assert 0 in tags, "field forest belt empty"
     assert 1 in tags, "plateau-edge ring empty"
+
+
+def test_perimeter_belt_hugs_the_box():
+    hw, hh = ARENA["play"]["halfWidth"], ARENA["play"]["halfHeight"]
+    trees = place_trees(ARENA)
+    # some trees must sit in the outer 400u band on each edge (dense War3
+    # forest wall hugging the rectangular boundary, not the old circular rim)
+    near_edge = [t for t in trees if abs(abs(t["x"]) - hw) < 400 or abs(abs(t["y"]) - hh) < 400]
+    assert len(near_edge) > 20
+    # none outside the box
+    assert all(abs(t["x"]) <= hw and abs(t["y"]) <= hh for t in trees)
+
+
+def test_perimeter_belt_tag_present():
+    tags = {t["tag"] for t in place_trees(ARENA)}
+    assert 2 in tags, "rectangular perimeter belt empty"
