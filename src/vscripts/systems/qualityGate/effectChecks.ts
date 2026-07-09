@@ -97,9 +97,17 @@ const scoutBirdCheck: EffectCheck = {
     tier: "effect",
     snapshot: () => ({}),
     assert: ctx => {
+        const casterPid = ctx.caster.GetPlayerOwnerID();
         const units = Entities.FindAllByName("npc_archer_scout_bird") as CDOTA_BaseNPC[];
         for (const u of units) {
-            if (!u.IsNull() && u.IsAlive() && u.GetOwner() === ctx.caster) return undefined;
+            if (u.IsNull() || !u.IsAlive()) continue;
+            // Match on the owner entity OR the player-owner ID: for the gate's
+            // force-spawned bot casters the freshly-summoned bird's GetOwner()
+            // entity identity can differ from ctx.caster's handle, but the
+            // player-owner ID is stable (same ID-vs-entity-accessor split that
+            // heroResolve.ts documents for bot heroes).
+            if (u.GetOwner() === ctx.caster) return undefined;
+            if (casterPid !== -1 && u.GetPlayerOwnerID() === casterPid) return undefined;
         }
         return "no live scout bird owned by caster";
     },

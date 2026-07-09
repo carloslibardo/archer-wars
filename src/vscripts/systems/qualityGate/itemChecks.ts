@@ -66,9 +66,14 @@ const wardCheck: EffectCheck = {
     tier: "effect",
     snapshot: () => ({}),
     assert: ctx => {
+        const casterPid = ctx.caster.GetPlayerOwnerID();
         const units = Entities.FindAllByName("npc_archer_ward") as CDOTA_BaseNPC[];
         for (const u of units) {
-            if (!u.IsNull() && u.IsAlive() && u.GetOwner() === ctx.caster) return undefined;
+            if (u.IsNull() || !u.IsAlive()) continue;
+            // Owner entity OR player-owner ID — see scoutBirdCheck in
+            // effectChecks.ts for why the ID fallback is needed for bot casters.
+            if (u.GetOwner() === ctx.caster) return undefined;
+            if (casterPid !== -1 && u.GetPlayerOwnerID() === casterPid) return undefined;
         }
         return "no live ward owned by caster";
     },

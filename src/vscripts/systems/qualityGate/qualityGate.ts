@@ -25,7 +25,7 @@
  */
 import { heroForPlayer } from "../../lib/heroResolve";
 import { SHOP_ITEMS } from "../../lib/itemCatalog";
-import { shopPoints } from "../../lib/arenaManifest";
+import { ARENA, shopPoints } from "../../lib/arenaManifest";
 import { ELEMENTAL_BOW_COMPONENTS, ELEMENTAL_BOW_ITEM } from "../../lib/elementalBow";
 import { BotEngine } from "../../bots/botEngine";
 import { E2E_SMOKE_PROFILE } from "../../bots/difficulty";
@@ -210,6 +210,10 @@ const verifyDelayFor = (subject: string): number => VERIFY_DELAY_OVERRIDE[subjec
 // independent grep of [QGATE] lines for the recording's chapter markers.
 const MATCH_POLL_INTERVAL = 2;
 const MATCH_TIMEOUT_SECONDS = 240;
+// Distance (units) between caster and victim on the isolated verify pad. Far
+// enough that a max-range grapple visibly reels the victim >250u, close enough
+// that every skillshot connects within its verify window.
+const DUEL_DISTANCE = 500;
 
 interface RunStep extends GateStep {
     retries: number;
@@ -357,12 +361,9 @@ export class QualityGate {
         hero.SetHealth(hero.GetMaxHealth());
 
         const target = this.otherAliveHero(step.playerId);
-        if (target) target.SetHealth(target.GetMaxHealth());
         const kind = ABILITY_KIND[step.subject] ?? "no_target";
-        if (kind !== "no_target" && target) {
-            const pos = target.GetAbsOrigin();
-            FindClearSpaceForUnit(hero, GetGroundPosition(Vector(pos.x + 400, pos.y, pos.z), hero), true);
-        }
+        // Isolate the pair so the cast lands on THIS victim, not a clustered bot.
+        if (target) this.stageDuel(hero, target);
 
         const ctx: CheckCtx = { caster: hero, victim: target, itemOrAbility: ability };
         const snap = check.snapshot(ctx);
@@ -460,12 +461,8 @@ export class QualityGate {
         if (item.GetLevel() < 1) item.SetLevel(1);
         hero.GiveMana(1000);
         const target = this.otherAliveHero(this.itemCarrier);
-        if (target) target.SetHealth(target.GetMaxHealth());
         const kind = ACTIVE_ITEM_KIND[step.subject] ?? "no_target";
-        if (kind !== "no_target" && target) {
-            const pos = target.GetAbsOrigin();
-            FindClearSpaceForUnit(hero, GetGroundPosition(Vector(pos.x + 400, pos.y, pos.z), hero), true);
-        }
+        if (target) this.stageDuel(hero, target);
 
         const ctx: CheckCtx = { caster: hero, victim: target, itemOrAbility: item };
         const snap = check.check.snapshot(ctx);
@@ -522,12 +519,10 @@ export class QualityGate {
         const maxAttempts = this.loopCap(check, item);
         step.attempt = (step.attempt ?? 0) + 1;
 
-        target.SetHealth(target.GetMaxHealth());
+        this.stageDuel(hero, target);
         target.GiveMana(1000);
         hero.GiveMana(1000);
         if (arrow.GetLevel() < 1) arrow.SetLevel(1);
-        const pos = target.GetAbsOrigin();
-        FindClearSpaceForUnit(hero, GetGroundPosition(Vector(pos.x + 400, pos.y, pos.z), hero), true);
 
         const ctx: CheckCtx = { caster: hero, victim: target, itemOrAbility: item };
         const snap = check.check.snapshot(ctx);
@@ -627,8 +622,28 @@ export class QualityGate {
         for (const playerId of this.roster) engine.addBot(playerId);
         engine.start();
 
+        // Finish on the state-change EVENT, not a polling timer: a match win
+        // drives the engine to DOTA_GAMERULES_STATE_POST_GAME, and entering
+        // POST_GAME freezes the script VM's Timers — so a poll scheduled for
+        // "2s from now" never fires again and SUMMARY/done never prints (exactly
+        // what stranded gate run #3: winner declared 02:49:52, no verdict). The
+        // game-event listener fires synchronously ON the transition, while the
+        // VM is still live, so finish() runs in time.
+        ListenToGameEvent(
+            "game_rules_state_change",
+            () => {
+                if (GameRules.State_Get() === GameState.POST_GAME) {
+                    this.recordPass(step, "match reached POST_GAME");
+                    this.finish();
+                }
+            },
+            undefined,
+        );
+        // Backup poll for the case the match never reaches a win (e.g. all bots
+        // wedged) — a normal, non-frozen VM path, so a timer is fine here.
         const deadline = GameRules.GetGameTime() + MATCH_TIMEOUT_SECONDS;
         const poll = (): number | undefined => {
+            if (this.finished) return undefined;
             if (GameRules.State_Get() === GameState.POST_GAME) {
                 this.recordPass(step, "match reached POST_GAME");
                 return this.finish();
@@ -644,6 +659,37 @@ export class QualityGate {
     }
 
     // -- shared helpers -----------------------------------------------------
+
+    /**
+     * Isolates the caster+victim on a clear verify pad at the arena center so
+     * skillshots deterministically connect with the INTENDED victim. Root cause
+     * this fixes (gate run #3): every hero seats in a tight spawn cluster, so a
+     * cone/line projectile (grapple volley, spread shot, even a single arrow)
+     * hit whatever clustered bot was in the path — NOT ctx.victim — and the
+     * effect check inspected the untouched ctx.victim and false-FAILed a working
+     * ability. Bots are never driven during Phase A/B, so once every other hero
+     * is parked out on the spawn ring they stay put and the center pad stays
+     * clear for the whole sweep. The victim is placed DUEL_DISTANCE directly in
+     * front (+X) so a max-range grapple reels it >250u toward the caster.
+     */
+    private stageDuel(hero: CDOTA_BaseNPC_Hero, victim: CDOTA_BaseNPC_Hero): void {
+        const parkR = ARENA.spawnRadius;
+        const n = Math.max(1, this.roster.length);
+        for (const pid of this.roster) {
+            const other = heroForPlayer(pid);
+            if (!other || other.IsNull() || other === hero || other === victim) continue;
+            const ang = (pid / n) * 2 * Math.PI;
+            const spot = GetGroundPosition(Vector(parkR * Math.cos(ang), parkR * Math.sin(ang), 0), other);
+            FindClearSpaceForUnit(other, spot, true);
+            other.Stop();
+        }
+        const [cx, cy] = ARENA.center;
+        FindClearSpaceForUnit(hero, GetGroundPosition(Vector(cx, cy, 0), hero), true);
+        FindClearSpaceForUnit(victim, GetGroundPosition(Vector(cx + DUEL_DISTANCE, cy, 0), victim), true);
+        victim.Stop();
+        victim.SetHealth(victim.GetMaxHealth());
+        hero.SetHealth(hero.GetMaxHealth());
+    }
 
     /**
      * Returns the item handle for `name`, falling back to the fused

@@ -224,7 +224,7 @@
 	{
 		"BaseClass"						"ability_lua"
 		"ScriptFile"					"abilities/archer_scout_bird"
-		"AbilityBehavior"				"DOTA_ABILITY_BEHAVIOR_POINT | DOTA_ABILITY_BEHAVIOR_IMMEDIATE"
+		"AbilityBehavior"				"DOTA_ABILITY_BEHAVIOR_POINT | DOTA_ABILITY_BEHAVIOR_IGNORE_BACKSWING"
 		"AbilityTextureName"			"skywrath_mage_arcane_bolt"
 		"AbilityCastRange"				"1600"
 		"AbilityCastPoint"				"0"
@@ -265,7 +265,7 @@
 	{
 		"BaseClass"						"ability_lua"
 		"ScriptFile"					"abilities/archer_holy_arrow"
-		"AbilityBehavior"				"DOTA_ABILITY_BEHAVIOR_POINT | DOTA_ABILITY_BEHAVIOR_IMMEDIATE"
+		"AbilityBehavior"				"DOTA_ABILITY_BEHAVIOR_POINT | DOTA_ABILITY_BEHAVIOR_IGNORE_BACKSWING"
 		"AbilityTextureName"			"witch_doctor_maledict"
 		"AbilityCastRange"				"2000 3000"
 		"AbilityCastPoint"				"0.3"
