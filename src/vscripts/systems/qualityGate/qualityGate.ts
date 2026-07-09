@@ -27,6 +27,7 @@ import { heroForPlayer } from "../../lib/heroResolve";
 import { SHOP_ITEMS } from "../../lib/itemCatalog";
 import { ARENA, shopPoints } from "../../lib/arenaManifest";
 import { ELEMENTAL_BOW_COMPONENTS, ELEMENTAL_BOW_ITEM } from "../../lib/elementalBow";
+import { primeCounterForTest } from "../../lib/arrowHitPipeline";
 import { BotEngine } from "../../bots/botEngine";
 import { E2E_SMOKE_PROFILE } from "../../bots/difficulty";
 import type { ShopPurchase } from "../shopPurchase";
@@ -108,6 +109,13 @@ export class GateScheduler<T> {
     constructor(
         private readonly queue: T[],
         private matchStep: T | undefined,
+        // Reserved like matchStep: the elemental-bow merge fuses all 3 bows, so
+        // it must run only AFTER every bow's proc-test retry has drained —
+        // otherwise a bow effect that requeues (proc didn't land yet) lands
+        // BEHIND the merge in FIFO order, the merge fuses+consumes that bow, and
+        // its requeued effect then finds "item not in inventory" (gate run #6
+        // Raiju). Held out of the retryable queue so no retry can precede it.
+        private mergeStep: T | undefined = undefined,
     ) {}
 
     get pendingCount(): number {
@@ -120,15 +128,23 @@ export class GateScheduler<T> {
     }
 
     /** Re-enqueues a step for another attempt — always into the retryable
-     * queue, never behind the reserved match step. */
+     * queue, never behind the reserved merge/match steps. */
     retry(step: T): void {
         this.queue.push(step);
     }
 
-    /** The match step, but ONLY once every retryable step has resolved —
-     * returns undefined (and leaves the match step reserved) otherwise. */
-    takeMatchStep(): T | undefined {
+    /** The merge step, but ONLY once every retryable step has resolved. */
+    takeMergeStep(): T | undefined {
         if (this.queue.length > 0) return undefined;
+        const step = this.mergeStep;
+        this.mergeStep = undefined;
+        return step;
+    }
+
+    /** The match step, but ONLY once every retryable step AND the merge step
+     * have resolved — returns undefined (leaving match reserved) otherwise. */
+    takeMatchStep(): T | undefined {
+        if (this.queue.length > 0 || this.mergeStep !== undefined) return undefined;
         const step = this.matchStep;
         this.matchStep = undefined;
         return step;
@@ -270,8 +286,9 @@ export class QualityGate {
         // see GateScheduler's doc comment for why it can never be a plain
         // queue element here.
         const matchStep = runSteps.find(s => s.phase === "match");
-        const abSteps = runSteps.filter(s => s.phase !== "match");
-        this.scheduler = new GateScheduler<RunStep>(abSteps, matchStep);
+        const mergeStep = runSteps.find(s => s.kind === "merge");
+        const abSteps = runSteps.filter(s => s.phase !== "match" && s.kind !== "merge");
+        this.scheduler = new GateScheduler<RunStep>(abSteps, matchStep, mergeStep);
         print(`[QGATE] exercising ${abSteps.length} ability/item step(s) + match across ${this.roster.length} bot(s)`);
         Timers.CreateTimer(CAST_GAP, () => this.tick());
         // Independent global backstop — see GLOBAL_WATCHDOG_SECONDS. Runs even
@@ -336,6 +353,11 @@ export class QualityGate {
      * match phase once it's actually reachable; otherwise waits CAST_GAP for
      * whatever a retry may still add to the queue. */
     private advance(): number | undefined {
+        const mergeStep = this.scheduler.takeMergeStep();
+        if (mergeStep) {
+            this.markIfNeeded(mergeStep);
+            return this.dispatchMerge(mergeStep);
+        }
         const matchStep = this.scheduler.takeMatchStep();
         if (matchStep) {
             this.markIfNeeded(matchStep);
@@ -535,6 +557,15 @@ export class QualityGate {
         target.GiveMana(1000);
         hero.GiveMana(1000);
         if (arrow.GetLevel() < 1) arrow.SetLevel(1);
+
+        // Counter items (Dual Arrows, Astral Compass) fire their payoff on
+        // exactly the Nth hit via a shared module counter that other sweep
+        // steps' arrows also advance. Prime it so THIS single controlled arrow
+        // is the Nth — otherwise the payoff lands on an unrelated arrow and the
+        // verify sees only base damage (gate run #6 dual_arrows "drop 144").
+        if (check.kind === "counter" && typeof check.attemptsFrom === "string") {
+            primeCounterForTest(step.subject, hero.entindex(), Math.floor(item.GetSpecialValueFor(check.attemptsFrom)));
+        }
 
         const ctx: CheckCtx = { caster: hero, victim: target, itemOrAbility: item };
         const snap = check.check.snapshot(ctx);

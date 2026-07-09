@@ -26,6 +26,28 @@ const dualArrowCounter = new HitCounterTracker();
 const astralCompassCounter = new HitCounterTracker();
 
 /**
+ * Test-only (publish quality gate): prime an every-Nth item's shared hit
+ * counter so the caster's NEXT arrow hit triggers its payoff (Dual Arrows'
+ * follow-up / Astral Compass' star). The gate fires one controlled arrow and
+ * verifies the combined-damage / mana-restore signature; without priming, the
+ * counter is a module singleton the OTHER sweep steps' arrows also advance
+ * (the item lingers in inventory across its retries), so the payoff lands on
+ * an unrelated arrow and the item's own verify sees only base damage. No-op
+ * for any other item. Not used in normal play.
+ */
+export function primeCounterForTest(itemName: string, entindex: number, hitsNeeded: number): void {
+    const counter =
+        itemName === "item_dual_arrows"
+            ? dualArrowCounter
+            : itemName === "item_astral_compass"
+              ? astralCompassCounter
+              : undefined;
+    if (!counter || hitsNeeded < 1) return;
+    counter.reset(entindex);
+    for (let i = 0; i < hitsNeeded - 1; i++) counter.recordHit(entindex, hitsNeeded);
+}
+
+/**
  * Applies one element's on-hit effect, reading the tuning values off
  * `sourceItem`'s KV — works for both the individual bows and the fused
  * Elemental Bow because the fused item's KV mirrors every component value
