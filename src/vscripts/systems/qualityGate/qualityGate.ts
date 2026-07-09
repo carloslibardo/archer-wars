@@ -312,15 +312,12 @@ export class QualityGate {
         const abSteps = runSteps.filter(s => s.phase !== "match" && s.kind !== "merge");
         this.scheduler = new GateScheduler<RunStep>(abSteps, matchStep, mergeStep);
         print(`[QGATE] exercising ${abSteps.length} ability/item step(s) + match across ${this.roster.length} bot(s)`);
-        // Single self-rescheduling driver: tick() returns the seconds until the
-        // next fire (undefined ends the chain — Phase C then drives itself). In
-        // demo mode we pad every non-terminal delay by `dwell` so each cast is
-        // on-screen long enough to watch; correctness is unaffected (see
-        // DEMO_DWELL_SECONDS).
-        Timers.CreateTimer(CAST_GAP, () => {
-            const next = this.tick();
-            return next === undefined ? undefined : next + this.dwell;
-        });
+        // Single self-rescheduling driver. tick() itself decides where the demo
+        // dwell goes — ONLY on the post-verify -> next-cast transition, never on
+        // the cast -> verify window (padding the verify window let short-lived
+        // modifiers — fade 0.75s, frost_arrow 1.5s — expire before grading, the
+        // 2026-07-09 84/10 regression). See tick().
+        Timers.CreateTimer(CAST_GAP, () => this.tick());
         // Independent global backstop — see GLOBAL_WATCHDOG_SECONDS. Runs even
         // if the tick chain dies, so [QGATE] SUMMARY + done always print and the
         // VM runner never polls to a verdictless timeout.
@@ -370,12 +367,22 @@ export class QualityGate {
             const pending = this.pending;
             this.pending = undefined;
             pending.verify();
-            return this.advance();
+            // Grading done — the effect just verified stays on-camera for the
+            // dwell before the next cast (demo only). Padding HERE (not the
+            // cast->verify window in dispatch) keeps short modifiers alive at
+            // grade time.
+            return this.withDwell(this.advance());
         }
         const step = this.scheduler.next();
-        if (!step) return this.advance();
+        if (!step) return this.withDwell(this.advance());
         this.markIfNeeded(step);
         return this.dispatch(step);
+    }
+
+    /** Adds the demo dwell to a between-steps delay (no-op when not demo or
+     * when the chain is ending). Never applied to a cast->verify delay. */
+    private withDwell(delay: number | undefined): number | undefined {
+        return delay === undefined ? undefined : delay + this.dwell;
     }
 
     /** Called whenever there's no retryable step to dispatch right now
