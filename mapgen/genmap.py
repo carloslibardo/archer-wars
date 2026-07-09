@@ -272,7 +272,7 @@ def main():
             arena, (origin[0], origin[1]), cell, gw, gh,
         )
         print(
-            f"terrain: wall_v={counts['wall']} rim_v={counts['rim']} "
+            f"terrain: rim_v={counts['rim']} "
             f"water_v={counts['water']} hillocks={counts['hillocks']}"
         )
 
@@ -306,32 +306,10 @@ def main():
         )
 
         if args.mesh == "arena":
-            # Water plane over the moat: a quad grid at waterZ spanning the moat
-            # extent. Terrain occludes it everywhere the ground is above the
-            # waterline (plateau 384, field 128, bridges 128), so it only shows
-            # in the moat bed/banks below waterZ — same trick as dota's river.
-            # It IS rendering (same mesh path as the ground, which renders) but
-            # river001 is a riverbed BLEND material, so under the moat ring's
-            # heavy fog/fog-of-war it read as "dark rock". We (a) tessellate it
-            # into a real surface (not one giant quad) so the shader/UVs
-            # interpolate, and (b) give the node a cool blue tint + emissive
-            # boost so it reads as bright water even in shadow. waterZ stays 96
-            # (gameplay contract). The lighting fix below lifts the moat too.
-            water_z = float(arena["moat"]["waterZ"])
-            span = 2 * (float(arena["moat"]["outer"]) + 128.0)
-            sub = 8  # tessellation: 8x8 quads instead of one 5256u face
-            water = meshgen.build_quad_grid(
-                sub, sub, span / sub, (-span / 2, -span / 2),
-                lambda x, y: water_z,
-            )
-            children.append(
-                meshemit.emit_mesh(
-                    dm, water, "materials/blends/river001.vmat",
-                    node_id=20001, name="aw_water",
-                    tint_color=(200, 228, 255, 255), emissive_boost=1.4,
-                )
-            )
-            print(f"water plane: z={water_z} span={span} subdiv={sub}")
+            # No water plane (Phase 3 flatten, War3-fidelity 2026-07-09): the
+            # moat/river is gone, so there is nothing left to raise a water
+            # quad over — the flat field + box rim wall from the mesh grid
+            # above is the whole ground.
 
             # Brighten the stock dota lighting rig the seed carries (fog too
             # heavy, fog-of-war too dark) so the field is readable + dynamic.
@@ -339,7 +317,7 @@ def main():
             print(f"lighting: brightened {applied}")
 
             # Scatter real dota trees for dressing (deterministic; clears the
-            # shop, moat, ramp lanes, and rim per trees.place_trees).
+            # shop and rim per trees.place_trees).
             import trees as _trees
 
             placements = _trees.place_trees(arena)

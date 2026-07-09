@@ -13,33 +13,6 @@
   "field": {
     "z": 128
   },
-  "moat": {
-    "inner": 2400,
-    "bankInEnd": 2550,
-    "bankOutStart": 2850,
-    "outer": 3000,
-    "bedZ": 40,
-    "waterZ": 96
-  },
-  "plateau": {
-    "radius": 1600,
-    "z": 384,
-    "topFlatEnd": 1664,
-    "cliffDropEnd": 1856,
-    "rampEnd": 1984
-  },
-  "mounts": {
-    "ringRadius": 3600,
-    "topRadius": 250,
-    "baseRadius": 570,
-    "z": 384,
-    "angleOffsetDeg": 18
-  },
-  "ramps": {
-    "count": 5,
-    "width": 400,
-    "shoulder": 256
-  },
   "hillocks": {
     "ratePct": 40,
     "moatClearance": 256,
@@ -47,16 +20,6 @@
     "rampLaneClearance": 200
   },
   "cameraBound": 4800,
-  "river": {
-    "flow": "cw",
-    "currentSpeed": 110
-  },
-  "slow": {
-    "shallowPct": 30
-  },
-  "projectile": {
-    "waterSpeedPct": 60
-  },
   "play": {
     "halfWidth": 4300,
     "halfHeight": 4300

@@ -1,10 +1,16 @@
 """Placement-rule tests for trees.place_trees — deterministic dressing that
-must honour every exclusion (shop, moat, ramp lanes, rim) by construction."""
+must honour every exclusion (shop, rim) by construction.
+
+Phase 3 flatten (War3-fidelity 2026-07-09): the moat, ramp lane corridors,
+and field mounts this module used to exclude around are gone outright, and
+so is the old plateau-edge grove (tag 1) — no flat-map equivalent exists.
+Density is otherwise untouched (that's Task P3-3); these tests assert the
+surviving bands still work, not new coverage targets.
+"""
 import json
 import math
 import os
 
-from mesh_heights import mount_centers
 from trees import SHOP_CLEAR, TREE_MODELS, in_lane, near_mount, place_trees
 
 ARENA = json.load(open(os.path.join(os.path.dirname(__file__), "arena.json")))
@@ -31,57 +37,27 @@ def test_shop_keepout():
         assert _r(t) >= SHOP_CLEAR, f"tree inside shop keep-out at r={_r(t):.0f}"
 
 
-def test_never_in_the_moat():
-    m = ARENA["moat"]
+def test_in_lane_and_near_mount_are_permanent_noops():
+    # ramps/mounts are gone outright (Phase 3 flatten) -- these helpers must
+    # never gate a placement again.
+    assert in_lane(1234, 5678, ARENA, 999) is False
+    assert near_mount(1234, 5678, ARENA) is False
+
+
+def test_field_belt_inside_the_box():
+    hw, hh = ARENA["play"]["halfWidth"], ARENA["play"]["halfHeight"]
     for t in place_trees(ARENA):
-        r = _r(t)
-        assert not (m["inner"] <= r <= m["outer"]), f"tree in moat ring r={r:.0f}"
-
-
-def test_ramp_lane_corridors_clear():
-    for t in place_trees(ARENA):
-        r = _r(t)
-        assert not in_lane(t["x"], t["y"], ARENA, r), (
-            f"tree blocks a ramp lane at ({t['x']:.0f},{t['y']:.0f})"
-        )
-
-
-def test_bands_only_plateau_edge_or_field_belt():
-    # tag 2 (box perimeter belt, Phase 1 Task 5) and tag 3 (corner clusters,
-    # Task 5.5) reach past the old circular belt_out near the box corners by
-    # design — the rectangular wall follows the box, not a ring. They're
-    # covered separately by test_perimeter_belt_hugs_the_box and
-    # test_corners_have_trees (both stay inside arena["play"]).
-    plateau = ARENA["plateau"]["radius"]
-    belt_in = ARENA["moat"]["outer"]
-    belt_out = ARENA["rim"]["inner"]
-    for t in place_trees(ARENA):
-        if t["tag"] in (2, 3):
+        if t["tag"] != 0:
             continue
-        r = _r(t)
-        on_plateau = r < plateau
-        in_belt = belt_in < r < belt_out
-        assert on_plateau or in_belt, f"tree out of band at r={r:.0f}"
+        assert abs(t["x"]) <= hw and abs(t["y"]) <= hh
 
 
-def test_no_tree_on_a_mount():
-    # no trunk lands on a mount footprint (flat top + graded side); a tree on a
-    # tilted mount side would float/clip. baseRadius clearance, exact.
-    base = ARENA["mounts"]["baseRadius"]
-    centers = mount_centers(ARENA)
-    for t in place_trees(ARENA):
-        for cx, cy in centers:
-            assert math.hypot(t["x"] - cx, t["y"] - cy) >= base, (
-                f"tree at ({t['x']:.0f},{t['y']:.0f}) on mount ({cx:.0f},{cy:.0f})"
-            )
-        assert not near_mount(t["x"], t["y"], ARENA)
-
-
-def test_both_bands_populated():
-    ts = place_trees(ARENA)
-    tags = {t["tag"] for t in ts}
-    assert 0 in tags, "field forest belt empty"
-    assert 1 in tags, "plateau-edge ring empty"
+def test_plateau_grove_removed():
+    # tag 1 (old plateau-edge grove) has no flat-map replacement -- must not
+    # appear in the output at all.
+    tags = {t["tag"] for t in place_trees(ARENA)}
+    assert 1 not in tags, "plateau-edge grove (tag 1) should be gone"
+    assert 0 in tags, "field forest belt (tag 0) should still be present"
 
 
 def test_perimeter_belt_hugs_the_box():

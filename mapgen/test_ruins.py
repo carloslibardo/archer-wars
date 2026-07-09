@@ -51,12 +51,6 @@ def test_inside_the_play_box():
         assert abs(t["y"]) + t["radius"] < hh
 
 
-def test_never_in_the_moat():
-    m = ARENA["moat"]
-    for t in place_ruins(ARENA):
-        assert _r(t) - t["radius"] > m["outer"], f"ruin overlaps the moat at r={_r(t):.0f}"
-
-
 def test_shop_keepout():
     for t in place_ruins(ARENA):
         assert _r(t) - t["radius"] >= SHOP_CLEAR, f"ruin inside shop keep-out at r={_r(t):.0f}"

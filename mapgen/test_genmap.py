@@ -89,10 +89,11 @@ def test_terrain_flag_paints_grid(tmp_path):
     g = _find_tile_data(dm)  # DFS helper mirroring spike_terrain.find_tile_grid
     heights = list(g.get("verticesHeight"))
     water = list(g.get("verticesWater"))
-    # wall ring only (court is flat by design): ~27 level-2 vertices after
-    # the 5 gate corridors are carved out of the band
-    assert max(heights) == 3 and heights.count(2) > 20
-    assert sum(1 for b in water if b) > 50
+    # Flat map (Phase 3 flatten): only the box rim band is raised (level 3);
+    # the old plateau cliff-ring level (2) and all water are gone outright.
+    assert max(heights) == 3
+    assert 2 not in heights
+    assert not any(water)
 
 
 def _find_named(dm, name):
@@ -123,8 +124,10 @@ def _find_named(dm, name):
 
 
 def test_mesh_arena_dressing(tmp_path):
-    """--mesh arena adds tree entities, a UV-mapped water quad, and brightens
-    the seed's stock lighting rig."""
+    """--mesh arena adds tree + ruin entities and brightens the seed's stock
+    lighting rig. The water plane is gone outright (Phase 3 flatten,
+    War3-fidelity 2026-07-09) -- the moat it used to render over no longer
+    exists."""
     seed = _seed_path()
     if "seed.vmap.txt" not in seed:
         pytest.skip("real seed required")
@@ -155,11 +158,9 @@ def test_mesh_arena_dressing(tmp_path):
     assert '"fogstart" "string" "3000"' in text
     assert '"2.700000"' not in text  # every gloomy fow value overridden
 
-    # Water quad exists AND carries a non-empty texcoord (UV) stream.
+    # No water plane (Phase 3 flatten): the moat it used to render over is
+    # gone, so aw_water must not be emitted at all.
     import datamodel
     dm = datamodel.load(str(out))
     water = _find_named(dm, "aw_water")
-    assert water is not None, "aw_water mesh missing"
-    streams = list(water["meshData"]["faceVertexData"]["streams"])
-    uv = [s for s in streams if s["semanticName"] == "texcoord"]
-    assert uv and len(list(uv[0]["data"])) > 0, "water quad has no UVs"
+    assert water is None, "aw_water mesh should be gone (Phase 3 flatten)"

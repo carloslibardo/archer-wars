@@ -1,14 +1,16 @@
 // Minimap world-window for archer_wars (format copied from the stock
 // resource/overviews/dota.txt / holdout.txt in pak01). Without this file the
 // minimap renders empty for the whole match (seen live 2026-07-05).
-// scale = world-units-per-pixel on a 1024px texture: 8192 world units across.
-// The window is centered on the arena (rim outer radius 3600), not the full
-// Hammer map extents — icons are exact inside the playable circle, which is
-// the only place a hero can be.
+// scale = world-units-per-pixel on a 1024px texture: 9600 world units across.
+// Raised from the original HALF=4096/scale=8.0 window (2026-07-09 crop-bug
+// fix): the play box edge (4300) and rim outer (4500) both sat past the old
+// 4096 half-extent, so the rim wall rendered off-canvas. HALF=4800 matches
+// ARENA.cameraBound (the same "whole arena stays in frame" margin the
+// in-game camera clamp uses) and mirrors mapgen/gen_minimap.py's window.
 archer_wars
 {
 	material	materials/overviews/archer_wars.vmat
-	pos_x		-4096
-	pos_y		4096
-	scale		8.0
+	pos_x		-4800
+	pos_y		4800
+	scale		9.375
 }

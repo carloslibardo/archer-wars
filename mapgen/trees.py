@@ -8,34 +8,33 @@ CMapEntity nodes (real dota trees: collision, block fog-of-war, destructible).
 Placement is fully deterministic — a spatial hash seeded by a fixed constant,
 no ``random`` module — so mapgen output stays byte-for-byte reproducible.
 
-Exclusions (every constant from arena.json):
+Flattened interior (War3-fidelity 2026-07-09 Phase 3): the moat, ramp lane
+corridors, and field mounts this module used to clear are gone outright —
+``in_lane``/``near_mount`` are now permanent no-ops (kept so
+``_ring_band``/``_box_perimeter_band``/``_corner_clusters`` don't need
+call-site changes; P3-3 may repurpose or delete them). The field forest belt
+(tag 0) keeps its previous numeric bounds verbatim (a former
+moat.outer-derived literal, now hardcoded) — this is a mechanical fix to keep
+the belt from crashing on the missing `moat` key, NOT a density retune
+(that's Phase 3 Task P3-3). The old plateau-edge ring (tag 1) has no flat-map
+equivalent — there is no plateau lip left to hug — so it is removed outright,
+same as P3-1 removed TS terrain concepts with no flat analog.
+
+Exclusions still honored (constants from arena.json):
   - shop keep-out: r < SHOP_CLEAR of the central shop
-  - moat + banks: the belt starts OUTSIDE moat.outer, the plateau ring sits
-    INSIDE moat.inner, so no tree ever lands in the moat ring
-  - ramp lane corridors: a (width/2 + shoulder + rampLaneClearance) arc around
-    each of the `count` evenly-spaced lane centerlines (0, 2pi/n, ...). That
-    half-corridor (≈656u) is ≥ width+shoulder, so gate approaches stay clear
-  - field mounts: the whole footprint of each of the 5 mounts (flat top +
-    graded side, baseRadius + MOUNT_CLEAR) — no trunk on a tilted mount side
   - rim wall + beyond: the belt ends INSIDE rim.inner
 
 Bands seeded:
-  - field forest belt: moat.outer .. rim.inner (the main tree belt)
-  - plateau-edge ring: a sparse ring just inside the plateau lip (high-ground
-    cover), off the gate corridors
+  - field forest belt (tag 0): a fixed radial band between the old moat and
+    the rim (bounds preserved verbatim, see above)
+  - rectangular perimeter belt (tag 2) + corner clusters (tag 3): the main
+    War3 forest-wall dressing, hugging arena["play"]'s box — untouched by
+    this flatten (Phase 3 Task P3-3 is where these get denser)
 """
 import math
 
-from mesh_heights import mount_centers
-
 # Keep-out radius around the central shop (r < 600 of center per the map spec).
 SHOP_CLEAR = 600.0
-
-# Extra margin (units) past a mount's baseRadius kept clear of trees, so no
-# trunk lands on a graded mount side or crowds the climb onto the perch. The
-# whole mount footprint (flat top + walkable slope) is excluded — a tree on the
-# tilted side would float/clip, and one on the narrow top blocks the perch.
-MOUNT_CLEAR = 60.0
 
 # Verified-shipping dota tree models (real pak01 assets):
 #   tree_oak_00 — the engine's default temp-tree model (octarine TempTree) and
@@ -58,37 +57,16 @@ def _hash(a, b):
     return h & 0xFFFFFFFF
 
 
-def _lane_half(arena):
-    """Half-width (in units, measured along the arc) of a cleared ramp lane
-    corridor: the manifest lane half-width plus the hillock lane clearance —
-    ≥ width+shoulder so trees never crowd a gate approach."""
-    r = arena["ramps"]
-    clr = arena.get("hillocks", {}).get("rampLaneClearance", 200)
-    return r["width"] / 2 + r["shoulder"] + clr
-
-
 def near_mount(x, y, arena):
-    """True when (x, y) falls on a field mount's footprint (flat top + graded
-    side) plus MOUNT_CLEAR margin — trees stay off mounts entirely."""
-    m = arena.get("mounts")
-    if not m:
-        return False
-    clr = m["baseRadius"] + MOUNT_CLEAR
-    return any(math.hypot(x - cx, y - cy) < clr for cx, cy in mount_centers(arena))
+    """Field mounts are gone (Phase 3 flatten) — permanent no-op, kept so
+    callers (`_ring_band`/`_box_perimeter_band`/`_corner_clusters`) don't
+    need call-site changes."""
+    return False
 
 
 def in_lane(x, y, arena, r):
-    """True when (x, y) at radius r falls inside any ramp lane corridor."""
-    if r <= 0:
-        return True
-    ang = math.atan2(y, x) % (2 * math.pi)
-    n = arena["ramps"]["count"]
-    seg = 2 * math.pi / n
-    half = _lane_half(arena) / r  # half-width in radians at this radius
-    for i in range(n):
-        d = abs((ang - i * seg + math.pi) % (2 * math.pi) - math.pi)
-        if d <= half:
-            return True
+    """Ramp lane corridors are gone (Phase 3 flatten) — permanent no-op, kept
+    so callers don't need call-site changes."""
     return False
 
 
@@ -246,22 +224,21 @@ def place_trees(arena, seed=1337):
     same tree list out, every run.
     """
     trees = []
-    # Field forest belt between the moat's outer bank and the rim wall. The
-    # ±jitter is bounded so no tree crosses moat.outer or rim.inner.
-    belt_in = arena["moat"]["outer"] + 120.0
+    # Field forest belt — bounds preserved verbatim from the pre-flatten
+    # moat.outer(3000)+120 .. rim.inner(4300)-120 literals (Phase 3 flatten:
+    # the moat is gone, so these are now hardcoded rather than derived from
+    # arena["moat"] — a mechanical fix, NOT a density retune; that's Task
+    # P3-3). The ±jitter is bounded so no tree crosses either edge.
+    belt_in = 3120.0
     belt_out = arena["rim"]["inner"] - 120.0
     trees += _ring_band(
         arena, belt_in, belt_out,
         spacing=260.0, rate=0.72, ring_step=170.0, seed=seed, tag=0,
     )
-    # Plateau-edge grove just inside the lip — high-ground cover. At this small
-    # radius the five 656u lane corridors eat most of the circumference, so use
-    # three dense rings to still land several trees in the narrow clear arcs.
-    plat = arena["plateau"]["radius"]
-    trees += _ring_band(
-        arena, plat - 220.0, plat - 60.0,
-        spacing=200.0, rate=0.8, ring_step=80.0, seed=seed + 7, tag=1,
-    )
+    # NOTE (Phase 3 flatten): the old plateau-edge grove (tag 1, high-ground
+    # cover just inside the plateau lip) is removed outright — there is no
+    # plateau left to hug. No flat-map replacement is substituted here; that
+    # is a Task P3-3 dressing decision, not this flatten.
     # Rectangular perimeter belt hugging the War3 play-box boundary (2026-07-09
     # map-fidelity pass) — dense enough that the boundary reads as a solid
     # forest wall with no visible void beyond the field belt above.
