@@ -11,17 +11,19 @@
 # scripts/vm-smoke-skills.ps1's structure with the tooltip hover sweep and
 # per-cast screenshot loop dropped (see plan Task 4 Step 1).
 #
-# One-time registration on the VM (Interactive principal + session 1 + admin
-# RunLevel, so the datacenter GPU gets a live DX11 display head -- same
-# requirement as the other aw_smoke_* tasks; there is no prior scheduled-task
-# registration script in this repo to mirror, see docs/runbooks/local-mac-sync.md,
-# so this is the copy-pasteable source of truth for aw_qgate specifically):
+# One-time registration on the VM (verified 2026-07-08 against the working
+# aw_smoke_skills task: run-as `carlos`, "Interactive only", script staged
+# OUT of the checkout at C:\aw\ -- the interactive/session-1 logon is what
+# gives the datacenter GPU a live DX11 display head). `vm.sh qgate` copies
+# this file to C:\aw\vm-qgate.ps1 before each run:
 #
-#   schtasks /create /tn aw_qgate /tr "powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\aw\archer-wars\scripts\vm-qgate.ps1" /sc once /st 00:00 /ru builder /rl HIGHEST /it /f
+#   schtasks /create /tn aw_qgate /tr "powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\aw\vm-qgate.ps1" /sc ONCE /st 00:00 /ru carlos /it /f
 #
-# /it registers it to run interactively in the logged-on session; /sc once
-# /st 00:00 gives schtasks a required trigger even though the task is always
-# invoked on demand via `schtasks /run /tn aw_qgate` (scripts/vm.sh qgate).
+# /it = interactive-only logon (no stored password needed; runs in carlos's
+# console session); /sc ONCE /st 00:00 is a dormant trigger -- the task is
+# always invoked on demand via `schtasks /run /tn aw_qgate` (scripts/vm.sh
+# qgate). Do NOT use /ru builder: builder has no console session, so the
+# game gets no display head and the run produces a black recording.
 param(
   [string]$Dota   = "C:\steamcmd\steamapps\common\dota 2 beta",
   [string]$Addon  = "archer_wars",

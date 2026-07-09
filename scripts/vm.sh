@@ -46,10 +46,31 @@ case "${1:-}" in
       sleep 2
     done
 
+    # Sync: the VM has NO `gh` on PATH and its Git Credential Manager can't
+    # prompt over a non-tty SSH session, so the token is minted HERE (Mac,
+    # via the local gh keyring) and passed one-shot into the fetch URL.
+    # `-c credential.helper=` keeps it out of the VM's stored creds; the
+    # `grep -v` scrubs it from any echoed output. Never persisted on the VM.
     echo "syncing $VM to main..."
+    TOKEN="$(gh auth token)"
     ssh "${SSH_OPTS[@]}" builder@localhost \
-      "cd $RVM; git -c credential.helper= fetch https://x-access-token:\$(gh auth token)@github.com/carloslibardo/archer-wars.git main; git reset --hard FETCH_HEAD" \
+      "cd $RVM; git -c credential.helper= fetch \"https://x-access-token:${TOKEN}@github.com/carloslibardo/archer-wars.git\" main; git reset --hard FETCH_HEAD" \
       | grep -v x-access-token
+    unset TOKEN
+
+    # Dota loads COMPILED Lua (game/scripts/vscripts, junctioned into the
+    # addon) -- syncing .ts source is not enough, tstl must regenerate the
+    # Lua on the VM or the gate runs stale code.
+    echo "building lua on VM (tstl)..."
+    ssh "${SSH_OPTS[@]}" builder@localhost \
+      "cd $RVM; \$env:Path += \";\$env:USERPROFILE\\.bun\\bin\"; & node_modules\\.bin\\tstl.exe --project src\\vscripts\\tsconfig.json | Select-Object -Last 3; echo (\"TSTL_EXIT=\" + \$LASTEXITCODE)"
+
+    # The aw_qgate scheduled task runs C:\aw\vm-qgate.ps1 (out-of-checkout,
+    # mirroring the aw_smoke_* tasks), so refresh that copy from the synced
+    # repo. One-time registration (run-as carlos, interactive/session-1 for
+    # the GPU display head) is documented in scripts/vm-qgate.ps1's header.
+    echo "staging vm-qgate.ps1 to C:\\aw\\ ..."
+    ssh "${SSH_OPTS[@]}" builder@localhost "Copy-Item $RVM\\scripts\\vm-qgate.ps1 C:\\aw\\vm-qgate.ps1 -Force"
 
     echo "running aw_qgate scheduled task..."
     ssh "${SSH_OPTS[@]}" builder@localhost "schtasks /run /tn aw_qgate"
