@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MAX_PLAY_RADIUS, clampToArena } from "../../lib/arenaManifest";
+import { ARENA, MAX_PLAY_RADIUS, clampToArena } from "../../lib/arenaManifest";
 
 describe("clampToArena", () => {
     it("leaves in-bounds points untouched", () => {
@@ -19,5 +19,10 @@ describe("clampToArena", () => {
         expect(r.clamped).toBe(true);
         expect(Math.round(r.x)).toBe(MAX_PLAY_RADIUS);
         expect(Math.round(r.y)).toBe(MAX_PLAY_RADIUS);
+    });
+    it("snaps a hero past the box edge back onto the box", () => {
+        const c = clampToArena([ARENA.play.halfWidth + 300, 100]);
+        expect(c.clamped).toBe(true);
+        expect(c.x).toBeCloseTo(ARENA.play.halfWidth);
     });
 });

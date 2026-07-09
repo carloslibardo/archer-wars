@@ -347,7 +347,7 @@ export class GameMode {
             for (let i = 0; i < 24; i++) {
                 if (PlayerResource.IsValidPlayerID(i as PlayerID)) ids.push(i as PlayerID);
             }
-            const b = ARENA.cameraBound;
+            const b = ARENA.cameraBound; // symmetric box; Phase 3 non-square -> split bx/by
             SetCameraBoundsForPlayers(ids, Vector(-b, -b, 0), Vector(b, b, 0));
         }
         this.comeback.start();
