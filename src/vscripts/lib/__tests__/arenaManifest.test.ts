@@ -4,8 +4,9 @@ import { join } from "node:path";
 import { ARENA, distFromCenter, angleOf, isOnRamp, zoneAt, heightAt } from "../arenaManifest";
 import { currentVectorAt, segmentCrossesWater } from "../arenaManifest";
 import { arrowCliffImpact, terrainLaunchAdjust } from "../arenaManifest";
-import { rampEntryPoints, rampTopPoints } from "../arenaManifest";
+import { rampEntryPoints, rampTopPoints, shopPoints } from "../arenaManifest";
 import { MAX_PLAY_RADIUS, clampToArena, boxEdgeInset } from "../arenaManifest";
+import type { Vec2 } from "../arenaManifest";
 
 describe("arena geometry", () => {
   // deep/shallow probes use an off-ramp angle (half-segment offset) since angle 0
@@ -188,6 +189,35 @@ describe("rectangular rim mesh (box wall, not circle — Task 5.5)", () => {
   });
 });
 
+describe("ruin blockers (Phase 2 Task 6 — LoS cover)", () => {
+  it("places a non-empty set of ruins inside the box, clear of spawns/shop/ramps/moat", () => {
+    expect(ARENA.ruins.length).toBeGreaterThan(0);
+    const shops = shopPoints();
+    for (const ruin of ARENA.ruins) {
+      const p: Vec2 = [ruin.x, ruin.y];
+      // fully inside the play box, with room to spare
+      expect(Math.abs(ruin.x) + ruin.radius).toBeLessThan(ARENA.play.halfWidth);
+      expect(Math.abs(ruin.y) + ruin.radius).toBeLessThan(ARENA.play.halfHeight);
+      // outside the moat ring entirely (never floats over water)
+      expect(distFromCenter(p) - ruin.radius).toBeGreaterThan(ARENA.moat.outer);
+      // clear of the ramp lane corridors
+      expect(isOnRamp(p)).toBe(false);
+      // clear of both shop points
+      for (const s of shops) {
+        expect(Math.hypot(p[0] - s[0], p[1] - s[1])).toBeGreaterThan(600 + ruin.radius);
+      }
+      // clear of every spawn point on the ring (10-slot FFA ring, matches spawnPositions.ts)
+      const slots = 10;
+      for (let slot = 0; slot < slots; slot++) {
+        const a = (2 * Math.PI * slot) / slots;
+        const sx = ARENA.spawnRadius * Math.cos(a);
+        const sy = ARENA.spawnRadius * Math.sin(a);
+        expect(Math.hypot(p[0] - sx, p[1] - sy)).toBeGreaterThan(300 + ruin.radius);
+      }
+    }
+  });
+});
+
 describe("arena.json export contract", () => {
   it("ARENA exposes the fields the terrain generator consumes", () => {
     expect(ARENA.plateau.radius).toBeGreaterThan(0);
@@ -251,5 +281,10 @@ describe("arena.json export contract", () => {
   it("arena.json mirrors ARENA.play", () => {
     const j = JSON.parse(readFileSync(join(__dirname, "../../../../mapgen/arena.json"), "utf8"));
     expect(j.play).toEqual({ halfWidth: ARENA.play.halfWidth, halfHeight: ARENA.play.halfHeight });
+  });
+
+  it("arena.json mirrors ARENA.ruins (single coordinate source for props + blockers)", () => {
+    const j = JSON.parse(readFileSync(join(__dirname, "../../../../mapgen/arena.json"), "utf8"));
+    expect(j.ruins).toEqual(ARENA.ruins.map((r) => ({ x: r.x, y: r.y, radius: r.radius })));
   });
 });

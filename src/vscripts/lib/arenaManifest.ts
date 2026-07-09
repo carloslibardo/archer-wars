@@ -1,4 +1,39 @@
 /**
+ * Ruin blocker circles (War3-fidelity 2026-07-09 Phase 2 — ruins as
+ * line-of-sight cover). Deterministic FORMULA placement (no `random` module,
+ * no wall-clock) — one ruin per ramp segment, offset 45° from the ramp
+ * centerline so it sits in the wide gap between a ramp lane (angle =
+ * seg*i, seg = 360/5 = 72°) and the next field mount (angle = seg*i +
+ * mounts.angleOffsetDeg = seg*i + 18°): 45° is ~27° of arc clear of both.
+ * Ring radius 3400 sits comfortably between the moat's outer bank (3000,
+ * +400 margin) and the mounts' ring (3600, -200 margin), so a ruin's
+ * blocker circle (radius 240) never overlaps the moat or a mount footprint.
+ * This is the SINGLE coordinate source: exported into arena.json (via
+ * scripts/export-arena.ts) and read there unchanged by both the compiled-map
+ * prop placement (mapgen/ruins.py) and this module's own gameplay blocker
+ * (ruinBlockImpact below) — props and blockers can never drift apart.
+ */
+const RUIN_RING_RADIUS = 3400;
+const RUIN_COUNT = 5;
+const RUIN_ANGLE_OFFSET_DEG = 45;
+const RUIN_RADIUS = 240;
+
+function computeRuins(): { x: number; y: number; radius: number }[] {
+  const pts: { x: number; y: number; radius: number }[] = [];
+  const seg = (2 * Math.PI) / RUIN_COUNT;
+  const offset = (RUIN_ANGLE_OFFSET_DEG * Math.PI) / 180;
+  for (let i = 0; i < RUIN_COUNT; i++) {
+    const a = seg * i + offset;
+    pts.push({
+      x: RUIN_RING_RADIUS * Math.cos(a),
+      y: RUIN_RING_RADIUS * Math.sin(a),
+      radius: RUIN_RADIUS,
+    });
+  }
+  return pts;
+}
+
+/**
  * Single source of truth for the concentric Archer Wars arena.
  * Pure data + pure geometry — NO game API, unit-tested on Mac.
  * Consumed by (a) the runtime terrain gameplay and (b) mapgen (via arena.json).
@@ -52,6 +87,9 @@ export const ARENA = {
   // Rectangular play boundary (War3-fidelity 2026-07-09). Square at rim.inner
   // for Phase 1 (shape-only). Interior bands (moat/plateau/mounts) unchanged.
   play: { halfWidth: 4300, halfHeight: 4300 },
+  // Ruin blocker circles (Phase 2, War3-fidelity 2026-07-09) — see
+  // computeRuins() above for the placement formula and why it's collision-free.
+  ruins: computeRuins(),
 } as const;
 
 /** Largest circle that fits inside the box — kept for the few consumers that
