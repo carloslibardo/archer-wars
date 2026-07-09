@@ -1,15 +1,21 @@
 import { ARENA } from "../lib/arenaManifest";
 
 /**
- * Stock ruin models — cosmetic mirror of mapgen/ruins.py's RUIN_MODELS (same
- * two paths). Model ASSIGNMENT is NOT required to match python's hash-based
- * pick 1:1 (which model renders is cosmetic, not a gameplay/blocking
- * concern); what must never drift is the ruin CENTER/RADIUS, which both
- * sides read unchanged from ARENA.ruins / arena.json (see arenaManifest.ts).
+ * Stock ruin models — cosmetic mirror of mapgen/ruins.py's RUIN_MODELS.
+ * VERIFIED present in retail pak01_dir.vpk 2026-07-09 (the earlier guessed
+ * paths did not exist and logged ERROR_FILEOPEN). Model ASSIGNMENT is NOT
+ * required to match python's hash-based pick 1:1 (which model renders is
+ * cosmetic, not a gameplay/blocking concern); what must never drift is the
+ * ruin CENTER/RADIUS, which both sides read unchanged from ARENA.ruins /
+ * arena.json (see arenaManifest.ts).
  */
 export const RUIN_MODELS = [
-    "models/props_structures/wall_short_ruins001.vmdl",
-    "models/props_structures/rock_ruins_medium001.vmdl",
+    "models/props_structures/bad_barracks_stones001.vmdl",
+    "models/props_structures/bad_barracks_stones003.vmdl",
+    "models/props_structures/bad_barracks_stones005.vmdl",
+    "models/props_structures/bad_buildingwall002.vmdl",
+    "models/props_structures/bad_buildingwall004.vmdl",
+    "models/props_structures/bad_column001_broken001.vmdl",
 ] as const;
 
 /**

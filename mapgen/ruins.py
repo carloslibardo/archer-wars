@@ -23,15 +23,20 @@ import math
 # constant, same meaning: r < SHOP_CLEAR of a shop point is off-limits).
 SHOP_CLEAR = 600.0
 
-# STOCK Dota 2 structure props (already in the game's default precache, no
-# custom content) — picked for a "ruins/rubble" read rather than trees.py's
-# forest models. TODO(VM verify, mirrors trees.py's "verified-shipping"
-# comment): confirm these exact paths compile with resourcecompiler on the
-# next `scripts/vm-buildmap.ps1` pass; swap to alternates if either is
-# reported missing from precache.
+# STOCK Dota 2 structure props (shipped in game/dota/pak01_dir.vpk — no custom
+# content) — picked for a "ruins/rubble" read rather than trees.py's forest
+# models. VERIFIED present in the retail vpk 2026-07-09 (the earlier guessed
+# paths wall_short_ruins001/rock_ruins_medium001 did NOT exist and logged
+# ERROR_FILEOPEN in the qgate console — these replace them, confirmed via a
+# VPK directory scan of pak01_dir.vpk). Mix of rubble piles, broken walls, and
+# a broken column for organic cover variety.
 RUIN_MODELS = (
-    "models/props_structures/wall_short_ruins001.vmdl",
-    "models/props_structures/rock_ruins_medium001.vmdl",
+    "models/props_structures/bad_barracks_stones001.vmdl",
+    "models/props_structures/bad_barracks_stones003.vmdl",
+    "models/props_structures/bad_barracks_stones005.vmdl",
+    "models/props_structures/bad_buildingwall002.vmdl",
+    "models/props_structures/bad_buildingwall004.vmdl",
+    "models/props_structures/bad_column001_broken001.vmdl",
 )
 
 
