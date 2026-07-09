@@ -17,13 +17,18 @@
 # gives the datacenter GPU a live DX11 display head). `vm.sh qgate` copies
 # this file to C:\aw\vm-qgate.ps1 before each run:
 #
-#   schtasks /create /tn aw_qgate /tr "powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\aw\vm-qgate.ps1" /sc ONCE /st 00:00 /ru carlos /it /f
+#   schtasks /create /tn aw_qgate /tr "powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\aw\vm-qgate.ps1" /sc ONCE /st 00:00 /ru carlos /rl HIGHEST /it /f
 #
 # /it = interactive-only logon (no stored password needed; runs in carlos's
-# console session); /sc ONCE /st 00:00 is a dormant trigger -- the task is
-# always invoked on demand via `schtasks /run /tn aw_qgate` (scripts/vm.sh
-# qgate). Do NOT use /ru builder: builder has no console session, so the
-# game gets no display head and the run produces a black recording.
+# console session); /rl HIGHEST is REQUIRED (matches aw_smoke_skills) -- the
+# script writes its result file to C:\ root and launches dota -tools, both of
+# which need elevation. Registering WITHOUT /rl HIGHEST runs on the limited
+# UAC token: the C:\ writes fail, the game never launches, the task exits 2
+# and produces no result file at all (verified 2026-07-08). /sc ONCE /st
+# 00:00 is a dormant trigger -- the task is always invoked on demand via
+# `schtasks /run /tn aw_qgate` (scripts/vm.sh qgate). Do NOT use /ru builder:
+# builder has no console session, so the game gets no display head and the
+# run produces a black recording.
 param(
   [string]$Dota   = "C:\steamcmd\steamapps\common\dota 2 beta",
   [string]$Addon  = "archer_wars",
