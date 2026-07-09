@@ -97,17 +97,25 @@ const scoutBirdCheck: EffectCheck = {
     tier: "effect",
     snapshot: () => ({}),
     assert: ctx => {
-        const casterPid = ctx.caster.GetPlayerOwnerID();
-        const units = Entities.FindAllByName("npc_archer_scout_bird") as CDOTA_BaseNPC[];
-        for (const u of units) {
-            if (u.IsNull() || !u.IsAlive()) continue;
-            // Match on the owner entity OR the player-owner ID: for the gate's
-            // force-spawned bot casters the freshly-summoned bird's GetOwner()
-            // entity identity can differ from ctx.caster's handle, but the
-            // player-owner ID is stable (same ID-vs-entity-accessor split that
-            // heroResolve.ts documents for bot heroes).
-            if (u.GetOwner() === ctx.caster) return undefined;
-            if (casterPid !== -1 && u.GetPlayerOwnerID() === casterPid) return undefined;
+        // Find via a team-scoped radius scan, NOT Entities.FindAllByName: that
+        // API matches an entity's *targetname*, which is empty for units made
+        // by CreateUnitByName — so it returned nothing every run and the bird
+        // check false-FAILed even when the bird spawned fine. In this FFA map
+        // every hero is its own team, so a FRIENDLY unit near the caster is the
+        // caster's own summon by construction (no separate owner check needed).
+        const found = FindUnitsInRadius(
+            ctx.caster.GetTeamNumber(),
+            ctx.caster.GetAbsOrigin(),
+            undefined,
+            3000,
+            UnitTargetTeam.FRIENDLY,
+            UnitTargetType.BASIC + UnitTargetType.HERO,
+            UnitTargetFlags.NONE,
+            0,
+            false,
+        );
+        for (const u of found) {
+            if (!u.IsNull() && u.IsAlive() && u.GetUnitName() === "npc_archer_scout_bird") return undefined;
         }
         return "no live scout bird owned by caster";
     },

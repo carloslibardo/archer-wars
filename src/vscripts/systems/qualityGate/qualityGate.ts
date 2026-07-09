@@ -210,6 +210,13 @@ const verifyDelayFor = (subject: string): number => VERIFY_DELAY_OVERRIDE[subjec
 // independent grep of [QGATE] lines for the recording's chapter markers.
 const MATCH_POLL_INTERVAL = 2;
 const MATCH_TIMEOUT_SECONDS = 240;
+// Phase C passes once the bot match has produced this many kills — proof the
+// full spawn->fight->kill->score loop works. Deliberately LOW so we finish()
+// (print SUMMARY/done) while the match is still live: driving all the way to a
+// real win transitions the game to DOTA_GAMERULES_STATE_POST_GAME, which
+// FREEZES the script VM's Timers — the poll that would record the verdict then
+// never fires again (gate runs #3/#4 declared a winner but printed no SUMMARY).
+const MATCH_KILL_PROOF = 2;
 // Distance (units) between caster and victim on the isolated verify pad. Far
 // enough that a max-range grapple visibly reels the victim >250u, close enough
 // that every skillshot connects within its verify window.
@@ -239,7 +246,6 @@ export class QualityGate {
     /** kind:"stat" items need a pre-grant snapshot, taken at buy-verify time
      * and consumed one step later by the effect step (see dispatchBuy). */
     private readonly statSnapshots = new Map<string, Snapshot>();
-    private readonly ownedBows = new Set<string>();
 
     constructor(
         private readonly roster: PlayerID[],
@@ -572,38 +578,59 @@ export class QualityGate {
         return check.kind === "counter" ? Math.max(1, Math.floor(raw)) + 3 : attemptCapForProcChance(raw);
     }
 
-    /** Removes the item after grading UNLESS it's one of the 3 elemental
-     * bows, which stay in inventory for the merge step. */
+    /** Removes the item after grading. Elemental bows are removed too (they
+     * used to be kept for the merge step) so no two coexist during the per-bow
+     * proc tests — otherwise the 3rd bow bought would auto-fuse via
+     * shopPurchase.tryMergeElementalBow BEFORE its own proc test, and the fused
+     * bow's random-element roll can't reliably prove that specific bow's arrow
+     * (e.g. Raiju's lightning). The merge step re-buys all 3 fresh. */
     private afterEffectCleanup(step: RunStep, hero: CDOTA_BaseNPC_Hero): void {
-        if ((ELEMENTAL_BOW_COMPONENTS as readonly string[]).includes(step.subject)) {
-            this.ownedBows.add(step.subject);
-            return;
-        }
         const item = hero.FindItemInInventory(step.subject);
         if (item && !item.IsNull()) hero.RemoveItem(item);
     }
 
+    /**
+     * Re-buys all 3 component bows fresh through the real shop path (they were
+     * removed after their individual proc tests). Teleport to the shop, top up
+     * gold, then buy in the verify closure — the VERIFY_DELAY wait clears
+     * ShopZone's 0.25s isPlayerInside poll (same reason dispatchBuy defers its
+     * buy to verify). The 3rd purchase auto-fuses via tryMergeElementalBow.
+     */
     private dispatchMerge(step: RunStep): number {
         const hero = heroForPlayer(this.itemCarrier);
-        if (!hero || hero.IsNull()) return this.requeue(step, "hero missing for merge check");
-
-        const missing = ELEMENTAL_BOW_COMPONENTS.filter(name => !this.ownedBows.has(name));
-        if (missing.length > 0) {
-            this.recordFail(step, `merge check skipped — missing bow(s): ${missing.join(", ")}`);
-            return CAST_GAP;
+        if (!hero || hero.IsNull() || !hero.IsAlive()) {
+            const live = this.firstAliveOf(this.roster);
+            if (live !== undefined) this.itemCarrier = live;
         }
+        const carrier = heroForPlayer(this.itemCarrier);
+        if (!carrier || carrier.IsNull()) return this.requeue(step, "hero missing for merge check");
+
+        const origin = shopPoints()[0];
+        FindClearSpaceForUnit(carrier, GetGroundPosition(Vector(origin[0], origin[1], 0), carrier), true);
+        let total = 0;
+        for (const name of ELEMENTAL_BOW_COMPONENTS) {
+            total += SHOP_ITEMS.find(i => i.internalName === name)?.cost ?? 0;
+        }
+        PlayerResource.SetGold(this.itemCarrier, total, true);
+
+        this.pending = { verify: () => this.verifyMerge(step, carrier) };
+        return VERIFY_DELAY;
+    }
+
+    private verifyMerge(step: RunStep, hero: CDOTA_BaseNPC_Hero): void {
+        for (const name of ELEMENTAL_BOW_COMPONENTS) {
+            if (!hero.FindItemInInventory(name)) this.shopPurchase.onBuyRequest(this.itemCarrier, name);
+        }
+        // The 3rd buy triggers shopPurchase.tryMergeElementalBow -> fused item.
         const ctx: CheckCtx = { caster: hero, victim: undefined, itemOrAbility: undefined };
         const reason = ELEMENTAL_BOW_MERGE_CHECK.check.assert(ctx, {});
         if (reason === undefined) this.recordPass(step, "elemental bow fused");
         else this.recordFail(step, reason);
 
-        for (const name of ELEMENTAL_BOW_COMPONENTS) {
+        for (const name of [...ELEMENTAL_BOW_COMPONENTS, ELEMENTAL_BOW_ITEM]) {
             const leftover = hero.FindItemInInventory(name);
             if (leftover && !leftover.IsNull()) hero.RemoveItem(leftover);
         }
-        const fused = hero.FindItemInInventory(ELEMENTAL_BOW_ITEM);
-        if (fused && !fused.IsNull()) hero.RemoveItem(fused);
-        return CAST_GAP;
     }
 
     // -- Phase C: match ---------------------------------------------------------
@@ -622,34 +649,26 @@ export class QualityGate {
         for (const playerId of this.roster) engine.addBot(playerId);
         engine.start();
 
-        // Finish on the state-change EVENT, not a polling timer: a match win
-        // drives the engine to DOTA_GAMERULES_STATE_POST_GAME, and entering
-        // POST_GAME freezes the script VM's Timers — so a poll scheduled for
-        // "2s from now" never fires again and SUMMARY/done never prints (exactly
-        // what stranded gate run #3: winner declared 02:49:52, no verdict). The
-        // game-event listener fires synchronously ON the transition, while the
-        // VM is still live, so finish() runs in time.
-        ListenToGameEvent(
-            "game_rules_state_change",
-            () => {
-                if (GameRules.State_Get() === GameState.POST_GAME) {
-                    this.recordPass(step, "match reached POST_GAME");
-                    this.finish();
-                }
-            },
-            undefined,
-        );
-        // Backup poll for the case the match never reaches a win (e.g. all bots
-        // wedged) — a normal, non-frozen VM path, so a timer is fine here.
+        // Poll for accumulated kills — finish as soon as the match has clearly
+        // produced combat (MATCH_KILL_PROOF kills), which happens well before
+        // the winning kill, so we print SUMMARY/done while the VM is still live
+        // (never reaching the POST_GAME freeze). POST_GAME is still accepted as
+        // a pass signal in case a win somehow lands between polls.
         const deadline = GameRules.GetGameTime() + MATCH_TIMEOUT_SECONDS;
         const poll = (): number | undefined => {
             if (this.finished) return undefined;
+            let kills = 0;
+            for (const playerId of this.roster) kills += PlayerResource.GetKills(playerId);
+            if (kills >= MATCH_KILL_PROOF) {
+                this.recordPass(step, `match live: ${kills} kills`);
+                return this.finish();
+            }
             if (GameRules.State_Get() === GameState.POST_GAME) {
                 this.recordPass(step, "match reached POST_GAME");
                 return this.finish();
             }
             if (GameRules.GetGameTime() >= deadline) {
-                this.recordFail(step, `match timeout after ${MATCH_TIMEOUT_SECONDS}s`);
+                this.recordFail(step, `match timeout after ${MATCH_TIMEOUT_SECONDS}s (kills=${kills})`);
                 return this.finish();
             }
             return MATCH_POLL_INTERVAL;

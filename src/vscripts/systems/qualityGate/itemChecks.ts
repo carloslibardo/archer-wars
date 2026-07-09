@@ -66,14 +66,23 @@ const wardCheck: EffectCheck = {
     tier: "effect",
     snapshot: () => ({}),
     assert: ctx => {
-        const casterPid = ctx.caster.GetPlayerOwnerID();
-        const units = Entities.FindAllByName("npc_archer_ward") as CDOTA_BaseNPC[];
-        for (const u of units) {
-            if (u.IsNull() || !u.IsAlive()) continue;
-            // Owner entity OR player-owner ID — see scoutBirdCheck in
-            // effectChecks.ts for why the ID fallback is needed for bot casters.
-            if (u.GetOwner() === ctx.caster) return undefined;
-            if (casterPid !== -1 && u.GetPlayerOwnerID() === casterPid) return undefined;
+        // Team-scoped radius scan, NOT Entities.FindAllByName — see scoutBirdCheck
+        // in effectChecks.ts: FindAllByName matches targetname (empty for
+        // CreateUnitByName summons) and found nothing. FFA teams => a FRIENDLY
+        // unit near the caster is the caster's own ward.
+        const found = FindUnitsInRadius(
+            ctx.caster.GetTeamNumber(),
+            ctx.caster.GetAbsOrigin(),
+            undefined,
+            3000,
+            UnitTargetTeam.FRIENDLY,
+            UnitTargetType.BASIC + UnitTargetType.HERO,
+            UnitTargetFlags.NONE,
+            0,
+            false,
+        );
+        for (const u of found) {
+            if (!u.IsNull() && u.IsAlive() && u.GetUnitName() === "npc_archer_ward") return undefined;
         }
         return "no live ward owned by caster";
     },
@@ -297,7 +306,14 @@ const manaSiphonCheck: EffectCheck = {
 // ---------------------------------------------------------------------------
 const astralCompassCheck: EffectCheck = {
     tier: "effect",
-    snapshot: ctx => ({ casterMana: ctx.caster.GetMana() }),
+    // Drop the caster to half mana FIRST: the orchestrator tops mana to full
+    // before each proc attempt (so the arrow can be cast), which would leave no
+    // headroom for the star's mana-restore to visibly RISE. Half mana keeps
+    // enough to fire arrows while leaving room to observe the restore.
+    snapshot: ctx => {
+        ctx.caster.SetMana(Math.floor(ctx.caster.GetMaxMana() * 0.5));
+        return { casterMana: ctx.caster.GetMana() };
+    },
     assert: (ctx, snap) => {
         if (snap.casterMana === undefined) return "no caster mana snapshot";
         return ctx.caster.GetMana() > snap.casterMana ? undefined : "no star triggered (caster mana did not rise)";

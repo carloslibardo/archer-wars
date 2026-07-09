@@ -60,6 +60,11 @@ export class archer_holy_arrow extends BaseAbility {
                     ability: this,
                 });
             }
+            // TEMP qgate instrumentation (remove once holy_arrow gate FAIL is
+            // root-caused): how many enemies the impact actually hit + where.
+            print(
+                `[DBG-HOLY] impact at ${Math.floor(point.x)},${Math.floor(point.y)} enemies=${enemies.length} dmg=${damage}`,
+            );
             ParticleManager.DestroyParticle(fx, false);
             ParticleManager.ReleaseParticleIndex(fx);
         });
