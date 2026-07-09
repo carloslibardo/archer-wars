@@ -152,6 +152,39 @@ describe("ruin blockers (Phase 2 Task 6 — LoS cover)", () => {
   });
 });
 
+describe("denser ruin field (Phase 3 Task P3-3 — more cover on the flat map)", () => {
+  it("ships 9-12 ruins (up from the pre-flatten 5), spread across the field", () => {
+    expect(ARENA.ruins.length).toBeGreaterThanOrEqual(9);
+    expect(ARENA.ruins.length).toBeLessThanOrEqual(12);
+  });
+
+  it("leaves a clear zone around dead-center for the opening clash", () => {
+    for (const ruin of ARENA.ruins) {
+      const d = Math.hypot(ruin.x, ruin.y);
+      expect(d - ruin.radius).toBeGreaterThan(1200);
+    }
+  });
+
+  it("keeps every ruin pair spread out — no overlapping or clustered blocker circles", () => {
+    const ruins = ARENA.ruins;
+    for (let i = 0; i < ruins.length; i++) {
+      for (let j = i + 1; j < ruins.length; j++) {
+        const d = Math.hypot(ruins[i].x - ruins[j].x, ruins[i].y - ruins[j].y);
+        expect(d).toBeGreaterThan(ruins[i].radius + ruins[j].radius + 300);
+      }
+    }
+  });
+
+  it("varies ruin radius deterministically within the 200-280 band (visual variety, not uniform)", () => {
+    const radii = new Set(ARENA.ruins.map((r) => r.radius));
+    for (const r of ARENA.ruins) {
+      expect(r.radius).toBeGreaterThanOrEqual(200);
+      expect(r.radius).toBeLessThanOrEqual(280);
+    }
+    expect(radii.size).toBeGreaterThan(1);
+  });
+});
+
 describe("arrows blocked by ruin cover (Phase 2 Task 8)", () => {
   it("stops an arrow at the near edge of a ruin in its path", () => {
     const ruin = ARENA.ruins[0];

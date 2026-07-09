@@ -28,6 +28,15 @@ def test_one_entry_per_arena_ruin():
     assert len(ruins) > 0
 
 
+def test_ruin_count_is_in_the_denser_p3_3_range():
+    # Task P3-3 (Carlos: "more ruins" -- roughly 9-12, up from the pre-flatten
+    # 5). The formula lives in arenaManifest.ts/computeRuins; this is the
+    # contract-level guard on the python side, reading straight from
+    # arena.json (the single coordinate source).
+    ruins = place_ruins(ARENA)
+    assert 9 <= len(ruins) <= 12
+
+
 def test_coordinates_match_arena_json_exactly():
     # Single coordinate source: place_ruins must not re-derive x/y/radius —
     # it reads them straight from arena.json.

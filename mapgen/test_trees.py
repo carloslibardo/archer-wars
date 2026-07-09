@@ -71,6 +71,54 @@ def test_perimeter_belt_hugs_the_box():
     assert all(abs(t["x"]) <= hw and abs(t["y"]) <= hh for t in trees)
 
 
+def test_perimeter_belt_is_denser_than_the_pre_p3_3_single_row():
+    # Task P3-3 (Carlos: "denser tree wall" — the pre-flatten perimeter belt
+    # was a single 220u-spaced row and read as scattered dots with gaps, not
+    # a solid War3 wall). The old single-row belt placed 144 tag-2 trees on
+    # this exact arena.json; require a solid multiple of that.
+    trees = place_trees(ARENA)
+    perimeter = [t for t in trees if t["tag"] == 2]
+    assert len(perimeter) > 300, (
+        f"perimeter belt only has {len(perimeter)} trees -- too sparse to "
+        "read as a solid wall"
+    )
+
+
+def test_perimeter_belt_has_multiple_rows():
+    # A solid wall needs depth, not just a single line hugging the edge --
+    # assert trees exist at more than one distinct distance-from-wall band.
+    hw, hh = ARENA["play"]["halfWidth"], ARENA["play"]["halfHeight"]
+    trees = [t for t in place_trees(ARENA) if t["tag"] == 2]
+    # depth into the box from whichever wall is nearer (only meaningful for
+    # trees that actually hug an edge, i.e. within 700u of it)
+    depths = [
+        min(hw - abs(t["x"]), hh - abs(t["y"]))
+        for t in trees
+        if min(hw - abs(t["x"]), hh - abs(t["y"])) < 700
+    ]
+    assert any(d < 220 for d in depths), "no shallow row (near the wall)"
+    assert any(d > 350 for d in depths), "no deep row (multiple rows expected)"
+
+
+def test_corner_clusters_are_denser_than_the_pre_p3_3_baseline():
+    # The old corner clusters placed 19 tag-3 trees total across all 4
+    # corners on this exact arena.json; require a solid multiple of that so
+    # the corners read as filled, not dotted.
+    trees = place_trees(ARENA)
+    corners = [t for t in trees if t["tag"] == 3]
+    assert len(corners) > 50, f"corner clusters only have {len(corners)} trees"
+
+
+def test_center_of_the_arena_stays_clear_for_combat():
+    # Carlos: "Keep the CENTER of the arena clear for combat (open
+    # clearing) -- only the perimeter should be dense." No tree of any tag
+    # may sit inside a generous open-ground radius around dead-center.
+    trees = place_trees(ARENA)
+    assert all(_r(t) >= 1200 for t in trees), (
+        "a tree was placed inside the center clearing (r < 1200)"
+    )
+
+
 def test_perimeter_belt_tag_present():
     tags = {t["tag"] for t in place_trees(ARENA)}
     assert 2 in tags, "rectangular perimeter belt empty"

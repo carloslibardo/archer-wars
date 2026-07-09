@@ -12,13 +12,22 @@ Flattened interior (War3-fidelity 2026-07-09 Phase 3): the moat, ramp lane
 corridors, and field mounts this module used to clear are gone outright —
 ``in_lane``/``near_mount`` are now permanent no-ops (kept so
 ``_ring_band``/``_box_perimeter_band``/``_corner_clusters`` don't need
-call-site changes; P3-3 may repurpose or delete them). The field forest belt
-(tag 0) keeps its previous numeric bounds verbatim (a former
-moat.outer-derived literal, now hardcoded) — this is a mechanical fix to keep
-the belt from crashing on the missing `moat` key, NOT a density retune
-(that's Phase 3 Task P3-3). The old plateau-edge ring (tag 1) has no flat-map
+call-site changes). The field forest belt (tag 0) keeps its previous numeric
+bounds verbatim (a former moat.outer-derived literal, now hardcoded) — this
+was a mechanical fix to keep the belt from crashing on the missing `moat`
+key, NOT a density retune. The old plateau-edge ring (tag 1) has no flat-map
 equivalent — there is no plateau lip left to hug — so it is removed outright,
 same as P3-1 removed TS terrain concepts with no flat analog.
+
+Densified perimeter (Phase 3 Task P3-3, Carlos: "denser tree wall... should
+read as a SOLID, unbroken War3 wall, not scattered dots with gaps"): the
+rectangular perimeter belt (tag 2) now stacks 3 rows at increasing insets
+(150/320/490u, each 160u-spaced — up from a single 220u-spaced row) and the
+corner clusters (tag 3) use a tighter 100u grid at a 0.75 keep-rate (up from
+90u/0.55) at the same 490u inset as the deepest perimeter row, so there is no
+treeless notch between the two. The field forest belt (tag 0) and its radial
+bounds are untouched — only the box-hugging bands got denser, per Carlos's
+"keep the center clear" instruction.
 
 Exclusions still honored (constants from arena.json):
   - shop keep-out: r < SHOP_CLEAR of the central shop
@@ -28,8 +37,8 @@ Bands seeded:
   - field forest belt (tag 0): a fixed radial band between the old moat and
     the rim (bounds preserved verbatim, see above)
   - rectangular perimeter belt (tag 2) + corner clusters (tag 3): the main
-    War3 forest-wall dressing, hugging arena["play"]'s box — untouched by
-    this flatten (Phase 3 Task P3-3 is where these get denser)
+    War3 forest-wall dressing, hugging arena["play"]'s box — densified by
+    Task P3-3 (see above); the interior field stays open for combat.
 """
 import math
 
@@ -168,7 +177,7 @@ def _box_perimeter_band(arena, inset, spacing, seed, tag):
     return out
 
 
-def _corner_clusters(arena, inset, spacing, seed, tag):
+def _corner_clusters(arena, inset, spacing, seed, tag, rate=0.55):
     """Fill the 4 true-corner squares ``_box_perimeter_band`` leaves bare.
 
     Each edge band walks a single axis at the fixed ``inset`` offset from
@@ -179,7 +188,9 @@ def _corner_clusters(arena, inset, spacing, seed, tag):
     Scatter a small deterministic grid inside each corner square, seeded the
     same way as ``_ring_band``/``_edge_slots``, so the rectangular forest
     wall reads as a closed perimeter, corners included (Finding 2, Phase 1
-    Task 5.5).
+    Task 5.5). ``rate`` is the per-slot keep probability (higher = denser
+    thicket; Task P3-3 raises the default caller's rate above the original
+    0.55 so the corners read as filled, not dotted).
     """
     play = arena.get("play")
     if not play:
@@ -192,7 +203,7 @@ def _corner_clusters(arena, inset, spacing, seed, tag):
         for i in range(n):
             for j in range(n):
                 h = _hash(seed * 2654435761 ^ (tag * 40503), ci * 131071 + i * 977 + j)
-                if (h & 0xFFFF) / 0xFFFF >= 0.55:
+                if (h & 0xFFFF) / 0xFFFF >= rate:
                     continue
                 bx = ex + (hw - ex) * (i + 0.5) / n
                 by = ey + (hh - ey) * (j + 0.5) / n
@@ -240,15 +251,26 @@ def place_trees(arena, seed=1337):
     # plateau left to hug. No flat-map replacement is substituted here; that
     # is a Task P3-3 dressing decision, not this flatten.
     # Rectangular perimeter belt hugging the War3 play-box boundary (2026-07-09
-    # map-fidelity pass) — dense enough that the boundary reads as a solid
-    # forest wall with no visible void beyond the field belt above.
-    trees += _box_perimeter_band(
-        arena, inset=250.0, spacing=220.0, seed=seed + 13, tag=2,
-    )
-    # Corner clusters (Finding 2, Phase 1 Task 5.5) — same inset as the edge
-    # belt above, so the dense cluster grid picks up exactly where the edge
-    # slots' single-axis walk leaves off, closing the 4 true-corner gaps.
+    # map-fidelity pass; densified Phase 3 Task P3-3 — Carlos: "denser tree
+    # wall... should read as a SOLID, unbroken War3 wall, not scattered dots
+    # with gaps"). The pre-P3-3 belt was a single 220u-spaced row at inset
+    # 250 (144 trees on this arena.json) — a thin line with visible gaps.
+    # Stack 4 rows at increasing insets, each tighter-spaced (150u vs the old
+    # 220u), so the wall has real depth: a shallow row right at the boundary
+    # plus 3 rows behind it, staggered by seed so they don't line up into
+    # visible lanes.
+    PERIMETER_ROW_INSETS = (150.0, 320.0, 490.0)
+    for row_i, inset in enumerate(PERIMETER_ROW_INSETS):
+        trees += _box_perimeter_band(
+            arena, inset=inset, spacing=160.0, seed=seed + 13 + row_i, tag=2,
+        )
+    # Corner clusters (Finding 2, Phase 1 Task 5.5) — widened to the deepest
+    # perimeter row's inset above (so the corner grid picks up exactly where
+    # the deepest edge row's single-axis walk leaves off, closing the 4
+    # true-corner gaps with no thin spot) and densified (tighter 100u spacing,
+    # higher 0.75 keep-rate vs the old 90u/0.55) to match the denser edge rows.
     trees += _corner_clusters(
-        arena, inset=250.0, spacing=90.0, seed=seed + 19, tag=3,
+        arena, inset=PERIMETER_ROW_INSETS[-1], spacing=100.0, seed=seed + 19, tag=3,
+        rate=0.75,
     )
     return trees

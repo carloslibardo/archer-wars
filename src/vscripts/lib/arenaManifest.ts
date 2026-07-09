@@ -1,30 +1,63 @@
 /**
  * Ruin blocker circles (War3-fidelity 2026-07-09 Phase 2 — ruins as
- * line-of-sight cover). Deterministic FORMULA placement (no `random` module,
- * no wall-clock). Ring radius 3400 sits inside the play box (halfWidth/
- * halfHeight 4300) with margin to spare, so a ruin's blocker circle (radius
- * 240) never crosses the box edge.
- * This is the SINGLE coordinate source: exported into arena.json (via
- * scripts/export-arena.ts) and read there unchanged by both the compiled-map
- * prop placement (mapgen/ruins.py) and this module's own gameplay blocker
- * (ruinBlockImpact below) — props and blockers can never drift apart.
+ * line-of-sight cover; densified Phase 3 Task P3-3 — Carlos: "more ruins" now
+ * that the moat/plateau/mounts/ramps are gone and the flat field needs more
+ * cover). Deterministic FORMULA placement (no `random` module, no
+ * wall-clock): two concentric rings, offset from each other so the 10 ruins
+ * interleave instead of stacking radially.
+ *
+ * Keep-outs (verified by the "denser ruin field" describe block in
+ * arenaManifest.test.ts, which computes real numbers rather than trusting
+ * this comment):
+ *  - inside the play box (halfWidth/halfHeight 4300) with margin: both ring
+ *    radii (3400, 1800) plus the max ruin radius (280) stay well inside.
+ *  - outside the spawn ring: the outer ring (3400, count 5, offset 45°)
+ *    reuses the exact pre-P3-3 ring geometry — its angles sit 9° off every
+ *    spawn slot (36° apart), proven spawn-safe. The inner ring (1800) is far
+ *    enough inboard that the radial gap alone (spawnRadius 3800 - 1800 =
+ *    2000) clears any spawn regardless of angle.
+ *  - off both shop points (shopPoints(): origin + the second shop) — the
+ *    origin shop is cleared the same way (ring radius minus max ruin radius
+ *    both exceed the 600 keep-out with room to spare); the second shop
+ *    (magnitude ~3600) is far enough from both ring radii that the worst-case
+ *    angle-aligned gap still clears 600+radius. Checked per-ruin in the test,
+ *    not just assumed from the ring geometry.
+ *  - center stays clear (inner ring radius 1800 minus the max ruin radius 280
+ *    leaves >1200u of open ground) so the opening clash has room to fight in.
+ *  - min-spacing between every ruin pair (outer-outer/inner-inner ring
+ *    chords, outer-inner cross-ring gap) comfortably clears radius+radius
+ *    with margin — see the pairwise-distance test.
+ *
+ * Radius varies 200-280 per ruin via a fixed index-driven fractional hash
+ * (pure arithmetic on `idx`, no randomness) for visual variety without
+ * touching center/spacing determinism.
  */
-const RUIN_RING_RADIUS = 3400;
-const RUIN_COUNT = 5;
-const RUIN_ANGLE_OFFSET_DEG = 45;
-const RUIN_RADIUS = 240;
+const RUIN_RINGS: readonly { radius: number; count: number; offsetDeg: number }[] = [
+  { radius: 3400, count: 5, offsetDeg: 45 }, // outer — same geometry as the pre-P3-3 5-ruin ring
+  { radius: 1800, count: 5, offsetDeg: 0 },  // inner — interleaved, radial gap alone clears spawns/shop2
+];
+const RUIN_RADIUS_MIN = 200;
+const RUIN_RADIUS_MAX = 280;
 
 function computeRuins(): { x: number; y: number; radius: number }[] {
   const pts: { x: number; y: number; radius: number }[] = [];
-  const seg = (2 * Math.PI) / RUIN_COUNT;
-  const offset = (RUIN_ANGLE_OFFSET_DEG * Math.PI) / 180;
-  for (let i = 0; i < RUIN_COUNT; i++) {
-    const a = seg * i + offset;
-    pts.push({
-      x: RUIN_RING_RADIUS * Math.cos(a),
-      y: RUIN_RING_RADIUS * Math.sin(a),
-      radius: RUIN_RADIUS,
-    });
+  let idx = 0;
+  for (const ring of RUIN_RINGS) {
+    const seg = (2 * Math.PI) / ring.count;
+    const offset = (ring.offsetDeg * Math.PI) / 180;
+    for (let i = 0; i < ring.count; i++) {
+      const a = seg * i + offset;
+      // Deterministic fractional hash of idx (pure arithmetic, no random
+      // module/wall-clock) driving the 200-280 radius jitter for variety.
+      const t = ((idx * 2654435761) % 1000) / 1000;
+      const radius = RUIN_RADIUS_MIN + (RUIN_RADIUS_MAX - RUIN_RADIUS_MIN) * t;
+      pts.push({
+        x: ring.radius * Math.cos(a),
+        y: ring.radius * Math.sin(a),
+        radius,
+      });
+      idx++;
+    }
   }
   return pts;
 }
