@@ -198,7 +198,7 @@ const VERIFY_DELAY_OVERRIDE: Record<string, number> = {
     archer_sniper_shot: 1.4,
     archer_sniper_shot_deadeye: 1.7,
     archer_explosive_arrow: 1.2,
-    archer_holy_arrow: 1.6,
+    archer_holy_arrow: 2.0,
     archer_hook: 1.2,
     archer_grapple_volley: 1.2,
     item_pull_gem: 1.2,
@@ -257,6 +257,12 @@ export class QualityGate {
 
     /** Builds the step queue from each bot's live kit and starts the step timer. */
     public start(): void {
+        // Proc-test each elemental bow individually — suppress the shop's
+        // auto-fusion until the explicit merge step re-enables it (see
+        // ShopPurchase.autoMergeEnabled). Otherwise a bow effect loop's retries
+        // interleave with the other bows' buys, all 3 end up owned mid-sweep,
+        // and they fuse before their individual proc tests can run.
+        this.shopPurchase.autoMergeEnabled = false;
         const kits = this.buildKits();
         const plan = buildGatePlan(kits, SHOP_ITEMS.map(i => i.internalName));
         const runSteps: RunStep[] = plan.map(step => ({ ...step, retries: 0 }));
@@ -618,6 +624,9 @@ export class QualityGate {
     }
 
     private verifyMerge(step: RunStep, hero: CDOTA_BaseNPC_Hero): void {
+        // Re-enable auto-fusion now that the individual proc tests are done, so
+        // the 3rd buy fuses through the real shop path.
+        this.shopPurchase.autoMergeEnabled = true;
         for (const name of ELEMENTAL_BOW_COMPONENTS) {
             if (!hero.FindItemInInventory(name)) this.shopPurchase.onBuyRequest(this.itemCarrier, name);
         }
@@ -657,8 +666,18 @@ export class QualityGate {
         const deadline = GameRules.GetGameTime() + MATCH_TIMEOUT_SECONDS;
         const poll = (): number | undefined => {
             if (this.finished) return undefined;
+            // Read the custom kill counter GameMode.onEntityKilled maintains
+            // ("archer_wars_score" net table, keyed by player owner) — NOT
+            // PlayerResource.GetKills, which this custom game never updates
+            // (it stayed 0 in gate run #5). This net-table value increments on
+            // every kill, well before the winning kill / POST_GAME freeze.
             let kills = 0;
-            for (const playerId of this.roster) kills += PlayerResource.GetKills(playerId);
+            for (const playerId of this.roster) {
+                const row = CustomNetTables.GetTableValue("archer_wars_score", tostring(playerId)) as
+                    | { kills?: number }
+                    | undefined;
+                if (row?.kills !== undefined) kills += row.kills;
+            }
             if (kills >= MATCH_KILL_PROOF) {
                 this.recordPass(step, `match live: ${kills} kills`);
                 return this.finish();

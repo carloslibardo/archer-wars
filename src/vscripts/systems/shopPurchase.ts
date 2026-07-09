@@ -31,6 +31,16 @@ import { ShopZone } from "./shopZone";
  * hero and finally a HeroList scan, matching the rest of the codebase.
  */
 export class ShopPurchase {
+    /**
+     * Always true in normal play. The publish quality gate flips it false while
+     * it proc-tests each elemental bow individually — otherwise a mid-retry
+     * interleave of the bow effect loops leaves all 3 bows owned at once and
+     * this auto-fuses them BEFORE their individual tests run (consuming the
+     * component the next effect step expects). The gate re-enables it for its
+     * explicit merge step. See systems/qualityGate/qualityGate.ts.
+     */
+    public autoMergeEnabled = true;
+
     constructor(private readonly shopZone: ShopZone) {
         CustomGameEventManager.RegisterListener("archer_wars_shop_buy_request", (_userId, event) =>
             this.onBuyRequest(event.PlayerID, event.itemName),
@@ -64,7 +74,7 @@ export class ShopPurchase {
         // (GameMode FFA_TEAMS), so a team-scoped message reaches only the buyer.
         GameRules.SendCustomMessage(purchaseConfirmationMessage(item.displayName), hero.GetTeamNumber(), 0);
 
-        this.tryMergeElementalBow(hero);
+        if (this.autoMergeEnabled) this.tryMergeElementalBow(hero);
     }
 
     /**
