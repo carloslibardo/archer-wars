@@ -3,6 +3,7 @@ import { ARENA, distFromCenter, angleOf, isOnRamp, zoneAt, heightAt } from "../a
 import { currentVectorAt, segmentCrossesWater } from "../arenaManifest";
 import { arrowCliffImpact, terrainLaunchAdjust } from "../arenaManifest";
 import { rampEntryPoints, rampTopPoints } from "../arenaManifest";
+import { MAX_PLAY_RADIUS, clampToArena } from "../arenaManifest";
 
 describe("arena geometry", () => {
   // deep/shallow probes use an off-ramp angle (half-segment offset) since angle 0
@@ -130,6 +131,28 @@ describe("arrow vs terrain", () => {
     // a dry same-elevation shot is untouched
     const dry = terrainLaunchAdjust({ origin: [0, 0], dir: [1, 0], range: 500, speed: 1000 });
     expect(dry).toEqual({ speed: 1000, distance: 500 });
+  });
+});
+
+describe("rectangular play boundary", () => {
+  it("clamps X and Y independently to the box", () => {
+    const r = clampToArena([9999, 0]);
+    expect(r.clamped).toBe(true);
+    expect(r.x).toBeCloseTo(ARENA.play.halfWidth + ARENA.center[0]);
+    expect(r.y).toBeCloseTo(0);
+  });
+  it("leaves a point inside the box untouched", () => {
+    const inside = clampToArena([ARENA.play.halfWidth - 10, ARENA.play.halfHeight - 10]);
+    expect(inside.clamped).toBe(false);
+  });
+  it("clamps a corner-exceeding point on both axes", () => {
+    const r = clampToArena([ARENA.play.halfWidth + 500, -(ARENA.play.halfHeight + 500)]);
+    expect(r.x).toBeCloseTo(ARENA.play.halfWidth);
+    expect(r.y).toBeCloseTo(-ARENA.play.halfHeight);
+  });
+  it("keeps the whole spawn ring inside the play box", () => {
+    // inscribed circle must fit with a margin so heroes don't spawn on the wall
+    expect(ARENA.spawnRadius).toBeLessThanOrEqual(MAX_PLAY_RADIUS - 200);
   });
 });
 

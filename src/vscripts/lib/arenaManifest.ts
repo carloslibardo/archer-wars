@@ -49,23 +49,24 @@ export const ARENA = {
   river: { flow: "cw" as const, currentSpeed: 110 },
   slow: { shallowPct: 30 },
   projectile: { waterSpeedPct: 60 },
+  // Rectangular play boundary (War3-fidelity 2026-07-09). Square at rim.inner
+  // for Phase 1 (shape-only). Interior bands (moat/plateau/mounts) unchanged.
+  play: { halfWidth: 4300, halfHeight: 4300 },
 } as const;
 
-/** Hard movement leash radius: the field edge, just inside the rim wall.
- * Players walking past this camp the void (2026-07-08 playtest glitch). */
-export const MAX_PLAY_RADIUS = ARENA.rim.inner;
+/** Largest circle that fits inside the box — kept for the few consumers that
+ * still take a scalar radius (e.g. the inscribed spawn ring). */
+export const MAX_PLAY_RADIUS = Math.min(ARENA.play.halfWidth, ARENA.play.halfHeight);
 
-/** Pure clamp: if `p` is beyond MAX_PLAY_RADIUS, returns the nearest point on
- * the boundary circle; else returns `p` unchanged. `clamped` flags whether it moved. */
+/** Pure clamp: clamps `p` to the axis-aligned play box; `clamped` flags a move. */
 export function clampToArena(p: Vec2): { x: number; y: number; clamped: boolean } {
-  const r = distFromCenter(p);
-  if (r <= MAX_PLAY_RADIUS || r === 0) return { x: p[0], y: p[1], clamped: false };
-  const scale = MAX_PLAY_RADIUS / r;
-  return {
-    x: ARENA.center[0] + (p[0] - ARENA.center[0]) * scale,
-    y: ARENA.center[1] + (p[1] - ARENA.center[1]) * scale,
-    clamped: true,
-  };
+  const minX = ARENA.center[0] - ARENA.play.halfWidth;
+  const maxX = ARENA.center[0] + ARENA.play.halfWidth;
+  const minY = ARENA.center[1] - ARENA.play.halfHeight;
+  const maxY = ARENA.center[1] + ARENA.play.halfHeight;
+  const cx = Math.min(maxX, Math.max(minX, p[0]));
+  const cy = Math.min(maxY, Math.max(minY, p[1]));
+  return { x: cx, y: cy, clamped: cx !== p[0] || cy !== p[1] };
 }
 
 export type Vec2 = readonly [number, number];
