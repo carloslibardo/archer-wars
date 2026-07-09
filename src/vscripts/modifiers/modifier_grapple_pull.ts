@@ -42,12 +42,16 @@ export class modifier_grapple_pull extends BaseModifier {
         anchorY: number;
         anchorZ: number;
         duration: number;
-        stunDuration: number;
+        stunDuration?: number;
     }): void {
         this.anchorX = params.anchorX;
         this.anchorY = params.anchorY;
         this.anchorZ = params.anchorZ;
-        this.stunDuration = params.stunDuration;
+        // item_pull_gem applies this modifier without a stunDuration (pull-only,
+        // no stun), so the param is nil there. Default to 0 — otherwise the
+        // OnDestroy `this.stunDuration > 0` compares nil and crashes the reel
+        // mid-tick (qgate: modifier_grapple_pull.lua:131 "compare number with nil").
+        this.stunDuration = params.stunDuration ?? 0;
         if (!IsServer()) return;
 
         const me = this.GetParent();
