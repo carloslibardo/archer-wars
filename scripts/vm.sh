@@ -41,7 +41,7 @@ case "${1:-}" in
     gcloud compute start-iap-tunnel "$VM" 22 --local-host-port=localhost:2222 --project="$P" --zone="$Z" &
     TUNNEL_PID=$!
     trap 'kill "$TUNNEL_PID" 2>/dev/null' EXIT
-    for i in $(seq 1 30); do
+    for i in $(seq 1 90); do
       ssh "${SSH_OPTS[@]}" builder@localhost "echo ready" >/dev/null 2>&1 && break
       sleep 2
     done
@@ -128,7 +128,7 @@ case "${1:-}" in
     gcloud compute start-iap-tunnel "$VM" 22 --local-host-port=localhost:2222 --project="$P" --zone="$Z" &
     TUNNEL_PID=$!
     trap 'kill "$TUNNEL_PID" 2>/dev/null' EXIT
-    for i in $(seq 1 30); do
+    for i in $(seq 1 90); do
       ssh "${SSH_OPTS[@]}" builder@localhost "echo ready" >/dev/null 2>&1 && break
       sleep 2
     done
