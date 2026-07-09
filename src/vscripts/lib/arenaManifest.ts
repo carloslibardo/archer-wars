@@ -316,13 +316,42 @@ export function arrowCliffImpact(origin: Vec2, dir: Vec2, range: number): number
   return null;
 }
 
-/** Launch-time terrain effects: clamp range at a cliff, slow speed over water. */
+/**
+ * Nearest ruin (ARENA.ruins) the ray from `origin` along unit `dir` hits
+ * within `range`, as a segment-vs-circle intersection distance; null when no
+ * ruin lies on the path. `dir` must be a unit vector (same convention as
+ * arrowCliffImpact). Ruins are line-of-sight cover (War3-fidelity 2026-07-09
+ * Phase 2) — folded into terrainLaunchAdjust below so all 4 arrow abilities
+ * get ruin-blocking for free, no per-ability change needed.
+ */
+export function ruinBlockImpact(origin: Vec2, dir: Vec2, range: number): number | null {
+  let nearest: number | null = null;
+  for (const ruin of ARENA.ruins) {
+    const toRuinX = ruin.x - origin[0];
+    const toRuinY = ruin.y - origin[1];
+    const proj = toRuinX * dir[0] + toRuinY * dir[1]; // closest-approach distance along the ray
+    if (proj < 0) continue; // ruin is behind the origin
+    const perpX = toRuinX - proj * dir[0];
+    const perpY = toRuinY - proj * dir[1];
+    const perpDist2 = perpX * perpX + perpY * perpY;
+    const r2 = ruin.radius * ruin.radius;
+    if (perpDist2 > r2) continue; // ray passes outside the ruin's circle
+    const halfChord = Math.sqrt(r2 - perpDist2);
+    const entry = Math.max(0, proj - halfChord); // clamp: origin can start inside the circle
+    if (entry > range) continue;
+    if (nearest === null || entry < nearest) nearest = entry;
+  }
+  return nearest;
+}
+
+/** Launch-time terrain effects: clamp range at a cliff or ruin, slow speed over water. */
 export function terrainLaunchAdjust(params: {
   origin: Vec2; dir: Vec2; range: number; speed: number;
 }): { speed: number; distance: number } {
   const { origin, dir, range, speed } = params;
   const cliff = arrowCliffImpact(origin, dir, range);
-  const distance = cliff ?? range;
+  const ruin = ruinBlockImpact(origin, dir, range);
+  const distance = Math.min(range, cliff ?? range, ruin ?? range);
   const end: Vec2 = [origin[0] + dir[0] * distance, origin[1] + dir[1] * distance];
   const wet = segmentCrossesWater(origin, end);
   const adjSpeed = wet ? speed * (ARENA.projectile.waterSpeedPct / 100) : speed;

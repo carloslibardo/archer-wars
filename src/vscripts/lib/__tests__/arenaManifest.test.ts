@@ -6,6 +6,7 @@ import { currentVectorAt, segmentCrossesWater } from "../arenaManifest";
 import { arrowCliffImpact, terrainLaunchAdjust } from "../arenaManifest";
 import { rampEntryPoints, rampTopPoints, shopPoints } from "../arenaManifest";
 import { MAX_PLAY_RADIUS, clampToArena, boxEdgeInset } from "../arenaManifest";
+import { ruinBlockImpact } from "../arenaManifest";
 import type { Vec2 } from "../arenaManifest";
 
 describe("arena geometry", () => {
@@ -215,6 +216,28 @@ describe("ruin blockers (Phase 2 Task 6 — LoS cover)", () => {
         expect(Math.hypot(p[0] - sx, p[1] - sy)).toBeGreaterThan(300 + ruin.radius);
       }
     }
+  });
+});
+
+describe("arrows blocked by ruin cover (Phase 2 Task 8)", () => {
+  it("stops an arrow at the near edge of a ruin in its path", () => {
+    const ruin = ARENA.ruins[0];
+    const origin: Vec2 = [ruin.x - 1000, ruin.y];
+    const dir: Vec2 = [1, 0];
+    const d = ruinBlockImpact(origin, dir, 3000);
+    expect(d).not.toBeNull();
+    expect(d!).toBeCloseTo(1000 - ruin.radius, -1);
+  });
+
+  it("returns null when no ruin is on the path", () => {
+    expect(ruinBlockImpact([0, 0], [0, 1], 100)).toBeNull();
+  });
+
+  it("folds ruin blocking into terrainLaunchAdjust range clamping", () => {
+    const ruin = ARENA.ruins[0];
+    const origin: Vec2 = [ruin.x - 1000, ruin.y];
+    const { distance } = terrainLaunchAdjust({ origin, dir: [1, 0], range: 3000, speed: 1000 });
+    expect(distance).toBeCloseTo(1000 - ruin.radius, -1);
   });
 });
 
