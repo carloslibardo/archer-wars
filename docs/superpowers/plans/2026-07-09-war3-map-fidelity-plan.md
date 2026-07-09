@@ -259,7 +259,39 @@ git add mapgen/trees.py mapgen/test_trees.py
 git commit -m "feat(map): dense rectangular tree-wall perimeter belt (Phase 1 Task 5)"
 ```
 
-**Phase 1 verification (VM, gated):** `bash scripts/vm.sh buildmap` (compile) + a `scripts/vm.sh qgate` Phase C re-run to confirm leash/camera/spawn still pass at the box boundary, then a Mac in-client visual pass (boxy clearing, tree wall, no void).
+### Task 5.5: Rectangular rim MESH (box wall, not circle) — coherence fix
+
+**Why (found in Phase 1 review 2026-07-09):** Tasks 1–5 boxed the *clamp*, *camera*, and *tree wall*, but `heightAt`/`zoneAt`/`arrowCliffImpact` (TS) and `height_at` (py) / `terrain.py` / `gen_minimap.py` still draw the rim wall **radially** (`r = sqrt(x²+y²)`, wall at `rim.inner..rim.outer`). Result: a circular wall inside a square tree box. The diagonal wedges between the circle (r≤4300) and the box corners (r up to 6082) become flat-field on the clamp but `rim.z=600` **high-ground perch** in the mesh — the exact void-camp the leash exists to kill (`mapBounds.ts` comment), reopened in 4 corners. It also won't *look* rectangular. Fix: convert the OUTER rim band from radial to box-edge (Chebyshev), keyed off `ARENA.play`. Interior (plateau/moat/mounts, all at small `r`, inscribed well inside the box) stays radial and untouched.
+
+**Files:**
+- Modify: `src/vscripts/lib/arenaManifest.ts` (`heightAt` tail, `zoneAt` tail; add `boxEdgeInset` helper)
+- Modify: `mapgen/mesh_heights.py` (`height_at` tail; mirror helper)
+- Modify: `mapgen/terrain.py` (rim-band branch ~line 167)
+- Modify: `mapgen/gen_minimap.py` (draw a box rim rectangle instead of rings)
+- Modify: `mapgen/trees.py` (`_box_perimeter_band` — close the ~250u corner gaps, Finding 2)
+- Modify: `mapgen/arena.json` (regen — no ARENA field change, but re-export for safety)
+- Test: `arenaManifest.test.ts`, `mapgen/test_mesh_heights.py`, `mapgen/test_terrain.py`, `mapgen/test_trees.py`
+
+**Interfaces / geometry:**
+- `boxEdgeInset(p)` = `min(play.halfWidth - |x-cx|, play.halfHeight - |y-cy|)`. Positive inside the box, negative outside, magnitude = distance to nearest wall. Wall thickness `W = rim.outer - rim.inner` (200).
+- Height tail (replace the radial `if r < rim.inner … return rim.z`):
+  1. `mh = mountHeightAt(p); if mh != null return mh` (mounts unchanged, all inside box)
+  2. `inset = boxEdgeInset(p)`
+  3. `inset >= 0` → `field.z` (flat clearing — the whole box interior)
+  4. `-W < inset < 0` → `lerp(field.z, rim.z, -inset / W)` (box wall band just outside the play box)
+  5. else → `rim.z` (beyond the wall)
+  This keeps the wall base exactly at the play-box edge (= `MAX_PLAY_RADIUS` leash), mirroring the old radial rim.inner/outer relationship — leash still lands players at the wall base.
+- Zone tail (replace `if r < rim.inner return "field"; return "rim"`): `boxEdgeInset(p) >= 0 ? "field" : "rim"`.
+- `arrowCliffImpact`/`terrainLaunchAdjust` need NO change — they read `zoneAt`/`heightAt`, so arrows now stop at the rectangular wall automatically.
+- **Mirror invariant:** `heightAt` (TS) and `height_at` (py) must stay band-for-band identical; update the export/contract test accordingly.
+
+- [ ] **Step 1: Failing tests** — the key regression guard: a diagonal point inside the box on both axes but *outside the old circle* (e.g. `[4000, 4000]`, r≈5657) must be `zoneAt` `"field"` and `heightAt` `field.z` (flat clearing, NOT a `rim.z` perch). A point just past an axis edge (`[4310, 0]`) must be `"rim"` and rising. A corner just outside (`[4400, 4400]`) must be `"rim"`. Mirror the same assertions in `test_mesh_heights.py`. Tree test: assert trees present in each of the 4 outer corner regions (no gap).
+- [ ] **Step 2: Run → FAIL** (radial rim classifies `[4000,4000]` as `rim`/`600`).
+- [ ] **Step 3: Implement** the box-edge tail in TS + py + terrain.py + minimap + close tree corners. Keep TSTL rules (`Math.floor`, no handle sentinels). `arenaManifest.ts` stays pure.
+- [ ] **Step 4: Regen + full gate** — `bun run scripts/export-arena.ts`; then `bunx vitest run src/vscripts/lib src/vscripts/systems/__tests__/mapBounds.test.ts && npx tsc --noEmit -p src/vscripts/tsconfig.json && npx tstl --project src/vscripts/tsconfig.json && python3 -m pytest mapgen -q` → all green.
+- [ ] **Step 5: Commit** `feat(map): rectangular rim mesh + close tree corners — box wall not circle (Phase 1 Task 5.5)`.
+
+**Phase 1 verification (VM, gated):** `bash scripts/vm.sh buildmap` (compile) + a `scripts/vm.sh qgate` Phase C re-run to confirm leash/camera/spawn still pass at the box boundary, then a Mac in-client visual pass (boxy clearing, tree wall, no void, no diagonal high-ground perch).
 
 ---
 
