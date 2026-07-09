@@ -51,10 +51,11 @@ case "${1:-}" in
     # via the local gh keyring) and passed one-shot into the fetch URL.
     # `-c credential.helper=` keeps it out of the VM's stored creds; the
     # `grep -v` scrubs it from any echoed output. Never persisted on the VM.
-    echo "syncing $VM to main..."
+    REF="${REF:-main}"
+    echo "syncing $VM to $REF..."
     TOKEN="$(gh auth token)"
     ssh "${SSH_OPTS[@]}" builder@localhost \
-      "cd $RVM; git -c credential.helper= fetch \"https://x-access-token:${TOKEN}@github.com/carloslibardo/archer-wars.git\" main; git reset --hard FETCH_HEAD" \
+      "cd $RVM; git -c credential.helper= fetch \"https://x-access-token:${TOKEN}@github.com/carloslibardo/archer-wars.git\" $REF; git reset --hard FETCH_HEAD" \
       | grep -v x-access-token
     unset TOKEN
 
@@ -106,5 +107,55 @@ case "${1:-}" in
     trap - EXIT
     gcloud compute instances stop "$VM" --project="$P" --zone="$Z"
     ;;
-  *) echo "usage: $0 {create|start|stop|ip|tunnel|ssh|qgate}"; exit 1 ;;
+  buildmap)
+    # Regenerate + compile the arena map from arena.json on the VM (headless,
+    # over SSH -- resourcecompiler builds maps without a display head). Fetches
+    # REF (default main), rebuilds Lua (tstl), then runs vm-buildmap.ps1
+    # (genmap.py -> dmxconvert -> resourcecompiler -> minimap vmat). Prints the
+    # buildmap result (incl. any missing-model warnings + vpk size). Does NOT
+    # stop the VM -- so a `REF=<branch> scripts/vm.sh buildmap` can be chained
+    # straight into `REF=<branch> scripts/vm.sh qgate` (which plays the freshly
+    # compiled map, then stops the VM) in one lifecycle.
+    SSH_OPTS=(-i "$KEY" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -p 2222)
+    RVM='C:\aw\archer-wars'
+    REF="${REF:-main}"
+
+    STATUS="$(gcloud compute instances describe "$VM" --project="$P" --zone="$Z" --format='get(status)')"
+    if [ "$STATUS" != "RUNNING" ]; then
+      gcloud compute instances start "$VM" --project="$P" --zone="$Z"
+    fi
+
+    gcloud compute start-iap-tunnel "$VM" 22 --local-host-port=localhost:2222 --project="$P" --zone="$Z" &
+    TUNNEL_PID=$!
+    trap 'kill "$TUNNEL_PID" 2>/dev/null' EXIT
+    for i in $(seq 1 30); do
+      ssh "${SSH_OPTS[@]}" builder@localhost "echo ready" >/dev/null 2>&1 && break
+      sleep 2
+    done
+
+    echo "syncing $VM to $REF..."
+    TOKEN="$(gh auth token)"
+    ssh "${SSH_OPTS[@]}" builder@localhost \
+      "cd $RVM; git -c credential.helper= fetch \"https://x-access-token:${TOKEN}@github.com/carloslibardo/archer-wars.git\" $REF; git reset --hard FETCH_HEAD" \
+      | grep -v x-access-token
+    unset TOKEN
+
+    echo "building lua on VM (tstl)..."
+    ssh "${SSH_OPTS[@]}" builder@localhost \
+      "cd $RVM; \$env:Path += \";\$env:USERPROFILE\\.bun\\bin\"; & node_modules\\.bin\\tstl.exe --project src\\vscripts\\tsconfig.json | Select-Object -Last 3; echo (\"TSTL_EXIT=\" + \$LASTEXITCODE)"
+
+    echo "running vm-buildmap.ps1 (genmap -> dmxconvert -> resourcecompiler)..."
+    ssh "${SSH_OPTS[@]}" builder@localhost \
+      "powershell.exe -NoProfile -ExecutionPolicy Bypass -File $RVM\\scripts\\vm-buildmap.ps1"
+
+    echo "--- BUILDMAP RESULT (C:\\aw-buildmap-result.txt) ---"
+    ssh "${SSH_OPTS[@]}" builder@localhost 'Get-Content C:\aw-buildmap-result.txt' 2>/dev/null || echo "(no result file)"
+    echo "--- MISSING-MODEL / ERROR SCAN ---"
+    ssh "${SSH_OPTS[@]}" builder@localhost 'Select-String -Path C:\aw-buildmap-result.txt -Pattern "missing|could not|error|failed|ERROR|WARNING" -SimpleMatch' 2>/dev/null || echo "(clean)"
+
+    kill "$TUNNEL_PID" 2>/dev/null || true
+    trap - EXIT
+    echo "VM left RUNNING for a chained qgate (run: scripts/vm.sh stop  when done)."
+    ;;
+  *) echo "usage: $0 {create|start|stop|ip|tunnel|ssh|qgate|buildmap}   (REF=<branch> overrides the git ref for qgate/buildmap)"; exit 1 ;;
 esac
