@@ -193,7 +193,11 @@ def main():
     ap.add_argument("--seed", required=True)
     ap.add_argument("--out", required=True)
     ap.add_argument("--spawns", type=int, default=10)
-    ap.add_argument("--radius", type=float, default=3000.0)
+    # Default derived from arena.json's spawnRadius below (not a hand-typed
+    # constant) — spawn geometry is derived from arena.json; do not
+    # hand-pass divergent numbers. --radius stays available to override for
+    # ad-hoc local runs.
+    ap.add_argument("--radius", type=float, default=None)
     ap.add_argument("--terrain", action="store_true")
     ap.add_argument(
         "--mesh",
@@ -206,6 +210,12 @@ def main():
         default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "arena.json"),
     )
     args = ap.parse_args()
+
+    if args.radius is None:
+        import json as _json
+
+        with open(args.arena) as f:
+            args.radius = float(_json.load(f)["spawnRadius"])
 
     dm = datamodel.load(args.seed)
     world = find_world(dm)

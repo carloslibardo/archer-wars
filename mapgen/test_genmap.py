@@ -33,6 +33,28 @@ def test_spawn_ring_places_ten_spawns(tmp_path):
     assert count >= 10, f"expected >=10 spawn entities, found {count}"
 
 
+def test_spawn_radius_defaults_from_arena_json(tmp_path):
+    """Omitting --radius must derive the spawn ring from arena.json's
+    spawnRadius (3800), not a hand-typed CLI default — the 3000 the VM
+    buildmap script used to pass hardcoded had drifted from the manifest."""
+    import json
+
+    seed = _seed_path()
+    out = tmp_path / "out.vmap.txt"
+    subprocess.run(
+        [sys.executable, GENMAP, "--seed", seed, "--out", str(out),
+         "--spawns", "10"],
+        check=True, cwd=MAPGEN_DIR,
+    )
+    text = out.read_text(encoding="utf-8")
+    arena_radius = json.load(open(os.path.join(MAPGEN_DIR, "arena.json")))["spawnRadius"]
+    # spawn 0 sits at angle 0: origin "x.0 0.0 128.0" with x == arena_radius
+    assert f'"{float(arena_radius)} 0.0 128.0"' in text, (
+        f"expected a spawn at radius {arena_radius} (from arena.json), "
+        "got a different default radius"
+    )
+
+
 def test_minimap_boundary_entities(tmp_path):
     """The map bakes two dota_minimap_boundary point entities at the arena
     rim (±4600 = rim.outer 4500 + margin) so the native minimap window and the

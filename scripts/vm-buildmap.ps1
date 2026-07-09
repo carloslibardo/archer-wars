@@ -26,8 +26,11 @@ if ((Test-Path $orig) -and -not (Test-Path $bak)) {
 }
 
 # 1) mesh terrain + water plane + spawn ring from arena.json
+# spawn geometry is derived from arena.json -- do not hand-pass divergent
+# numbers (--radius omitted on purpose: genmap defaults it from arena.json's
+# spawnRadius; a hardcoded 3000 here had drifted from the 3800 manifest value).
 python (Join-Path $Repo "mapgen\genmap.py") --seed $seedTxt --out $outTxt `
-  --spawns 10 --radius 3000 --mesh arena --arena (Join-Path $Repo "mapgen\arena.json") 2>&1 | Add-Content $result
+  --spawns 10 --mesh arena --arena (Join-Path $Repo "mapgen\arena.json") 2>&1 | Add-Content $result
 if ($LASTEXITCODE -ne 0) { throw "genmap failed" }
 
 # 2) kv2 text -> binary vmap (replaces the map source in content/)
