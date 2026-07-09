@@ -14,7 +14,6 @@ import { E2EBots, e2eEnabled, e2eKillTarget } from "./systems/e2eBots";
 import { DifficultyChat } from "./systems/difficultyChat";
 import { BotSelect } from "./systems/botSelect";
 import { SpawnPositions } from "./systems/spawnPositions";
-import { TerrainZones } from "./systems/terrainZones";
 import { MapBounds } from "./systems/mapBounds";
 import { ARENA } from "./lib/arenaManifest";
 
@@ -68,9 +67,6 @@ import "./items/item_elemental_bow";
 import "./modifiers/modifier_burning_arrow";
 import "./modifiers/modifier_frost_arrow";
 import "./modifiers/modifier_lightning_arrow";
-import "./modifiers/modifier_terrain_tracker";
-import "./modifiers/modifier_in_water";
-import "./modifiers/modifier_high_ground";
 
 declare global {
     interface CDOTAGameRules {
@@ -104,7 +100,6 @@ export class GameMode {
     private progression = new Progression(this.score);
     private classSelect = new ClassSelect(this.progression);
     private autoLevel = new AutoLevel();
-    private terrainZones = new TerrainZones();
     // Hard movement leash at the arena edge (2026-07-08 playtest: players
     // camped the void past the rim). See systems/mapBounds.ts.
     private mapBounds = new MapBounds();

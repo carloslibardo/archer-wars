@@ -21,23 +21,23 @@ const DEFAULT_SHOP_ZONE_RADIUS = 300;
 // Design spec: shops are "always visible and exposed — deliberate ambush
 // bait". Permanent fog-of-war viewers over every shop for every FFA team make
 // that literal — the shop structure, its ring and its MinimapIcon render for
-// everyone from the horn (2026-07-07 playtest: west-mount shop never found —
+// everyone from the horn (2026-07-07 playtest: west shop never found —
 // a creature's minimap icon only draws while the unit is visible, and nothing
 // ever gave vision of it). AddFOWViewer is duration-based, so poll() re-adds
 // them on a cadence with overlap (35s viewer refreshed every 30s = no blink).
 const VISION_REFRESH_SECONDS = 30;
 const VISION_VIEWER_DURATION = 35;
 const SHOP_VISION_RADIUS = 500;
-// Nominal z for the manifest-derived fallback origins (map v2 puts shops on the
-// plateau top and a mount top, both z=384) — but GetGroundPosition snaps every
-// origin to the real surface before use, so this is only a placeholder that
-// keeps the flat-distance FindUnitsInRadius check happy.
+// Nominal z for the manifest-derived fallback origins — the whole interior is
+// flat field (Phase 3 flatten) at z=128, but GetGroundPosition snaps every
+// origin to the real surface before use anyway, so this is only a placeholder
+// that keeps the flat-distance FindUnitsInRadius check happy.
 const FALLBACK_ORIGIN_Z = 128;
 
 /**
  * The shop zones — design spec: "physical zone(s), always visible and exposed —
- * deliberate ambush bait." Map v2 (jul07) runs TWO shops: the plateau center
- * and the far-west mount top (see `arenaManifest.shopPoints()`). This system
+ * deliberate ambush bait." Map v2 (jul07) runs TWO shops: the arena center
+ * and a fixed point out west (see `arenaManifest.shopPoints()`). This system
  * tracks who's standing within `radius` (default `DEFAULT_SHOP_ZONE_RADIUS`) of
  * ANY zone and exposes that via a net table. Origins come from every entity
  * named `archer_wars_shop_zone` (to be placed in the Hammer map, per the design
@@ -97,10 +97,9 @@ export class ShopZone {
         const refreshVision = this.visionTeams.length > 0 && this.shouldRefreshVision();
 
         for (let i = 0; i < origins.length; i++) {
-            // Snap visuals to the surface: shops sit on the raised plateau top /
-            // mount top (z=384), while the fallback origins are z=128. Detection
-            // is a flat 2D radius check so z is irrelevant there, but a
-            // ring/structure drawn at z=128 would clip under the plateau.
+            // Snap visuals to the surface: the interior is flat field (z=128)
+            // everywhere post-flatten, matching the fallback origins, but the
+            // real surface is still authoritative once Hammer triggers exist.
             const grounded = GetGroundPosition(origins[i], undefined);
             this.ensureMarker(i, grounded);
             this.ensureStructure(i, grounded);

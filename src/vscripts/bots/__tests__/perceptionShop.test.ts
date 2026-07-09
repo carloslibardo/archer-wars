@@ -5,23 +5,24 @@ import { vec } from "../vec";
 
 /**
  * Nearest-shop selection (map v2, jul07): a bot heading to shop must beeline to
- * whichever of the two shops (plateau center + west mount top) is closest, not
- * always the center. `nearestShopPos` is the pure selector `Perception` feeds
- * with the resolved shop origins; here we drive it with the REAL manifest shop
- * points so the geometry — not a hand-picked pair — is what's under test.
+ * whichever of the two shops (arena center + a fixed point out west) is
+ * closest, not always the center. `nearestShopPos` is the pure selector
+ * `Perception` feeds with the resolved shop origins; here we drive it with the
+ * REAL manifest shop points so the geometry — not a hand-picked pair — is what's
+ * under test.
  */
 describe("nearestShopPos", () => {
     // shopPoints() returns arena Vec2 tuples; convert to the bot {x,y} Vec2.
     const points = shopPoints().map(([x, y]) => vec(x, y));
     const center = points[0]; // (0, 0)
-    const west = points[1]; // mount 2 top ≈ (-3423.9, 1112.5)
+    const west = points[1]; // fixed west point ≈ (-3423.9, 1112.5)
 
-    it("picks the center shop when the bot is near the plateau", () => {
+    it("picks the center shop when the bot is near it", () => {
         expect(nearestShopPos(vec(200, 0), points)).toEqual(center);
         expect(nearestShopPos(vec(0, 500), points)).toEqual(center);
     });
 
-    it("picks the west mount shop when the bot is out west", () => {
+    it("picks the west shop when the bot is out west", () => {
         expect(nearestShopPos(vec(-3400, 1100), points)).toEqual(west);
         expect(nearestShopPos(vec(-3000, 1500), points)).toEqual(west);
     });

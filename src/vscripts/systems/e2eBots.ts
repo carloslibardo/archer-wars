@@ -26,7 +26,7 @@
  *   archer_wars_fill_bots  1 (default) to fill empty slots with bots in real
  *                          matches; 0 disables
  */
-import { ARENA, rampEntryPoints, rampTopPoints } from "../lib/arenaManifest";
+import { ARENA } from "../lib/arenaManifest";
 import { heroForPlayer } from "../lib/heroResolve";
 import { pickAvailable } from "../lib/pickAvailable";
 import { ClassSelect } from "./classSelect";
@@ -222,72 +222,33 @@ export class E2EBots {
 
     /**
      * Positive terrain evidence for smoke logs: sample ground height along
-     * +X at the arena.json landmark radii. A flat map prints a constant
-     * height; the generated terrain map prints the plateau(320) / field(128)
-     * / moat bed(-80) / rim(600) profile. Smoke scripts grep [E2E][TERRAIN].
+     * +X at a few landmark radii, plus the rim wall band. The interior is
+     * flat field everywhere inside the play box (Phase 3 flatten) — a
+     * correctly built map prints a constant field height out to rim.inner
+     * (4300), then rises through the rim(600) wall band. Smoke scripts grep
+     * [E2E][TERRAIN].
      */
     private logTerrainProfile(): void {
         print(`[E2E][TERRAIN] map=${GetMapName()}`);
-        // Map v2 landmark radii along +X (ramp 0's flat gate): plateau top
-        // (<=1600), field ring beyond the plateau, the moat band (2400..3000, dry
-        // bridge on this on-ramp axis), the flat field ring out to rim.inner
-        // (4300), and 3800 as a clean flat-field sample the smoke gate anchors on.
+        // Flat-field samples out to just inside the box edge (rim.inner =
+        // 4300), plus 4200 as a clean flat-field sample the smoke gate
+        // anchors on.
         for (const r of [0, 800, 1600, 2200, 2700, 3800, 4200]) {
             const h = GetGroundHeight(Vector(r, 0, 0), undefined);
             print(`[E2E][TERRAIN] r=${r} h=${h}`);
         }
-        // Raised-geometry proof: +X crosses ramp 0's flat gate, so sample the
-        // rim wall OFF-ramp (angle 180°, mid wall band rim.inner..outer = 4300..
-        // 4500 → 4400). Flat map ⇒ ~field.z.
+        // Raised-geometry proof: sample the rim wall band (rim.inner..outer =
+        // 4300..4500 → 4400). A flat map with no rim wall reads ~field.z here.
         const wallH = GetGroundHeight(Vector(-4400, 0, 0), undefined);
         print(`[E2E][TERRAIN] wall h=${wallH}`);
-        // Mount-top proof: mount 2's flat top (the west shop perch) sits at
-        // z=384. Off the +X axis, so a distinct line the flat-field probes skip.
-        const mountH = GetGroundHeight(Vector(3423.8, 1112.5, 0), undefined);
-        print(`[E2E][TERRAIN] mount top (3423.8, 1112.5) h=${mountH}`);
-        // Traversability proof: GridNav must route from the spawn ring across
-        // the moat bridge and through the wall-ring gate onto the court. A
-        // map whose ramps only clear water (wall unbroken) fails this —
-        // exactly the "shop unreachable" playtest regression.
+        // Traversability proof: GridNav must route from the spawn ring to the
+        // center across the (now fully open) field — the "shop unreachable"
+        // playtest regression this originally guarded against.
         const canPath = GridNav.CanFindPath(
             Vector(ARENA.spawnRadius, 0, 0),
             Vector(ARENA.center[0], ARENA.center[1], 0),
         );
         print(`[E2E][TERRAIN] path field->center = ${canPath}`);
-        // Per-ramp gate: CanFindPath alone detours through any working ramp
-        // and hides a broken one, so compare each ramp's entry->top path
-        // LENGTH against its direct span — a detour via a neighbor ramp adds
-        // at least a fifth of the moat circumference (~2900u), far past 2×.
-        const entries = rampEntryPoints();
-        const tops = rampTopPoints();
-        const direct = ARENA.moat.outer - ARENA.plateau.radius;
-        let rampsOk = true;
-        for (let i = 0; i < entries.length; i++) {
-            const len = GridNav.FindPathLength(
-                Vector(entries[i].x, entries[i].y, 0),
-                Vector(tops[i].x, tops[i].y, 0),
-            );
-            const ok = len >= 0 && len <= direct * 2;
-            if (!ok) rampsOk = false;
-            print(`[E2E][TERRAIN] ramp ${i} pathlen = ${math.floor(len)} (direct ${direct})`);
-        }
-        print(`[E2E][TERRAIN] ramps ok = ${rampsOk}`);
-        // Segment isolation (diagnostic, not gated): which layer blocks —
-        // the moat crossing (bridge), the cliff climb, or open water? All on
-        // ramp 0's +X axis except the water probe (half-segment offset).
-        const halfSeg = math.pi / ARENA.ramps.count;
-        const segs: Array<[string, number, number, number, number]> = [
-            ["bridge 2900->2450 on-ramp", 2900, 0, 2450, 0],
-            ["climb 1900->1500 on-ramp", 1900, 0, 1500, 0],
-            ["water 2900->2450 off-ramp",
-                2900 * math.cos(halfSeg), 2900 * math.sin(halfSeg),
-                2450 * math.cos(halfSeg), 2450 * math.sin(halfSeg)],
-            ["field arc 2900 quarter-turn", 2900, 0, 0, 2900],
-        ];
-        for (const [label, x0, y0, x1, y1] of segs) {
-            const len = GridNav.FindPathLength(Vector(x0, y0, 0), Vector(x1, y1, 0));
-            print(`[E2E][TERRAIN] seg ${label} pathlen = ${math.floor(len)}`);
-        }
     }
 
     /**

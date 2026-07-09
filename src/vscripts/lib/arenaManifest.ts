@@ -1,13 +1,9 @@
 /**
  * Ruin blocker circles (War3-fidelity 2026-07-09 Phase 2 — ruins as
  * line-of-sight cover). Deterministic FORMULA placement (no `random` module,
- * no wall-clock) — one ruin per ramp segment, offset 45° from the ramp
- * centerline so it sits in the wide gap between a ramp lane (angle =
- * seg*i, seg = 360/5 = 72°) and the next field mount (angle = seg*i +
- * mounts.angleOffsetDeg = seg*i + 18°): 45° is ~27° of arc clear of both.
- * Ring radius 3400 sits comfortably between the moat's outer bank (3000,
- * +400 margin) and the mounts' ring (3600, -200 margin), so a ruin's
- * blocker circle (radius 240) never overlaps the moat or a mount footprint.
+ * no wall-clock). Ring radius 3400 sits inside the play box (halfWidth/
+ * halfHeight 4300) with margin to spare, so a ruin's blocker circle (radius
+ * 240) never crosses the box edge.
  * This is the SINGLE coordinate source: exported into arena.json (via
  * scripts/export-arena.ts) and read there unchanged by both the compiled-map
  * prop placement (mapgen/ruins.py) and this module's own gameplay blocker
@@ -34,10 +30,16 @@ function computeRuins(): { x: number; y: number; radius: number }[] {
 }
 
 /**
- * Single source of truth for the concentric Archer Wars arena.
- * Pure data + pure geometry — NO game API, unit-tested on Mac.
- * Consumed by (a) the runtime terrain gameplay and (b) mapgen (via arena.json).
+ * Single source of truth for the Archer Wars arena. Pure data + pure
+ * geometry — NO game API, unit-tested on Mac. Consumed by (a) the runtime
+ * terrain gameplay and (b) mapgen (via arena.json).
  * All radii/heights in Dota units from center. Numbers are DESIGN-FRESH knobs.
+ *
+ * Flattened interior (War3-fidelity 2026-07-09 Phase 3): the moat/river,
+ * central plateau, field mounts, and ramps are gone — the whole play box is
+ * a flat clearing at `field.z`. Only the box boundary (Phase 1) and the box
+ * rim wall (Task 5.5, keyed off `play` via boxEdgeInset) remain outside the
+ * flat interior, plus the Phase 2 ruins as the only cover.
  */
 export const ARENA = {
   center: [0, 0] as const,
@@ -45,47 +47,21 @@ export const ARENA = {
   // rim wall: 128 -> 600 over 200u (~67°) — GridNav blocks slopes over ~45°
   rim: { inner: 4300, outer: 4500, z: 600, blocking: true },
   field: { z: 128 },
-  // Moat is a real graded ditch: banks 128 <-> 40 over 150u (~30°, WALKS —
-  // the river is wadeable everywhere), flat bed at 40 between the banks.
-  // waterZ is the render-only water plane; "in water" = ground below it.
-  moat: { inner: 2400, bankInEnd: 2550, bankOutStart: 2850, outer: 3000, bedZ: 40, waterZ: 96 },
-  // The center is a REAL raised plateau (mesh terrain, spike proven in-engine
-  // 2026-07-06): GridNav is rasterized from mesh collision, so slopes under
-  // ~45° walk and steeper block — no ramp tile pieces needed. Off-ramp the
-  // flat top overhangs to topFlatEnd, then drops 384->128 by cliffDropEnd
-  // (~53°, BLOCKS). On-ramp lanes grade 384->128 from radius to rampEnd
-  // (~34°, WALKS).
-  plateau: { radius: 1600, z: 384, topFlatEnd: 1664, cliffDropEnd: 1856, rampEnd: 1984 },
-  // Field mountains ("montanhas", map-v2 playtest ask jul07): 5 flat-top
-  // mounts out in the field ring, one per ramp segment at angle seg*i + 18°
-  // — offset so no mount touches a ramp lane (>= 7.3° half-angle at r=3600)
-  // or a spawn point (spawns sit at multiples of 36°; nearest mount center
-  // is 18° = ~1130u of arc away, past the 570u base). Sides grade z ->
-  // field.z over baseRadius - topRadius = 320u (~39°, WALKS) so every mount
-  // is a climbable high-ground perch. Mount 2 (angle 162°) carries the
-  // second shop on its top (see shopPoints()).
-  mounts: { ringRadius: 3600, topRadius: 250, baseRadius: 570, z: 384, angleOffsetDeg: 18 },
-  // shoulder: extra half-width shared by the graded lane AND the gameplay
-  // zone so zoneAt/arrows and the generated mesh agree across the whole lane.
-  ramps: { count: 5, width: 400, shoulder: 256 },
-  // Deterministic level-1 field hillocks (mapgen decoration). moatClearance
-  // is a full 256u grid cell so no raised bank touches the waterline after
-  // vertex quantization; spawnClearance stays sub-cell on purpose — spawns
-  // are points and a walkable 1-level bump near the ring is harmless, while
-  // a 256u band here would empty the eligible ring entirely (2756..2744).
-  // ratePct is high because the clearances leave an eligible ring only about
-  // one grid cell wide — at 15% it painted a single ridge on the whole map.
+  // Deterministic level-1 field hillocks (mapgen decoration). Kept even
+  // though the moat/ramp geometry it was originally clearance-tuned against
+  // is gone (Phase 3 flatten) — mapgen/terrain.py and mapgen/trees.py still
+  // read this field (moatClearance/rampLaneClearance keys included), and
+  // re-tuning/removing it is python-side mapgen work (Phase 3 P3-2/P3-3),
+  // not this TS flatten. Left inert-but-present on purpose; do not delete
+  // here without also updating those consumers in the same change.
   hillocks: { ratePct: 40, moatClearance: 256, spawnClearance: 150, rampLaneClearance: 200 },
   // Camera clamp (2026-07-07 playtest: "map looks infinite — not respecting
   // the boundaries") — rim.outer + 300 margin: the rim wall stays fully in
   // frame at the edge, the void beyond it never does. Applied per player at
   // the horn via SetCameraBoundsForPlayers (GameMode.StartGame).
   cameraBound: 4800,
-  river: { flow: "cw" as const, currentSpeed: 110 },
-  slow: { shallowPct: 30 },
-  projectile: { waterSpeedPct: 60 },
-  // Rectangular play boundary (War3-fidelity 2026-07-09). Square at rim.inner
-  // for Phase 1 (shape-only). Interior bands (moat/plateau/mounts) unchanged.
+  // Rectangular play boundary (War3-fidelity 2026-07-09). The entire
+  // interior inside this box is flat field (Phase 3) — see heightAt/zoneAt.
   play: { halfWidth: 4300, halfHeight: 4300 },
   // Ruin blocker circles (Phase 2, War3-fidelity 2026-07-09) — see
   // computeRuins() above for the placement formula and why it's collision-free.
@@ -122,7 +98,7 @@ export function boxEdgeInset(p: Vec2): number {
 }
 
 export type Vec2 = readonly [number, number];
-export type Zone = "plateau" | "cliff" | "field" | "shallow" | "deep" | "rim";
+export type Zone = "field" | "rim";
 
 export function distFromCenter(p: Vec2): number {
   const dx = p[0] - ARENA.center[0];
@@ -136,80 +112,16 @@ export function angleOf(p: Vec2): number {
 }
 
 /**
- * True inside a ramp arc across its full span: from just off the plateau lip
- * (r > plateau.radius), down the graded lane, across the dry moat bridge to
- * the outer bank.
+ * The 2 shop locations (map-v2): the arena-center shop plus a second fixed
+ * point out west. The west point used to be a field mount's flat top (see
+ * the removed `mountCenters()`, Phase 3 flatten) — the interior is now flat
+ * everywhere, so the coordinate is kept as a literal so the two-shop split
+ * (a map-v2 design choice unrelated to elevation) doesn't change.
  */
-export function isOnRamp(p: Vec2): boolean {
-  const r = distFromCenter(p);
-  // 1e-6 slack: rampEntryPoints() sits exactly ON moat.outer, and cos/sin
-  // rounding can land it a hair outside (3000.0000000005 at 3000).
-  if (r <= ARENA.plateau.radius || r > ARENA.moat.outer + 1e-6) return false;
-  const halfAng = (ARENA.ramps.width / 2 + ARENA.ramps.shoulder) / Math.max(r, 1);
-  const seg = (2 * Math.PI) / ARENA.ramps.count;
-  const a = angleOf(p);
-  for (let i = 0; i < ARENA.ramps.count; i++) {
-    let d = Math.abs(a - i * seg);
-    d = Math.min(d, 2 * Math.PI - d);
-    if (d <= halfAng) return true;
-  }
-  return false;
-}
+const SECOND_SHOP: Vec2 = [-3423.8, 1112.5];
 
-/** Points on every ramp centerline at the given radius (bot waypoint anchors). */
-function rampRing(radius: number): { x: number; y: number }[] {
-  const pts: { x: number; y: number }[] = [];
-  for (let i = 0; i < ARENA.ramps.count; i++) {
-    const a = (2 * Math.PI * i) / ARENA.ramps.count;
-    pts.push({ x: ARENA.center[0] + radius * Math.cos(a), y: ARENA.center[1] + radius * Math.sin(a) });
-  }
-  return pts;
-}
-
-/** Outer end of each ramp: where its dry bridge meets the far moat bank. */
-export function rampEntryPoints(): { x: number; y: number }[] {
-  return rampRing(ARENA.moat.outer);
-}
-
-/** Inner end of each ramp: where its gate corridor opens onto the court. */
-export function rampTopPoints(): { x: number; y: number }[] {
-  return rampRing(ARENA.plateau.radius);
-}
-
-/** Flat-top centers of the 5 field mounts (see ARENA.mounts for placement). */
-export function mountCenters(): { x: number; y: number }[] {
-  const pts: { x: number; y: number }[] = [];
-  const seg = (2 * Math.PI) / ARENA.ramps.count;
-  const offset = (ARENA.mounts.angleOffsetDeg * Math.PI) / 180;
-  for (let i = 0; i < ARENA.ramps.count; i++) {
-    const a = seg * i + offset;
-    pts.push({
-      x: ARENA.center[0] + ARENA.mounts.ringRadius * Math.cos(a),
-      y: ARENA.center[1] + ARENA.mounts.ringRadius * Math.sin(a),
-    });
-  }
-  return pts;
-}
-
-/**
- * The 2 shop locations (map-v2): the plateau-center ambush-bait shop plus a
- * second shop on mount 2's flat top (the far-west perch). Derived, never
- * hand-typed, so mesh + gameplay + UI can't disagree about where shops are.
- */
 export function shopPoints(): Vec2[] {
-  const west = mountCenters()[2];
-  return [ARENA.center, [west.x, west.y]];
-}
-
-/** Mount surface height at p, or undefined when p is off every mount. */
-export function mountHeightAt(p: Vec2): number | undefined {
-  const { topRadius, baseRadius, z } = ARENA.mounts;
-  for (const c of mountCenters()) {
-    const d = Math.sqrt((p[0] - c.x) ** 2 + (p[1] - c.y) ** 2);
-    if (d <= topRadius) return z;
-    if (d < baseRadius) return lerp(z, ARENA.field.z, (d - topRadius) / (baseRadius - topRadius));
-  }
-  return undefined;
+  return [ARENA.center, SECOND_SHOP];
 }
 
 function lerp(a: number, b: number, t: number): number {
@@ -220,88 +132,24 @@ function lerp(a: number, b: number, t: number): number {
 /**
  * Ground height, mirroring mapgen/mesh_heights.py band-for-band — the same
  * profile the mesh terrain is generated from, so gameplay and geometry agree.
+ * Flattened (Phase 3): flat field everywhere inside the play box, graded up
+ * to the rim wall outside it, flat rim top beyond that.
  */
 export function heightAt(p: Vec2): number {
-  const r = distFromCenter(p);
-  const { plateau, field, moat, rim } = ARENA;
-  if (r <= plateau.radius) return plateau.z;
-  const onRamp = isOnRamp(p);
-  if (onRamp && r <= plateau.rampEnd) {
-    // walkable gate: single straight grade from plateau lip to field
-    return lerp(plateau.z, field.z, (r - plateau.radius) / (plateau.rampEnd - plateau.radius));
-  }
-  if (!onRamp && r <= plateau.topFlatEnd) return plateau.z;
-  if (!onRamp && r <= plateau.cliffDropEnd) {
-    return lerp(plateau.z, field.z, (r - plateau.topFlatEnd) / (plateau.cliffDropEnd - plateau.topFlatEnd));
-  }
-  if (r < moat.inner) return field.z;
-  if (r <= moat.outer) {
-    if (onRamp) return field.z; // dry bridge across the moat
-    if (r <= moat.bankInEnd) return lerp(field.z, moat.bedZ, (r - moat.inner) / (moat.bankInEnd - moat.inner));
-    if (r < moat.bankOutStart) return moat.bedZ;
-    return lerp(moat.bedZ, field.z, (r - moat.bankOutStart) / (moat.outer - moat.bankOutStart));
-  }
-  // Rectangular play-box wall (War3-fidelity 2026-07-09, Task 5.5): the outer
-  // rim band is keyed off the box edge, not radius. A diagonal point (e.g. a
-  // box corner) can sit at a large radius while still being well inside the
-  // box — it must stay flat field, not the old radial rim.z perch. Mounts
-  // are checked first since their footprint reaches this far but never past
-  // the box edge.
-  const mountZ = mountHeightAt(p);
-  if (mountZ !== undefined) return mountZ;
   const inset = boxEdgeInset(p);
-  if (inset >= 0) return field.z;
-  const wallWidth = rim.outer - rim.inner;
-  if (inset > -wallWidth) return lerp(field.z, rim.z, -inset / wallWidth);
-  return rim.z;
+  if (inset >= 0) return ARENA.field.z;
+  const wallWidth = ARENA.rim.outer - ARENA.rim.inner;
+  if (inset > -wallWidth) return lerp(ARENA.field.z, ARENA.rim.z, -inset / wallWidth);
+  return ARENA.rim.z;
 }
 
 export function zoneAt(p: Vec2): Zone {
-  const r = distFromCenter(p);
-  if (r <= ARENA.plateau.radius) return "plateau";
-  if (isOnRamp(p)) return "field"; // graded lane + dry bridge across the moat
-  if (r <= ARENA.plateau.cliffDropEnd) return "cliff"; // overhang + blocking drop
-  if (r < ARENA.moat.inner) return "field";
-  if (r <= ARENA.moat.outer) {
-    // in water = ground below the waterline; upper banks stay dry
-    const h = heightAt(p);
-    if (h <= ARENA.moat.bedZ) return "deep";
-    if (h < ARENA.moat.waterZ) return "shallow";
-    return "field";
-  }
-  // Box wall, not the old circle (Task 5.5) — see boxEdgeInset.
   return boxEdgeInset(p) >= 0 ? "field" : "rim";
-}
-
-/** Clockwise tangent × currentSpeed while in water; zero on dry land. */
-export function currentVectorAt(p: Vec2): Vec2 {
-  const z = zoneAt(p);
-  if (z !== "shallow" && z !== "deep") return [0, 0];
-  const dx = p[0] - ARENA.center[0];
-  const dy = p[1] - ARENA.center[1];
-  const r = Math.sqrt(dx * dx + dy * dy) || 1; // Math.hypot is unsupported by TSTL
-  const rx = dx / r;
-  const ry = dy / r;
-  const s = ARENA.river.currentSpeed;
-  return [ry * s, -rx * s]; // rotate radial -90° → clockwise
-}
-
-/** Samples a straight segment; true if any sample is in the moat. */
-export function segmentCrossesWater(a: Vec2, b: Vec2): boolean {
-  const len = Math.sqrt((b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2);
-  const steps = Math.max(24, Math.ceil(len / 50));
-  for (let i = 0; i <= steps; i++) {
-    const t = i / steps;
-    const p: Vec2 = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
-    const z = zoneAt(p);
-    if (z === "shallow" || z === "deep") return true;
-  }
-  return false;
 }
 
 const ARROW_CLEARANCE = 100; // arrows fly ~100u above ground; a wall taller than this blocks
 
-/** First uphill cliff/rim the arrow path hits, as distance along dir; else null. */
+/** First uphill rim wall the arrow path hits, as distance along dir; else null. */
 export function arrowCliffImpact(origin: Vec2, dir: Vec2, range: number): number | null {
   const launchZ = heightAt(origin);
   const steps = Math.max(8, Math.floor(range / 50));
@@ -309,7 +157,7 @@ export function arrowCliffImpact(origin: Vec2, dir: Vec2, range: number): number
     const dist = (range * i) / steps;
     const p: Vec2 = [origin[0] + dir[0] * dist, origin[1] + dir[1] * dist];
     const z = zoneAt(p);
-    if ((z === "cliff" || z === "rim") && heightAt(p) > launchZ + ARROW_CLEARANCE) {
+    if (z === "rim" && heightAt(p) > launchZ + ARROW_CLEARANCE) {
       return dist;
     }
   }
@@ -344,7 +192,7 @@ export function ruinBlockImpact(origin: Vec2, dir: Vec2, range: number): number 
   return nearest;
 }
 
-/** Launch-time terrain effects: clamp range at a cliff or ruin, slow speed over water. */
+/** Launch-time terrain effects: clamp range at the rim wall or a ruin. */
 export function terrainLaunchAdjust(params: {
   origin: Vec2; dir: Vec2; range: number; speed: number;
 }): { speed: number; distance: number } {
@@ -352,8 +200,5 @@ export function terrainLaunchAdjust(params: {
   const cliff = arrowCliffImpact(origin, dir, range);
   const ruin = ruinBlockImpact(origin, dir, range);
   const distance = Math.min(range, cliff ?? range, ruin ?? range);
-  const end: Vec2 = [origin[0] + dir[0] * distance, origin[1] + dir[1] * distance];
-  const wet = segmentCrossesWater(origin, end);
-  const adjSpeed = wet ? speed * (ARENA.projectile.waterSpeedPct / 100) : speed;
-  return { speed: adjSpeed, distance };
+  return { speed, distance };
 }

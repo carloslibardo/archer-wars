@@ -1,10 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { ARENA, zoneAt } from "../../lib/arenaManifest";
+import { ARENA, clampToArena, zoneAt } from "../../lib/arenaManifest";
 import {
   STUCK_WINDOW_SECONDS,
   pursuitDestination,
-  rampEntryPoints,
-  rampTopPoints,
   rollHuntWaypoint,
   updateProgress,
 } from "../huntNav";
@@ -18,28 +16,10 @@ function seq(...values: number[]): () => number {
 
 const anywhere = () => true;
 const nowhere = () => false;
-/** Reachability mirroring the pre-terrain-merge arena: plateau+cliff and open water are unpathable. */
-const arenaPath = (_from: Vec2, to: Vec2): boolean => {
-  const zone = zoneAt([to.x, to.y]);
-  return zone === "field" || zone === "shallow";
-};
+/** Reachability mirroring the flat arena: only past the rim wall is unpathable. */
+const arenaPath = (_from: Vec2, to: Vec2): boolean => zoneAt([to.x, to.y]) === "field";
 
-describe("ramp anchor points", () => {
-  it("emits one dry-field entry per ramp arc", () => {
-    const entries = rampEntryPoints();
-    expect(entries).toHaveLength(ARENA.ramps.count);
-    for (const e of entries) {
-      expect(dist(e, vec(0, 0))).toBeGreaterThan(ARENA.moat.outer);
-      expect(zoneAt([e.x, e.y])).toBe("field");
-    }
-  });
-
-  it("emits one plateau-side top per ramp arc", () => {
-    const tops = rampTopPoints();
-    expect(tops).toHaveLength(ARENA.ramps.count);
-    for (const t of tops) expect(zoneAt([t.x, t.y])).toBe("plateau");
-  });
-});
+const CENTER = vec(ARENA.center[0], ARENA.center[1]);
 
 describe("rollHuntWaypoint", () => {
   it("re-rolls an unreachable candidate until one is pathable", () => {
@@ -51,27 +31,26 @@ describe("rollHuntWaypoint", () => {
       rng: seq(0.9, 0.9, 0.1, 0.9, 0.1, 0.9),
       canPath: rejectFirst,
       huntRange: 2500,
-      preferPlateau: false,
+      preferCenter: false,
     });
     expect(calls).toBe(2); // first roll rejected, second accepted
     expect(wp).toEqual(vec((0.1 * 2 - 1) * 2500, (0.9 * 2 - 1) * 2500));
   });
 
-  it("falls back to the nearest ramp entry when every roll is unreachable", () => {
+  it("falls back to a point clamped onto the field, biased toward the center, when every roll is unreachable", () => {
     const self = vec(2800, 100);
     const wp = rollHuntWaypoint({
       selfPos: self,
       rng: seq(0.5),
       canPath: nowhere,
       huntRange: 2500,
-      preferPlateau: false,
+      preferCenter: false,
     });
-    const entries = rampEntryPoints();
-    expect(entries).toContainEqual(wp);
-    for (const e of entries) expect(dist(wp, self)).toBeLessThanOrEqual(dist(e, self));
+    const expected = clampToArena([self.x * 0.5, self.y * 0.5]);
+    expect(wp).toEqual(vec(expected.x, expected.y));
   });
 
-  it("never returns a waypoint on the plateau or in deep water under arena reachability", () => {
+  it("never returns a waypoint outside the flat play box under arena reachability", () => {
     const rng = seq(0.1, 0.3, 0.4, 0.7, 0.55, 0.62, 0.9, 0.05, 0.95);
     for (let i = 0; i < 50; i++) {
       const wp = rollHuntWaypoint({
@@ -79,53 +58,36 @@ describe("rollHuntWaypoint", () => {
         rng,
         canPath: arenaPath,
         huntRange: 2500,
-        preferPlateau: false,
+        preferCenter: false,
       });
-      const zone = zoneAt([wp.x, wp.y]);
-      expect(["field", "shallow"]).toContain(zone);
+      expect(zoneAt([wp.x, wp.y])).toBe("field");
     }
   });
 
-  it("heads for the nearest ramp top when contact-starved and the top is pathable", () => {
+  it("heads for the field center when contact-starved and the center is pathable", () => {
     const self = vec(0, 2800);
     const wp = rollHuntWaypoint({
       selfPos: self,
       rng: seq(0.5),
       canPath: anywhere,
       huntRange: 2500,
-      preferPlateau: true,
+      preferCenter: true,
     });
-    const tops = rampTopPoints();
-    expect(tops).toContainEqual(wp);
-    for (const t of tops) expect(dist(wp, self)).toBeLessThanOrEqual(dist(t, self));
+    expect(wp).toEqual(CENTER);
   });
 
-  it("camps the nearest ramp entry when contact-starved but the plateau is unreachable", () => {
-    const self = vec(0, -2900);
+  it("falls through to a roam roll when already standing on the center", () => {
+    // Distance-to-center is 0 (< MIN_WAYPOINT_DIST), so the preferCenter branch
+    // is skipped and the roll below picks a normal roam candidate. First rng
+    // call (bias) is 0.9 (>= 0.5) so the roll uses the full huntRange.
     const wp = rollHuntWaypoint({
-      selfPos: self,
-      rng: seq(0.5),
-      canPath: arenaPath,
+      selfPos: CENTER,
+      rng: seq(0.9, 0.9, 0.1),
+      canPath: anywhere,
       huntRange: 2500,
-      preferPlateau: true,
+      preferCenter: true,
     });
-    expect(rampEntryPoints()).toContainEqual(wp);
-  });
-
-  it("roams instead of re-picking the ramp mouth it already stands on", () => {
-    const entries = rampEntryPoints();
-    const self = entries[0]; // standing exactly at the mouth
-    const wp = rollHuntWaypoint({
-      selfPos: self,
-      rng: seq(0.9, 0.9, 0.9), // roll at (2000,2000) — inside v2 moat, so every
-      // roll is unpathable and control falls to the ramp-mouth fallback (the
-      // path whose missing MIN_WAYPOINT_DIST guard let a mouth-parked bot pick
-      // its own feet; teammate's huntNav fallback fix must roam it away instead)
-      canPath: (_f, to) => dist(to, vec(0, 0)) > ARENA.moat.outer, // outer field only
-      huntRange: 2500,
-      preferPlateau: true,
-    });
-    expect(dist(wp, self)).toBeGreaterThan(300);
+    expect(wp).toEqual(vec((0.9 * 2 - 1) * 2500, (0.1 * 2 - 1) * 2500));
   });
 });
 
@@ -165,12 +127,12 @@ describe("pursuitDestination (last-seen-enemy pursuit)", () => {
     expect(pursuitDestination(vec(-2700, 0), lastSeen, anywhere)).toEqual(lastSeen);
   });
 
-  it("routes via the reachable ramp entry nearest the sighting when blocked", () => {
-    const lastSeen = vec(200, 100); // on the plateau — unpathable pre-merge
+  it("clamps back onto the play box when the sighting is past the rim wall", () => {
+    const lastSeen = vec(5000, 0); // past the rim wall — unpathable
     const dest = pursuitDestination(vec(2800, 0), lastSeen, arenaPath);
-    const entries = rampEntryPoints().filter(e => arenaPath(vec(0, 0), e));
-    expect(entries).toContainEqual(dest);
-    for (const e of entries) expect(dist(dest, lastSeen)).toBeLessThanOrEqual(dist(e, lastSeen));
+    const expected = clampToArena([lastSeen.x, lastSeen.y]);
+    expect(dest).toEqual(vec(expected.x, expected.y));
+    expect(zoneAt([dest.x, dest.y])).toBe("field");
   });
 
   it("returns the sighting as-is when nothing is pathable (watchdog drops it)", () => {

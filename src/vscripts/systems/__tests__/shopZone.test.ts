@@ -99,7 +99,7 @@ describe("ShopZone (multi-zone, fallback origins)", () => {
         expect(timer.cb).toBeDefined();
         timer.cb!(); // one poll
 
-        // shopPoints() = [center, west mount] → two zones, one of each per zone.
+        // shopPoints() = [center, west point] → two zones, one of each per zone.
         expect(counters.units).toBe(2);
         expect(counters.particles).toBe(2);
     });
@@ -120,7 +120,7 @@ describe("ShopZone (multi-zone, fallback origins)", () => {
     it("counts a player inside EITHER zone as inside", () => {
         const counters: Counters = { particles: 0, units: 0, netTable: [] };
         const timer: { cb?: () => number } = {};
-        // Hero present only near the west mount shop (x well negative); the
+        // Hero present only near the west shop (x well negative); the
         // center zone (x≈0) returns nobody.
         const westHero = { IsRealHero: () => true, GetPlayerOwnerID: () => 3 };
         installDota(counters, timer, origin => (origin.x < -1000 ? [westHero] : []));

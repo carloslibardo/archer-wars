@@ -38,7 +38,7 @@ const CAST_HOLD_SECONDS = 0.9;
 const WAYPOINT_REACHED = 200;
 const WAYPOINT_TIMEOUT_SECONDS = 5;
 const HUNT_RANGE = 2500;
-/** Nothing seen/heard this long → head for the plateau top (shop + action). */
+/** Nothing seen/heard this long → head for the field center (shop + action). */
 const NO_CONTACT_ROAM_SECONDS = 10;
 const ORBIT_STEP_RADIANS = 0.45;
 const CLUSTER_RADIUS = 350;
@@ -243,7 +243,7 @@ export class BotAgent {
         this.currentTargetId = undefined;
         let away = vec(0, 0);
         for (const e of snap.enemies) away = add(away, normalize(sub(snap.selfPos, e.pos)));
-        // Straight-away can point into the moat/rim (unpathable = frozen bot);
+        // Straight-away can point past the rim wall (unpathable = frozen bot);
         // sidestep along it instead.
         const awayDir = normalize(away);
         const flightPaths = [awayDir, perp(awayDir, 1), perp(awayDir, -1)].map(d =>
@@ -303,7 +303,7 @@ export class BotAgent {
             if (dist(snap.selfPos, this.lastSeenEnemyPos) < WAYPOINT_REACHED) {
                 this.lastSeenEnemyPos = undefined;
             } else {
-                // Sighting across water/plateau routes via the nearest ramp.
+                // An unpathable sighting (past the rim wall) clamps back onto the field.
                 hero.MoveToPosition(this.groundVector(pursuitDestination(snap.selfPos, this.lastSeenEnemyPos, this.canPath)));
                 return;
             }
@@ -320,7 +320,7 @@ export class BotAgent {
                 rng: this.rng,
                 canPath: this.canPath,
                 huntRange: HUNT_RANGE,
-                preferPlateau: snap.now - this.lastContactAt > NO_CONTACT_ROAM_SECONDS,
+                preferCenter: snap.now - this.lastContactAt > NO_CONTACT_ROAM_SECONDS,
             });
             this.waypointSetAt = snap.now;
             this.progress = undefined; // fresh destination, fresh watchdog window
@@ -364,7 +364,7 @@ export class BotAgent {
         }
         const toSelf = normalize(sub(snap.selfPos, enemy.pos));
         const dest = add(enemy.pos, scale(rotate(toSelf, ORBIT_STEP_RADIANS * this.persona.orbitDir), preferred));
-        // A strafe point over water/cliff would no-op the order and freeze
+        // A strafe point past the rim wall would no-op the order and freeze
         // the bot mid-fight — close on the target instead.
         hero.MoveToPosition(this.groundVector(this.canPath(snap.selfPos, dest) ? dest : enemy.pos));
     }

@@ -40,9 +40,9 @@ const MAX_PLAYER_SLOTS = 24;
 const SHOP_ENTITY_NAME = "archer_wars_shop_zone";
 
 /**
- * Nearest shop origin to `selfPos`. Map v2 runs two shops (plateau center +
- * west mount top), so a bot must beeline to whichever is closest rather than
- * always the center — mirrors ShopZone, which sells at ANY zone.
+ * Nearest shop origin to `selfPos`. Map v2 runs two shops (arena center +
+ * a fixed point out west), so a bot must beeline to whichever is closest
+ * rather than always the center — mirrors ShopZone, which sells at ANY zone.
  */
 export function nearestShopPos(selfPos: Vec2, origins: readonly Vec2[]): Vec2 {
     let best = origins[0];
