@@ -62,7 +62,7 @@
         // read as "cannot select nothing" (2026-07-08 R8 playtest). Spell out
         // the unlock condition right in the card.
         if (!insideZone) {
-            desc += "\n\nTo buy: walk into a gold shop ring (map center or west mount).";
+            desc += "\n\nTo buy: walk into a gold shop ring (map center or west side).";
         }
         tooltipDesc.text = desc;
         tooltip.visible = true;

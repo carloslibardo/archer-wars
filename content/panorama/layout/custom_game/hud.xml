@@ -71,7 +71,7 @@
                     <Label id="ShopPanelToggleLabel" class="ShopPanel__ToggleLabel" text="SHOP ▾" hittest="false" />
                 </Button>
             </Panel>
-            <Label id="ShopPanelZoneHint" class="ShopPanel__ZoneHint" text="Shops = gold rings: map center + west mount" hittest="false" />
+            <Label id="ShopPanelZoneHint" class="ShopPanel__ZoneHint" text="Shops = gold rings: map center + west side" hittest="false" />
             <Panel id="ShopPanelItems" class="ShopPanel__Items" />
         </Panel>
 
