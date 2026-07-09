@@ -143,6 +143,27 @@ def make_tree(dm, x, y, z, index, model, yaw):
     return ent
 
 
+def make_ruin(dm, x, y, z, index, model, yaw):
+    """A LoS-cover ruin (War3-fidelity 2026-07-09, Phase 2 decision 3) — the
+    SAME ent_dota_tree entity class as make_tree (collision, blocks
+    fog-of-war, destructible; proven compiling on the VM 2026-07-05), just a
+    stock ruin/rubble model instead of a tree. Reuses the codebase's one
+    proven vision-blocking mechanism rather than inventing a second one; the
+    node-ID band (50000+) keeps ruins from colliding with tree/spawn/minimap
+    node IDs."""
+    ent = dm.add_element(f"aw_ruin_{index}", "CMapEntity", id=uuid.uuid4())
+    ent["nodeID"] = 50000 + index
+    ent["referenceID"] = datamodel.UInt64(0)
+    ent["origin"] = datamodel.Vector3([x, y, z])
+    ent["angles"] = datamodel.QAngle([0, yaw, 0])
+    ent["scales"] = datamodel.Vector3([1, 1, 1])
+    props = dm.add_element(f"aw_ruin_props_{index}", "EditGameClassProps", id=uuid.uuid4())
+    props["classname"] = "ent_dota_tree"
+    props["model"] = model
+    ent["entity_properties"] = props
+    return ent
+
+
 # Native minimap window: Dota derives the minimap's world extent from the two
 # `dota_minimap_boundary` point entities (min-corner + max-corner). Without them
 # the client falls back to the full playable-area guess and the minimap reads as
@@ -328,6 +349,20 @@ def main():
                     make_tree(dm, t["x"], t["y"], z, i, t["model"], t["yaw"])
                 )
             print(f"trees: placed {len(placements)}")
+
+            # LoS-cover ruins (Phase 2, War3-fidelity 2026-07-09) — coordinates
+            # come straight from arena.json's `ruins` list (single source,
+            # shared with the runtime arrow/vision blocker), place_ruins only
+            # attaches a deterministic stock model + yaw.
+            import ruins as _ruins
+
+            ruin_placements = _ruins.place_ruins(arena)
+            for i, r in enumerate(ruin_placements):
+                z = height_fn(r["x"], r["y"])
+                children.append(
+                    make_ruin(dm, r["x"], r["y"], z, i, r["model"], r["yaw"])
+                )
+            print(f"ruins: placed {len(ruin_placements)}")
 
     dm.write(args.out, "keyvalues2", 4)
     print(f"wrote {args.out}: {args.spawns} spawns at r={args.radius}")

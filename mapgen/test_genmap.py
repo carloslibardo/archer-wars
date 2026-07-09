@@ -140,6 +140,14 @@ def test_mesh_arena_dressing(tmp_path):
     assert text.count('"ent_dota_tree"') > 20
     assert "models/props_tree/tree_oak_00.vmdl" in text
 
+    # Ruins: LoS-cover props, one per arena.json ruins[] entry, same
+    # ent_dota_tree class as trees (Phase 2 Task 7/9) — a stock ruin model
+    # present, not a tree model.
+    import json as _json
+    arena_json = _json.load(open(os.path.join(MAPGEN_DIR, "arena.json")))
+    assert text.count("aw_ruin_props_") == len(arena_json["ruins"])
+    assert "models/props_structures/" in text
+
     # Lighting brightened: fog-of-war darkness pulled back from the seed's 2.7,
     # fog pushed out from ~1000/1250 to 3000. kv2 string attrs write as
     # "key" "string" "value".
