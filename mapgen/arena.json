@@ -46,6 +46,7 @@
     "spawnClearance": 150,
     "rampLaneClearance": 200
   },
+  "cameraBound": 4800,
   "river": {
     "flow": "cw",
     "currentSpeed": 110
@@ -55,5 +56,9 @@
   },
   "projectile": {
     "waterSpeedPct": 60
+  },
+  "play": {
+    "halfWidth": 4300,
+    "halfHeight": 4300
   }
 }

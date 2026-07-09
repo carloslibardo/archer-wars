@@ -1,4 +1,6 @@
 import { describe, it, expect } from "vitest";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { ARENA, distFromCenter, angleOf, isOnRamp, zoneAt, heightAt } from "../arenaManifest";
 import { currentVectorAt, segmentCrossesWater } from "../arenaManifest";
 import { arrowCliffImpact, terrainLaunchAdjust } from "../arenaManifest";
@@ -210,5 +212,10 @@ describe("arena.json export contract", () => {
     expect(zoneAt([-3000, 0])).toBe("field");    // r == moat.outer → bank top, dry
     expect(zoneAt([4300, 0])).toBe("rim");       // r == rim.inner
     expect(zoneAt([4700, 0])).toBe("rim");       // beyond the wall stays raised (600)
+  });
+
+  it("arena.json mirrors ARENA.play", () => {
+    const j = JSON.parse(readFileSync(join(__dirname, "../../../../mapgen/arena.json"), "utf8"));
+    expect(j.play).toEqual({ halfWidth: ARENA.play.halfWidth, halfHeight: ARENA.play.halfHeight });
   });
 });
