@@ -47,15 +47,16 @@ def test_ramp_lane_corridors_clear():
 
 
 def test_bands_only_plateau_edge_or_field_belt():
-    # tag 2 (box perimeter belt, Phase 1 Task 5) reaches past the old circular
-    # belt_out near the box corners by design — the rectangular wall follows
-    # the box, not a ring. It's covered separately by
-    # test_perimeter_belt_hugs_the_box (stays inside arena["play"]).
+    # tag 2 (box perimeter belt, Phase 1 Task 5) and tag 3 (corner clusters,
+    # Task 5.5) reach past the old circular belt_out near the box corners by
+    # design — the rectangular wall follows the box, not a ring. They're
+    # covered separately by test_perimeter_belt_hugs_the_box and
+    # test_corners_have_trees (both stay inside arena["play"]).
     plateau = ARENA["plateau"]["radius"]
     belt_in = ARENA["moat"]["outer"]
     belt_out = ARENA["rim"]["inner"]
     for t in place_trees(ARENA):
-        if t["tag"] == 2:
+        if t["tag"] in (2, 3):
             continue
         r = _r(t)
         on_plateau = r < plateau
@@ -97,3 +98,18 @@ def test_perimeter_belt_hugs_the_box():
 def test_perimeter_belt_tag_present():
     tags = {t["tag"] for t in place_trees(ARENA)}
     assert 2 in tags, "rectangular perimeter belt empty"
+
+
+def test_corners_have_trees():
+    # Finding 2 (Phase 1 Task 5.5): _box_perimeter_band's edge slots each walk
+    # a single axis at the fixed inset, so the (halfWidth-inset, halfWidth] x
+    # (halfHeight-inset, halfHeight] square at each true corner (and its 3
+    # mirrors) is never reached by either adjacent edge -- a ~250u treeless
+    # gap in an otherwise-solid forest wall. _corner_clusters (tag 3) closes
+    # it; assert every corner square actually has a tree in it.
+    hw, hh = ARENA["play"]["halfWidth"], ARENA["play"]["halfHeight"]
+    inset = 250.0  # must match the inset _box_perimeter_band/_corner_clusters use
+    trees = place_trees(ARENA)
+    for sx, sy in ((1, 1), (1, -1), (-1, 1), (-1, -1)):
+        corner = [t for t in trees if sx * t["x"] > hw - inset and sy * t["y"] > hh - inset]
+        assert corner, f"corner ({sx},{sy}) is treeless"

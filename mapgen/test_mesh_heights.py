@@ -61,9 +61,14 @@ def test_bridge_stays_dry():
 
 
 def test_rim_blocks():
-    # rim wall: inner..outer = 4300..4500, 128 -> 600 (~67 deg, blocks)
-    assert slope_deg(4300, 4500, OFF) > 45
-    assert h(4600 * OFF[0], 4600 * OFF[1]) == 600.0
+    # rim wall: inner..outer = 4300..4500, 128 -> 600 (~67 deg, blocks).
+    # Box-edge keyed now (Task 5.5): probe ON-axis, not OFF (off-ramp
+    # diagonal) — at 36 deg, r=4300..4600 is still well inside the
+    # rectangular play box (box_edge_inset > 0), so it reads as flat field,
+    # not a wall slope. That's the intended fix, covered by the dedicated
+    # box-corner tests below; this test only pins the on-axis wall band.
+    assert slope_deg(4300, 4500, ON) > 45
+    assert h(4600 * ON[0], 4600 * ON[1]) == 600.0
 
 
 def test_terrainzones_wall_probe_sees_delta():
@@ -116,3 +121,35 @@ def test_mounts_only_in_outer_field_ring():
         r = math.hypot(cx, cy)
         assert ARENA["moat"]["outer"] < r - ARENA["mounts"]["baseRadius"]
         assert r + ARENA["mounts"]["baseRadius"] < ARENA["rim"]["inner"]
+
+
+# --- rectangular rim wall (Phase 1 Task 5.5, box not circle) ---------------
+
+def test_diagonal_corner_point_is_flat_field_not_a_perch():
+    # (4000, 4000): r = sqrt(4000^2+4000^2) ~= 5657, well past the OLD radial
+    # rim.outer (4500) -- under the old circular wall this was a permanent
+    # elevated rim.z=600 mesa (the exact void-camp perch the leash exists to
+    # kill). It sits well inside the rectangular play box on both axes
+    # (box_edge_inset = 300 > 0), so it must stay flat field.
+    assert mh.box_edge_inset(4000, 4000, ARENA) > 0
+    assert h(4000, 4000) == ARENA["field"]["z"]
+
+
+def test_axis_point_past_the_box_edge_is_rising_wall():
+    # (4310, 0) is just past the box edge (play.halfWidth = 4300) -- the wall
+    # band starts climbing here, box-edge keyed.
+    assert mh.box_edge_inset(4310, 0, ARENA) < 0
+    assert h(4310, 0) > ARENA["field"]["z"]
+
+
+def test_corner_just_outside_the_box_is_rim():
+    # (4400, 4400): both axes exceed halfWidth/halfHeight by 100 -- outside
+    # the box on both axes, inside the wall band (rim width = 200).
+    assert mh.box_edge_inset(4400, 4400, ARENA) < 0
+    assert h(4400, 4400) > ARENA["field"]["z"]
+
+
+def test_far_beyond_the_box_is_flat_rim_top():
+    # (5000, 5000): past rim.outer's wall-width band on both axes -> flat
+    # rim.z, mirrors the old "beyond" band, now box-edge keyed.
+    assert h(5000, 5000) == ARENA["rim"]["z"]

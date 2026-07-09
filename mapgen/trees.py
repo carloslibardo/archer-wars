@@ -190,6 +190,55 @@ def _box_perimeter_band(arena, inset, spacing, seed, tag):
     return out
 
 
+def _corner_clusters(arena, inset, spacing, seed, tag):
+    """Fill the 4 true-corner squares ``_box_perimeter_band`` leaves bare.
+
+    Each edge band walks a single axis at the fixed ``inset`` offset from
+    ONE wall (e.g. the top edge sweeps x across the full span but pins
+    y = halfHeight - inset) — so the ``(halfWidth - inset, halfWidth] x
+    (halfHeight - inset, halfHeight]`` square at each of the 4 corners (and
+    its 3 mirrors) never gets a candidate point from either adjacent edge.
+    Scatter a small deterministic grid inside each corner square, seeded the
+    same way as ``_ring_band``/``_edge_slots``, so the rectangular forest
+    wall reads as a closed perimeter, corners included (Finding 2, Phase 1
+    Task 5.5).
+    """
+    play = arena.get("play")
+    if not play:
+        return []
+    hw, hh = play["halfWidth"], play["halfHeight"]
+    ex, ey = hw - inset, hh - inset
+    n = max(2, int(inset / spacing) + 1)
+    out = []
+    for ci, (sx, sy) in enumerate(((1, 1), (1, -1), (-1, 1), (-1, -1))):
+        for i in range(n):
+            for j in range(n):
+                h = _hash(seed * 2654435761 ^ (tag * 40503), ci * 131071 + i * 977 + j)
+                if (h & 0xFFFF) / 0xFFFF >= 0.55:
+                    continue
+                bx = ex + (hw - ex) * (i + 0.5) / n
+                by = ey + (hh - ey) * (j + 0.5) / n
+                jt = (((h >> 16) & 0xFF) / 255.0 - 0.5) * spacing * 0.5
+                mx = max(ex, min(hw, bx + jt))
+                my = max(ey, min(hh, by + jt))
+                x, y = sx * mx, sy * my
+                r = math.hypot(x, y)
+                if r < SHOP_CLEAR:
+                    continue
+                if in_lane(x, y, arena, r):
+                    continue
+                if near_mount(x, y, arena):
+                    continue
+                out.append({
+                    "x": x,
+                    "y": y,
+                    "model": TREE_MODELS[h % len(TREE_MODELS)],
+                    "yaw": (h >> 8) % 360,
+                    "tag": tag,
+                })
+    return out
+
+
 def place_trees(arena, seed=1337):
     """Return deterministic ent_dota_tree placements for the mesh arena.
 
@@ -218,5 +267,11 @@ def place_trees(arena, seed=1337):
     # forest wall with no visible void beyond the field belt above.
     trees += _box_perimeter_band(
         arena, inset=250.0, spacing=220.0, seed=seed + 13, tag=2,
+    )
+    # Corner clusters (Finding 2, Phase 1 Task 5.5) — same inset as the edge
+    # belt above, so the dense cluster grid picks up exactly where the edge
+    # slots' single-axis walk leaves off, closing the 4 true-corner gaps.
+    trees += _corner_clusters(
+        arena, inset=250.0, spacing=90.0, seed=seed + 19, tag=3,
     )
     return trees

@@ -69,6 +69,20 @@ export function clampToArena(p: Vec2): { x: number; y: number; clamped: boolean 
   return { x: cx, y: cy, clamped: cx !== p[0] || cy !== p[1] };
 }
 
+/**
+ * Signed distance to the nearest play-box wall: positive/zero inside the box,
+ * negative outside — magnitude is the distance to whichever wall (x or y) is
+ * closer. Box-edge (Chebyshev-style) metric for the outer rim band, replacing
+ * the old radial `r = sqrt(x²+y²)` test so the rim wall follows the
+ * rectangular play box, not a circle (War3-fidelity 2026-07-09, Task 5.5).
+ * Mirrors mapgen/mesh_heights.py `box_edge_inset` band-for-band.
+ */
+export function boxEdgeInset(p: Vec2): number {
+  const dx = ARENA.play.halfWidth - Math.abs(p[0] - ARENA.center[0]);
+  const dy = ARENA.play.halfHeight - Math.abs(p[1] - ARENA.center[1]);
+  return Math.min(dx, dy);
+}
+
 export type Vec2 = readonly [number, number];
 export type Zone = "plateau" | "cliff" | "field" | "shallow" | "deep" | "rim";
 
@@ -189,11 +203,18 @@ export function heightAt(p: Vec2): number {
     if (r < moat.bankOutStart) return moat.bedZ;
     return lerp(moat.bedZ, field.z, (r - moat.bankOutStart) / (moat.outer - moat.bankOutStart));
   }
-  if (r < rim.inner) {
-    // Outer field ring hosts the 5 mounts; everywhere else stays flat field.
-    return mountHeightAt(p) ?? field.z;
-  }
-  if (r <= rim.outer) return lerp(field.z, rim.z, (r - rim.inner) / (rim.outer - rim.inner));
+  // Rectangular play-box wall (War3-fidelity 2026-07-09, Task 5.5): the outer
+  // rim band is keyed off the box edge, not radius. A diagonal point (e.g. a
+  // box corner) can sit at a large radius while still being well inside the
+  // box — it must stay flat field, not the old radial rim.z perch. Mounts
+  // are checked first since their footprint reaches this far but never past
+  // the box edge.
+  const mountZ = mountHeightAt(p);
+  if (mountZ !== undefined) return mountZ;
+  const inset = boxEdgeInset(p);
+  if (inset >= 0) return field.z;
+  const wallWidth = rim.outer - rim.inner;
+  if (inset > -wallWidth) return lerp(field.z, rim.z, -inset / wallWidth);
   return rim.z;
 }
 
@@ -210,8 +231,8 @@ export function zoneAt(p: Vec2): Zone {
     if (h < ARENA.moat.waterZ) return "shallow";
     return "field";
   }
-  if (r < ARENA.rim.inner) return "field";
-  return "rim"; // the wall slope and everything beyond it
+  // Box wall, not the old circle (Task 5.5) — see boxEdgeInset.
+  return boxEdgeInset(p) >= 0 ? "field" : "rim";
 }
 
 /** Clockwise tangent × currentSpeed while in water; zero on dry land. */

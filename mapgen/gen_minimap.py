@@ -57,16 +57,20 @@ def mix(a, b, t):
     return tuple(a[i] + (b[i] - a[i]) * t for i in range(3))
 
 cx, cy = SIZE / 2.0, SIZE / 2.0
+RIM_WIDTH = RIM_OUT - RIM_IN
+# Box-edge keyed (War3-fidelity 2026-07-09, Task 5.5): the rim wall/void now
+# renders as a rectangle matching arena["play"], not a ring — mirrors
+# arenaManifest.ts boxEdgeInset / mesh_heights.box_edge_inset.
 for iy in range(SIZE):
     wy = HALF - (iy + 0.5) * SCALE
     for ix in range(SIZE):
         wx = (ix + 0.5) * SCALE - HALF
-        r = math.hypot(wx, wy)
-        if r > RIM_OUT + 100:
+        inset = mesh_heights.box_edge_inset(wx, wy, ARENA)
+        if inset < -(RIM_WIDTH + 100):
             put(ix, iy, *BG)
             continue
         h = mesh_heights.height_at(wx, wy, ARENA)
-        if r > RIM_IN:
+        if inset < 0:
             # rim wall: shade upward toward the top
             c = mix(RIM, RIM_TOP, (h - FIELD_Z) / (RIM_Z - FIELD_Z))
         elif h < WATER_Z:

@@ -17,8 +17,9 @@ so every band is designed on the right side of that line:
   outer field   outer..rim.inner    field.z, EXCEPT the 5 field mounts:
   field mount   d<=topRadius        mounts.z (flat perch)
                 topRadius..baseRadius  384 -> 128 (~39 deg, WALKS — climbable side)
-  rim wall      rim.inner..rim.outer  128 -> 600 (~67 deg, BLOCKS — arena edge)
-  beyond        rim.z
+  rim wall      box_edge_inset in (-W, 0)  128 -> 600 (~67 deg, BLOCKS — box
+                edge of arena["play"], NOT a circle — War3-fidelity 2026-07-09)
+  beyond        box_edge_inset <= -W       rim.z
 
 All band constants come from arena.json, exported from arenaManifest.ts —
 the manifest is the single source of truth; heightAt there mirrors this
@@ -29,6 +30,18 @@ import math
 
 def _lerp(a, b, t):
     return a + (b - a) * max(0.0, min(1.0, t))
+
+
+def box_edge_inset(x, y, arena):
+    """Signed distance to the nearest play-box wall — mirror of
+    arenaManifest.ts boxEdgeInset. Positive/zero inside arena["play"]'s
+    rectangle, negative outside; magnitude is the distance to whichever wall
+    (x or y) is closer. The two implementations must stay identical."""
+    play = arena["play"]
+    cx, cy = arena["center"]
+    dx = play["halfWidth"] - abs(x - cx)
+    dy = play["halfHeight"] - abs(y - cy)
+    return min(dx, dy)
 
 
 def mount_centers(arena):
@@ -104,12 +117,20 @@ def height_at(x, y, arena):
         if r < m["bankOutStart"]:
             return bed
         return _lerp(bed, field, (r - m["bankOutStart"]) / (m["outer"] - m["bankOutStart"]))
-    if r < rim["inner"]:
-        # Outer field ring hosts the 5 field mounts; flat field everywhere else.
-        mh = mount_height_at(x, y, arena)
-        return mh if mh is not None else field
-    if r <= rim["outer"]:
-        return _lerp(field, rim_top, (r - rim["inner"]) / (rim["outer"] - rim["inner"]))
+    # Rectangular play-box wall (War3-fidelity 2026-07-09): keyed off the box
+    # edge, not radius, so a diagonal point (e.g. a box corner) that is still
+    # well inside arena["play"] stays flat field rather than the old radial
+    # rim.z perch. Mount check runs unconditionally — its footprint never
+    # reaches the box edge.
+    mh = mount_height_at(x, y, arena)
+    if mh is not None:
+        return mh
+    inset = box_edge_inset(x, y, arena)
+    if inset >= 0:
+        return field
+    wall_width = rim["outer"] - rim["inner"]
+    if inset > -wall_width:
+        return _lerp(field, rim_top, -inset / wall_width)
     return rim_top
 
 

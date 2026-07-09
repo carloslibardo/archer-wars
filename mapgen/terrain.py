@@ -7,6 +7,8 @@ invisible gameplay layer by construction.
 """
 import math
 
+from mesh_heights import box_edge_inset
+
 WALL_LEVEL = 2
 RIM_LEVEL = 3
 HILLOCK_LEVEL = 1
@@ -155,6 +157,11 @@ def paint_terrain(heights, water, arena, origin, cell_size, grid_w, grid_h):
     )
     wall_out = wall_in + cliff_band
     lane_half = arena["ramps"]["width"] / 2 + arena["ramps"]["shoulder"]
+    # Rim wall band, box-edge keyed (War3-fidelity 2026-07-09, Task 5.5): the
+    # inner plateau wall_in/wall_out band above stays radial (small r, well
+    # inside the box), but the OUTER rim band now follows arena["play"]'s
+    # rectangle, not a circle — mirrors arenaManifest.ts/mesh_heights.py.
+    rim_width = arena["rim"]["outer"] - arena["rim"]["inner"]
     vw = grid_w + 1
     for j in range(grid_h + 1):
         for i in range(vw):
@@ -164,7 +171,7 @@ def paint_terrain(heights, water, arena, origin, cell_size, grid_w, grid_h):
             idx = j * vw + i
             if wall_in <= r <= wall_out and not _within_ramp_angle(x, y, arena, lane_half):
                 heights[idx] = WALL_LEVEL
-            elif arena["rim"]["inner"] <= r <= arena["rim"]["outer"]:
+            elif -rim_width <= box_edge_inset(x, y, arena) <= 0:
                 heights[idx] = RIM_LEVEL
             if (
                 arena["moat"]["inner"] <= r <= arena["moat"]["outer"]

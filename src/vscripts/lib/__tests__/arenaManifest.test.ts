@@ -5,7 +5,7 @@ import { ARENA, distFromCenter, angleOf, isOnRamp, zoneAt, heightAt } from "../a
 import { currentVectorAt, segmentCrossesWater } from "../arenaManifest";
 import { arrowCliffImpact, terrainLaunchAdjust } from "../arenaManifest";
 import { rampEntryPoints, rampTopPoints } from "../arenaManifest";
-import { MAX_PLAY_RADIUS, clampToArena } from "../arenaManifest";
+import { MAX_PLAY_RADIUS, clampToArena, boxEdgeInset } from "../arenaManifest";
 
 describe("arena geometry", () => {
   // deep/shallow probes use an off-ramp angle (half-segment offset) since angle 0
@@ -68,8 +68,12 @@ describe("arena geometry", () => {
     // field mounts: flat 384 top at each mount center, graded side, clear field between
     expect(heightAt([3423.8, 1112.5])).toBe(ARENA.mounts.z);        // mount 0 top (angle 18)
     expect(heightAt([3800, 0])).toBe(ARENA.field.z);                // spawn point clear of mounts
-    expect(heightAt(atOff(4400))).toBeCloseTo(364, 0);              // mid rim wall
-    expect(heightAt(atOff(4600))).toBe(ARENA.rim.z);                // beyond the wall
+    // Box-edge keyed wall (Task 5.5): probe on-axis, not off-ramp-diagonal —
+    // atOff(4400)/atOff(4600) used to land in the OLD circular rim band, but
+    // at that angle they're still well inside the rectangular play box now
+    // (see "rectangular play boundary" below for the diagonal-corner pins).
+    expect(heightAt([4400, 0])).toBeCloseTo(364, 0);                // mid rim wall
+    expect(heightAt([4600, 0])).toBe(ARENA.rim.z);                  // beyond the wall
   });
 
   it("angleOf returns 0..2π", () => {
@@ -158,6 +162,32 @@ describe("rectangular play boundary", () => {
   });
 });
 
+describe("rectangular rim mesh (box wall, not circle — Task 5.5)", () => {
+  // Key regression guard: a diagonal point inside the box on both axes but
+  // OUTSIDE the old circle (r ≈ 5657 > rim.outer=4500) must stay flat field —
+  // proving the corner is a flat clearing now, not a rim.z=600 perch (the
+  // exact void-camp the leash exists to kill, reopened in all 4 corners by
+  // the old radial rim band).
+  it("classifies a box corner interior point as flat field, not a rim perch", () => {
+    expect(zoneAt([4000, 4000])).toBe("field");
+    expect(heightAt([4000, 4000])).toBe(ARENA.field.z);
+    expect(boxEdgeInset([4000, 4000])).toBeGreaterThan(0);
+  });
+
+  it("classifies just past an axis edge as a rising rim wall", () => {
+    expect(zoneAt([4310, 0])).toBe("rim");
+    expect(heightAt([4310, 0])).toBeGreaterThan(ARENA.field.z);
+  });
+
+  it("classifies a true corner just outside the box as rim", () => {
+    expect(zoneAt([4400, 4400])).toBe("rim");
+  });
+
+  it("classifies far beyond the box as the flat rim top", () => {
+    expect(heightAt([5000, 5000])).toBe(ARENA.rim.z);
+  });
+});
+
 describe("arena.json export contract", () => {
   it("ARENA exposes the fields the terrain generator consumes", () => {
     expect(ARENA.plateau.radius).toBeGreaterThan(0);
@@ -210,7 +240,11 @@ describe("arena.json export contract", () => {
     expect(zoneAt([-2700, 0])).toBe("deep");     // bed
     expect(zoneAt([-2900, 0])).toBe("shallow");  // outer bank below the waterline
     expect(zoneAt([-3000, 0])).toBe("field");    // r == moat.outer → bank top, dry
-    expect(zoneAt([4300, 0])).toBe("rim");       // r == rim.inner
+    // Box-edge keyed (Task 5.5): r == rim.inner == play.halfWidth sits exactly
+    // ON the box edge (inset == 0), which is inclusive-inside — "field", not
+    // the old radial "rim". The wall starts just past the edge (see the
+    // "rectangular play boundary" describe block below for the box pins).
+    expect(zoneAt([4300, 0])).toBe("field");     // r == rim.inner == box edge
     expect(zoneAt([4700, 0])).toBe("rim");       // beyond the wall stays raised (600)
   });
 
