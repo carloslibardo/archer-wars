@@ -19,6 +19,12 @@ export class item_archer_ward extends BaseItem {
 
         const ward = CreateUnitByName("npc_archer_ward", point, false, caster, caster, caster.GetTeam());
         if (ward) {
+            // CreateUnitByName's owner params don't reliably stick GetOwner()
+            // for a summoned creature — an explicit SetOwner is required (see
+            // the matching fix + comment in archer_scout_bird.ts, which hit
+            // the exact same "no live ward owned by caster" quality-gate
+            // failure for lack of this call).
+            ward.SetOwner(caster);
             ward.AddNewModifier(caster, undefined, "modifier_invisible", {});
             ward.SetDayTimeVisionRange(visionRadius);
             ward.SetNightTimeVisionRange(visionRadius);

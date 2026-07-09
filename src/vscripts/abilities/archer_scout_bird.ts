@@ -41,11 +41,22 @@ export class archer_scout_bird extends BaseAbility {
             caster.GetTeam(),
         );
         if (bird) {
-            const owner = caster.GetPlayerOwner();
-            if (owner !== undefined) {
-                const playerId = owner.GetPlayerID();
+            // Ownership must be (re-)set explicitly: CreateUnitByName's owner
+            // params don't reliably stick GetOwner() for a summoned creature,
+            // which is why this call exists at all. It was previously gated
+            // behind `caster.GetPlayerOwner() !== undefined` — but that entity
+            // accessor comes back nil for the quality-gate's force-spawned bot
+            // heroes (same class of bug `lib/heroResolve.ts` documents for
+            // GetSelectedHeroEntity/GetAssignedHero), so the gate silently
+            // skipped SetOwner and the gate's "no live scout bird owned by
+            // caster" check failed on every class. `GetPlayerOwnerID()` (the
+            // ID, not the controller entity) stays reliable for these heroes
+            // — see GameMode.ts/botEngine.ts/e2eBots.ts, all of which use the
+            // ID accessor for exactly this reason — so use it here too.
+            bird.SetOwner(caster);
+            const playerId = caster.GetPlayerOwnerID();
+            if (playerId !== -1) {
                 bird.SetControllableByPlayer(playerId, true);
-                bird.SetOwner(caster);
             }
             bird.AddNewModifier(caster, this, "modifier_archer_fade", { duration });
             bird.SetDayTimeVisionRange(visionRadius);

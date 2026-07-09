@@ -20,3 +20,4 @@ panorama_debugger.cfg
 
 # Superpowers SDD scratch (briefs, reports, ledger, review diffs)
 .superpowers/
+artifacts/
