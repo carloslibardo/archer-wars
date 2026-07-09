@@ -148,6 +148,7 @@ export class GameMode {
         Convars.RegisterConvar("archer_wars_e2e_engine_drive", "0", "e2e: drive seated bots via the real BotEngine instead of the homing loop (0 = off)", ConVarFlags.NONE);
         Convars.RegisterConvar("archer_wars_e2e_skills", "0", "e2e: run the all-class all-skill cast exerciser instead of the match loop (0 = off)", ConVarFlags.NONE);
         Convars.RegisterConvar("archer_wars_e2e_quality", "0", "e2e: run the publish quality gate (ability+item effect sweep, then a full match) instead of the match loop (0 = off)", ConVarFlags.NONE);
+        Convars.RegisterConvar("archer_wars_e2e_demo", "0", "e2e: cinematic quality-gate run — camera follows each cast + dwell between steps for a watchable recording (0 = off)", ConVarFlags.NONE);
         Convars.RegisterConvar("archer_wars_e2e_hoveritems", "0", "e2e: grant player 0 a vanilla + custom item for the hover-tooltip sweep (0 = off)", ConVarFlags.NONE);
         Convars.RegisterConvar("archer_wars_fill_bots", "1", "Fill empty FFA slots with bots in real matches (1 = on)", ConVarFlags.NONE);
         Convars.RegisterConvar("archer_wars_bot_difficulty", "1", "Bot difficulty: 0 easy, 1 medium, 2 hard, 3 unfair", ConVarFlags.NONE);

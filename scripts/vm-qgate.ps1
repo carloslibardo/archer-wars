@@ -32,7 +32,7 @@
 param(
   [string]$Dota   = "C:\steamcmd\steamapps\common\dota 2 beta",
   [string]$Addon  = "archer_wars",
-  [int]$LoadSeconds = 1200   # ability sweep (7 classes) + item sweep (19 items) + match, bounded
+  [int]$LoadSeconds = 1500   # ability sweep (7 classes) + item sweep (19 items) + match + demo dwell, bounded
 )
 $ErrorActionPreference = "Continue"
 $win64    = Join-Path $Dota "game\bin\win64"
@@ -72,6 +72,11 @@ $args = @(
   "-windowed","-w","1280","-h","720",
   "+archer_wars_e2e","1","+archer_wars_e2e_kills","5",
   "+archer_wars_e2e_quality","1",
+  # Cinematic mode: camera follows each staged cast + dwell between steps, so the
+  # recording actually SHOWS every skill/item firing instead of the parked spawn
+  # ring (2026-07-09 "video = 2 idle heroes" report). Harmless to the cert
+  # verdict; only adds wall-clock (hence LoadSeconds 1500).
+  "+archer_wars_e2e_demo","1",
   "+dota_launch_custom_game","$Addon","$Addon"
 )
 $proc = Start-Process -FilePath (Join-Path $win64 "dota2.exe") -ArgumentList $args -PassThru

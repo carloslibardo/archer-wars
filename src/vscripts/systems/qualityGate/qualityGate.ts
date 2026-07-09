@@ -237,6 +237,21 @@ const MATCH_KILL_PROOF = 2;
 // enough that a max-range grapple visibly reels the victim >250u, close enough
 // that every skillshot connects within its verify window.
 const DUEL_DISTANCE = 500;
+// Demo/cinematic mode (`archer_wars_e2e_demo 1`, composes with quality gate):
+// locks the recording client's camera onto the acting hero for every staged
+// duel and inserts an extra dwell after each step so a screen-capture of the
+// run is actually watchable — each class visibly casts each skill and each
+// item visibly procs, instead of the camera sitting on the parked spawn ring
+// while the sub-second-paced scripted casts fire off-screen (the 2026-07-09
+// "video shows 2 idle heroes" report). Zero effect on PASS/FAIL — longer
+// waits only give effects MORE time to settle — it just trades wall-clock for
+// a human-viewable recording. Off by default; the headless certification run
+// leaves it 0.
+const DEMO_DWELL_SECONDS = 1.7;
+// Which client's rendered camera the screen-capture follows. The VM launches
+// the custom game as the host (player 0), so we override player 0's camera
+// onto the acting hero even if player 0 also owns a parked roster bot.
+const DEMO_CAMERA_PLAYER = 0 as PlayerID;
 
 interface RunStep extends GateStep {
     retries: number;
@@ -262,6 +277,10 @@ export class QualityGate {
     /** kind:"stat" items need a pre-grant snapshot, taken at buy-verify time
      * and consumed one step later by the effect step (see dispatchBuy). */
     private readonly statSnapshots = new Map<string, Snapshot>();
+    /** Cinematic recording mode (see DEMO_DWELL_SECONDS). Resolved in start(). */
+    private demo = false;
+    /** Extra seconds added to every step delay when `demo` — 0 otherwise. */
+    private dwell = 0;
 
     constructor(
         private readonly roster: PlayerID[],
@@ -279,6 +298,9 @@ export class QualityGate {
         // interleave with the other bows' buys, all 3 end up owned mid-sweep,
         // and they fuse before their individual proc tests can run.
         this.shopPurchase.autoMergeEnabled = false;
+        this.demo = IsInToolsMode() && (Convars.GetInt("archer_wars_e2e_demo") ?? 0) > 0;
+        this.dwell = this.demo ? DEMO_DWELL_SECONDS : 0;
+        if (this.demo) print("[QGATE] demo/cinematic mode ON — camera follows each cast, dwell added");
         const kits = this.buildKits();
         const plan = buildGatePlan(kits, SHOP_ITEMS.map(i => i.internalName));
         const runSteps: RunStep[] = plan.map(step => ({ ...step, retries: 0 }));
@@ -290,7 +312,15 @@ export class QualityGate {
         const abSteps = runSteps.filter(s => s.phase !== "match" && s.kind !== "merge");
         this.scheduler = new GateScheduler<RunStep>(abSteps, matchStep, mergeStep);
         print(`[QGATE] exercising ${abSteps.length} ability/item step(s) + match across ${this.roster.length} bot(s)`);
-        Timers.CreateTimer(CAST_GAP, () => this.tick());
+        // Single self-rescheduling driver: tick() returns the seconds until the
+        // next fire (undefined ends the chain — Phase C then drives itself). In
+        // demo mode we pad every non-terminal delay by `dwell` so each cast is
+        // on-screen long enough to watch; correctness is unaffected (see
+        // DEMO_DWELL_SECONDS).
+        Timers.CreateTimer(CAST_GAP, () => {
+            const next = this.tick();
+            return next === undefined ? undefined : next + this.dwell;
+        });
         // Independent global backstop — see GLOBAL_WATCHDOG_SECONDS. Runs even
         // if the tick chain dies, so [QGATE] SUMMARY + done always print and the
         // VM runner never polls to a verdictless timeout.
@@ -758,6 +788,10 @@ export class QualityGate {
         victim.Stop();
         victim.SetHealth(victim.GetMaxHealth());
         hero.SetHealth(hero.GetMaxHealth());
+        // Face the caster at its victim so the cast animation reads on camera,
+        // then lock the recording client's view onto the caster (demo only).
+        hero.FaceTowards(victim.GetAbsOrigin());
+        if (this.demo) PlayerResource.SetCameraTarget(DEMO_CAMERA_PLAYER, hero);
     }
 
     /**
