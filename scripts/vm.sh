@@ -66,6 +66,16 @@ case "${1:-}" in
     ssh "${SSH_OPTS[@]}" builder@localhost \
       "cd $RVM; \$env:Path += \";\$env:USERPROFILE\\.bun\\bin\"; & node_modules\\.bin\\tstl.exe --project src\\vscripts\\tsconfig.json | Select-Object -Last 3; echo (\"TSTL_EXIT=\" + \$LASTEXITCODE)"
 
+    # Panorama .js are gitignored build artifacts (never tracked), so the git
+    # sync above does NOT refresh them -- panels (cameraDirector/loadingScreen/
+    # shop/etc.) would otherwise run stale (root cause of the 2026-07-09
+    # "camera won't move" + "loading screen didn't update" reports). tsc-emit
+    # them on the VM from the freshly-synced .ts so the recorder's
+    # resourcecompiler pass compiles current panels.
+    echo "building panorama on VM (tsc)..."
+    ssh "${SSH_OPTS[@]}" builder@localhost \
+      "cd $RVM; & node_modules\\.bin\\tsc.exe --project src\\panorama\\tsconfig.json; echo (\"TSC_PANORAMA_EXIT=\" + \$LASTEXITCODE)"
+
     # The aw_qgate scheduled task runs C:\aw\vm-qgate.ps1 (out-of-checkout,
     # mirroring the aw_smoke_* tasks), so refresh that copy from the synced
     # repo. One-time registration (run-as carlos, interactive/session-1 for
@@ -102,6 +112,193 @@ case "${1:-}" in
     grep -E "QGATE RESULT|QGATE FAIL|QGATE DONE" "$OUTDIR/aw-qgate-result.txt" 2>/dev/null || echo "(result file not pulled)"
     echo "--- FAIL LINES ---"
     grep -E "\[QGATE\] FAIL" "$OUTDIR/aw-qgate-result.txt" 2>/dev/null || true
+
+    kill "$TUNNEL_PID" 2>/dev/null || true
+    trap - EXIT
+    gcloud compute instances stop "$VM" --project="$P" --zone="$Z"
+    ;;
+  match)
+    # Real engine-driven bot match recording (companion to `qgate`, which
+    # records the STAGED quality-gate cast sweep, not a real match): start VM
+    # if stopped -> sync repo to main -> stage vm-match.ps1 -> trigger the
+    # SAME aw_qgate scheduled task (Interactive principal, session 1 -- reuse,
+    # no new schtasks registration) -> poll C:\aw-match-result.txt for the
+    # terminal line -> scp back result/chapters/mp4/console.log to
+    # artifacts/match/<timestamp>/ -> print summary + any WIN/error lines ->
+    # stop VM. Cloned from the qgate) case above; see its comments for the
+    # sync/schtasks/poll/scp story.
+    SSH_OPTS=(-i "$KEY" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -p 2222)
+    RVM='C:\aw\archer-wars'
+
+    STATUS="$(gcloud compute instances describe "$VM" --project="$P" --zone="$Z" --format='get(status)')"
+    if [ "$STATUS" != "RUNNING" ]; then
+      gcloud compute instances start "$VM" --project="$P" --zone="$Z"
+    fi
+
+    gcloud compute start-iap-tunnel "$VM" 22 --local-host-port=localhost:2222 --project="$P" --zone="$Z" &
+    TUNNEL_PID=$!
+    trap 'kill "$TUNNEL_PID" 2>/dev/null' EXIT
+    for i in $(seq 1 90); do
+      ssh "${SSH_OPTS[@]}" builder@localhost "echo ready" >/dev/null 2>&1 && break
+      sleep 2
+    done
+
+    # Sync: the VM has NO `gh` on PATH and its Git Credential Manager can't
+    # prompt over a non-tty SSH session, so the token is minted HERE (Mac,
+    # via the local gh keyring) and passed one-shot into the fetch URL.
+    # `-c credential.helper=` keeps it out of the VM's stored creds; the
+    # `grep -v` scrubs it from any echoed output. Never persisted on the VM.
+    REF="${REF:-main}"
+    echo "syncing $VM to $REF..."
+    TOKEN="$(gh auth token)"
+    ssh "${SSH_OPTS[@]}" builder@localhost \
+      "cd $RVM; git -c credential.helper= fetch \"https://x-access-token:${TOKEN}@github.com/carloslibardo/archer-wars.git\" $REF; git reset --hard FETCH_HEAD" \
+      | grep -v x-access-token
+    unset TOKEN
+
+    # Dota loads COMPILED Lua (game/scripts/vscripts, junctioned into the
+    # addon) -- syncing .ts source is not enough, tstl must regenerate the
+    # Lua on the VM or the match runs stale code.
+    echo "building lua on VM (tstl)..."
+    ssh "${SSH_OPTS[@]}" builder@localhost \
+      "cd $RVM; \$env:Path += \";\$env:USERPROFILE\\.bun\\bin\"; & node_modules\\.bin\\tstl.exe --project src\\vscripts\\tsconfig.json | Select-Object -Last 3; echo (\"TSTL_EXIT=\" + \$LASTEXITCODE)"
+
+    # Panorama .js are gitignored build artifacts (never tracked), so the git
+    # sync above does NOT refresh them -- panels (cameraDirector/loadingScreen/
+    # shop/etc.) would otherwise run stale (root cause of the 2026-07-09
+    # "camera won't move" + "loading screen didn't update" reports). tsc-emit
+    # them on the VM from the freshly-synced .ts so the recorder's
+    # resourcecompiler pass compiles current panels.
+    echo "building panorama on VM (tsc)..."
+    ssh "${SSH_OPTS[@]}" builder@localhost \
+      "cd $RVM; & node_modules\\.bin\\tsc.exe --project src\\panorama\\tsconfig.json; echo (\"TSC_PANORAMA_EXIT=\" + \$LASTEXITCODE)"
+
+    # The aw_qgate scheduled task runs C:\aw\vm-qgate.ps1 (out-of-checkout,
+    # mirroring the aw_smoke_* tasks) -- REUSED here: stage vm-match.ps1 over
+    # that same path so the task's existing registration (run-as carlos,
+    # interactive/session-1 for the GPU display head) drives the real-match
+    # script instead. Overwrites whatever `vm.sh qgate` last staged there;
+    # alternating between qgate/match runs is fine since each run restages
+    # its own script first.
+    echo "staging vm-match.ps1 to C:\\aw\\vm-qgate.ps1 (reusing aw_qgate task)..."
+    ssh "${SSH_OPTS[@]}" builder@localhost "Copy-Item $RVM\\scripts\\vm-match.ps1 C:\\aw\\vm-qgate.ps1 -Force"
+
+    # Validation flag (1 = coverage recording w/ stipend; 0 = real no-stipend
+    # match proving organic buys). vm-match.ps1 reads C:\aw\match-validation.txt.
+    VALIDATION="${VALIDATION:-1}"
+    echo "setting validation mode = $VALIDATION..."
+    ssh "${SSH_OPTS[@]}" builder@localhost "Set-Content -Path C:\\aw\\match-validation.txt -Value $VALIDATION -NoNewline"
+
+    echo "running aw_qgate scheduled task..."
+    ssh "${SSH_OPTS[@]}" builder@localhost "schtasks /run /tn aw_qgate"
+
+    echo "polling C:\\aw-match-result.txt for completion (bounded run, ~15min)..."
+    for i in $(seq 1 120); do
+      sleep 30
+      OUT="$(ssh "${SSH_OPTS[@]}" builder@localhost 'Get-Content C:\aw-match-result.txt' 2>/dev/null || true)"
+      if echo "$OUT" | grep -q "MATCH DONE"; then
+        echo "match finished."
+        break
+      fi
+    done
+
+    TS="$(date -u +%Y%m%dT%H%M%SZ)"
+    if [ "$VALIDATION" = "0" ]; then OUTDIR="artifacts/realmatch/$TS"; else OUTDIR="artifacts/match/$TS"; fi
+    mkdir -p "$OUTDIR"
+    scp -P 2222 -i "$KEY" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
+      builder@localhost:C:/aw-match-result.txt "$OUTDIR/" 2>/dev/null || true
+    scp -P 2222 -i "$KEY" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
+      builder@localhost:C:/aw-match-chapters.txt "$OUTDIR/" 2>/dev/null || true
+    scp -P 2222 -i "$KEY" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
+      builder@localhost:C:/aw-match.mp4 "$OUTDIR/" 2>/dev/null || true
+    scp -P 2222 -i "$KEY" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
+      "builder@localhost:C:/steamcmd/steamapps/common/dota 2 beta/game/dota/console.log" "$OUTDIR/" 2>/dev/null || true
+
+    echo "--- MATCH SUMMARY ($OUTDIR/aw-match-result.txt) ---"
+    grep -E "MATCH RESULT|MATCH FAIL|MATCH DONE" "$OUTDIR/aw-match-result.txt" 2>/dev/null || echo "(result file not pulled)"
+    echo "--- WIN / ERROR LINES ---"
+    grep -E "\[E2E\] WIN|Script Error" "$OUTDIR/aw-match-result.txt" 2>/dev/null || true
+
+    kill "$TUNNEL_PID" 2>/dev/null || true
+    trap - EXIT
+    gcloud compute instances stop "$VM" --project="$P" --zone="$Z"
+    ;;
+  realmatch)
+    # Real, NO-stipend match: same pipeline as `match` but validation OFF, to
+    # prove bots buy organically on the 150g/kill economy (shop-commit fix, not
+    # gated). Re-execs match) with VALIDATION=0 → artifacts/realmatch/<ts>/.
+    VALIDATION=0 exec "$0" match
+    ;;
+  skills)
+    # SkillsExercise recording (companion to `match`): drives one bot per class
+    # through EVERY ability (ults force-leveled + cast + cooldown-verified) and
+    # one carrier through every active item, one cast at a time with PASS/FAIL
+    # console verdicts, while ffmpeg records C:\aw-skills.mp4. This is the
+    # deterministic backstop layer (spec 001 US3) that proves the abilities the
+    # organic FFA match never surfaces (ults, locate). Cloned from match) — see
+    # its comments for the sync/schtasks/poll/scp story. Stages
+    # vm-smoke-skills.ps1 over the aw_qgate task; polls C:\aw-smoke-result.txt
+    # for "smoke done"; pulls console.log + aw-skills.mp4 to artifacts/skills/.
+    SSH_OPTS=(-i "$KEY" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -p 2222)
+    RVM='C:\aw\archer-wars'
+
+    STATUS="$(gcloud compute instances describe "$VM" --project="$P" --zone="$Z" --format='get(status)')"
+    if [ "$STATUS" != "RUNNING" ]; then
+      gcloud compute instances start "$VM" --project="$P" --zone="$Z"
+    fi
+
+    gcloud compute start-iap-tunnel "$VM" 22 --local-host-port=localhost:2222 --project="$P" --zone="$Z" &
+    TUNNEL_PID=$!
+    trap 'kill "$TUNNEL_PID" 2>/dev/null' EXIT
+    for i in $(seq 1 90); do
+      ssh "${SSH_OPTS[@]}" builder@localhost "echo ready" >/dev/null 2>&1 && break
+      sleep 2
+    done
+
+    REF="${REF:-main}"
+    echo "syncing $VM to $REF..."
+    TOKEN="$(gh auth token)"
+    ssh "${SSH_OPTS[@]}" builder@localhost \
+      "cd $RVM; git -c credential.helper= fetch \"https://x-access-token:${TOKEN}@github.com/carloslibardo/archer-wars.git\" $REF; git reset --hard FETCH_HEAD" \
+      | grep -v x-access-token
+    unset TOKEN
+
+    echo "building lua on VM (tstl)..."
+    ssh "${SSH_OPTS[@]}" builder@localhost \
+      "cd $RVM; \$env:Path += \";\$env:USERPROFILE\\.bun\\bin\"; & node_modules\\.bin\\tstl.exe --project src\\vscripts\\tsconfig.json | Select-Object -Last 3; echo (\"TSTL_EXIT=\" + \$LASTEXITCODE)"
+
+    echo "building panorama on VM (tsc)..."
+    ssh "${SSH_OPTS[@]}" builder@localhost \
+      "cd $RVM; & node_modules\\.bin\\tsc.exe --project src\\panorama\\tsconfig.json; echo (\"TSC_PANORAMA_EXIT=\" + \$LASTEXITCODE)"
+
+    echo "staging vm-smoke-skills.ps1 to C:\\aw\\vm-qgate.ps1 (reusing aw_qgate task)..."
+    ssh "${SSH_OPTS[@]}" builder@localhost "Copy-Item $RVM\\scripts\\vm-smoke-skills.ps1 C:\\aw\\vm-qgate.ps1 -Force"
+
+    echo "running aw_qgate scheduled task..."
+    ssh "${SSH_OPTS[@]}" builder@localhost "schtasks /run /tn aw_qgate"
+
+    echo "polling C:\\aw-smoke-result.txt for completion (bounded run, ~8min)..."
+    for i in $(seq 1 90); do
+      sleep 30
+      OUT="$(ssh "${SSH_OPTS[@]}" builder@localhost 'Get-Content C:\aw-smoke-result.txt' 2>/dev/null || true)"
+      if echo "$OUT" | grep -q "smoke done"; then
+        echo "skills run finished."
+        break
+      fi
+    done
+
+    TS="$(date -u +%Y%m%dT%H%M%SZ)"
+    OUTDIR="artifacts/skills/$TS"
+    mkdir -p "$OUTDIR"
+    scp -P 2222 -i "$KEY" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
+      builder@localhost:C:/aw-smoke-result.txt "$OUTDIR/" 2>/dev/null || true
+    scp -P 2222 -i "$KEY" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
+      builder@localhost:C:/aw-skills.mp4 "$OUTDIR/" 2>/dev/null || true
+    scp -P 2222 -i "$KEY" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
+      "builder@localhost:C:/steamcmd/steamapps/common/dota 2 beta/game/dota/console.log" "$OUTDIR/" 2>/dev/null || true
+
+    echo "--- SKILLS SUMMARY ($OUTDIR/aw-smoke-result.txt) ---"
+    grep -E "SKILLS RESULT|SKILLS FAIL|smoke done" "$OUTDIR/aw-smoke-result.txt" 2>/dev/null || echo "(result file not pulled)"
 
     kill "$TUNNEL_PID" 2>/dev/null || true
     trap - EXIT
@@ -157,5 +354,5 @@ case "${1:-}" in
     trap - EXIT
     echo "VM left RUNNING for a chained qgate (run: scripts/vm.sh stop  when done)."
     ;;
-  *) echo "usage: $0 {create|start|stop|ip|tunnel|ssh|qgate|buildmap}   (REF=<branch> overrides the git ref for qgate/buildmap)"; exit 1 ;;
+  *) echo "usage: $0 {create|start|stop|ip|tunnel|ssh|qgate|match|buildmap}   (REF=<branch> overrides the git ref for qgate/match/buildmap)"; exit 1 ;;
 esac

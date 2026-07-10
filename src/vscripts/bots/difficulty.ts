@@ -22,7 +22,7 @@ export interface DifficultyParams {
     fadeRule: "never" | "lowHp" | "bigThreat" | "optimal";
     /** 0 basic arrow only, 1 + class ability, 2 full kit, 3 full kit + combos. */
     kitTier: 0 | 1 | 2 | 3;
-    shoppingTier: "none" | "basic" | "full" | "fullActives";
+    shoppingTier: "none" | "basic" | "full" | "fullActives" | "validation";
     locateRule: "never" | "offCooldown" | "noVisibleEnemy" | "hunting";
     /** Retreat when HP fraction drops to this. */
     retreatHpPct: number;

@@ -11,6 +11,7 @@
         <include src="file://{resources}/scripts/custom_game/localHud.js" />
         <include src="file://{resources}/scripts/custom_game/shopPanel.js" />
         <include src="file://{resources}/scripts/custom_game/cameraClamp.js" />
+        <include src="file://{resources}/scripts/custom_game/cameraDirector.js" />
         <include src="file://{resources}/scripts/custom_game/heroPickHint.js" />
         <include src="file://{resources}/scripts/custom_game/classSelect.js" />
         <include src="file://{resources}/scripts/custom_game/botSelect.js" />

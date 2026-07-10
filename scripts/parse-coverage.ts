@@ -1,0 +1,131 @@
+/**
+ * Mac-side coverage report for a validation recording (spec 001, US2).
+ *
+ * Reads a captured console.log, extracts the `[COVERAGE]` event stream the
+ * in-engine validationLedger printed, and cross-references it against the
+ * canonical catalogs (7 classes / 13 abilities / 19 items + fused artifact) to
+ * emit a coverage table + an EXPLICIT gap list (spec FR-007: no silent
+ * omission). Writes `coverage.md` next to the log.
+ *
+ *   bun run scripts/parse-coverage.ts <console.log> [more-console.log ...]
+ *
+ * Multiple logs are UNIONED — pass the engine-drive match log (organic buys +
+ * combat casts) together with the `archer_wars_e2e_skills` log (SkillsExercise:
+ * every ability force-leveled + cast + verified released, plus every active item
+ * cast). The two-layer proof (spec 001 US2 organic recording + US3 deterministic
+ * backstop) then reports as one union.
+ *
+ * Besides the in-engine `[COVERAGE]` stream, this also ingests `[SKILLS] PASS`
+ * lines: a PASS is a REAL cast that the exerciser verified released (cooldown
+ * started / charge consumed), so it counts as an ability observed — or, for an
+ * `item_*` active, an item used. Force-leveling an ult to cast it is legitimate
+ * (the ability's real code runs); no effect is faked.
+ *
+ * Catalog ids are imported from source (heroPick / itemCatalog) so the report
+ * can't drift from the game; the 13 abilities are the KV set
+ * (game/scripts/npc/npc_abilities_custom.txt) — kept here with a source note.
+ */
+import { readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { buildCoverageReport, parseCoverageLine, type CoverageEvent } from "../src/vscripts/systems/validationLedger";
+import { ALLOWED_ARCHER_HEROES, TIER_LOCKED_HERO_LIST } from "../src/vscripts/systems/heroPick";
+import { SHOP_ITEMS } from "../src/vscripts/lib/itemCatalog";
+import { ELEMENTAL_BOW_ITEM } from "../src/vscripts/lib/elementalBow";
+
+const CLASSES: readonly string[] = [...ALLOWED_ARCHER_HEROES, ...TIER_LOCKED_HERO_LIST];
+
+// Source of truth: game/scripts/npc/npc_abilities_custom.txt + abilities/*.ts.
+const ABILITIES: readonly string[] = [
+    "archer_arrow",
+    "archer_spread_shot",
+    "archer_sniper_shot",
+    "archer_hook",
+    "archer_explosive_arrow",
+    "archer_spread_shot_volley",
+    "archer_sniper_shot_deadeye",
+    "archer_locate",
+    "archer_fade",
+    "archer_scout_bird",
+    "archer_detonate",
+    "archer_holy_arrow",
+    "archer_grapple_volley",
+];
+
+const ITEMS: readonly string[] = [...SHOP_ITEMS.map(i => i.internalName), ELEMENTAL_BOW_ITEM];
+
+/**
+ * A `[SKILLS] PASS pN <class> <name> (<detail>)` line is a verified real cast.
+ * Maps to an ability observed (`archer_*`) or an item used (`item_*`).
+ */
+function parseSkillsPassLine(line: string): CoverageEvent | undefined {
+    const marker = line.indexOf("[SKILLS] PASS ");
+    if (marker < 0) return undefined;
+    const rest = line.slice(marker + "[SKILLS] PASS ".length).trim();
+    const tokens = rest.split(/\s+/);
+    // tokens: [ "p<id>", "<class>", "<name>", "(detail...)" ]
+    if (tokens.length < 3) return undefined;
+    const player = Number(tokens[0].replace(/^p/, "")) || 0;
+    const name = tokens[2];
+    if (name.startsWith("archer_")) return { kind: "ability", player, name, t: 0 };
+    if (name.startsWith("item_")) return { kind: "item-used", player, name, t: 0 };
+    return undefined;
+}
+
+function main(): void {
+    const logPaths = process.argv.slice(2);
+    if (logPaths.length === 0) {
+        console.error("usage: bun run scripts/parse-coverage.ts <console.log> [more-console.log ...]");
+        process.exit(2);
+    }
+    const events: CoverageEvent[] = [];
+    for (const logPath of logPaths) {
+        const text = readFileSync(logPath, "utf8");
+        for (const line of text.split("\n")) {
+            const e = parseCoverageLine(line) ?? parseSkillsPassLine(line);
+            if (e) events.push(e);
+        }
+    }
+    const logPath = logPaths[0];
+
+    const report = buildCoverageReport(events, { classes: CLASSES, abilities: ABILITIES, items: ITEMS });
+    const buys = events.filter(e => e.kind === "item-bought");
+    const distinctBought = new Set(buys.map(e => e.name));
+
+    const section = (title: string, s: { observed: string[]; missing: string[] }, total: number): string => {
+        const lines = [
+            `### ${title}: ${s.observed.length}/${total}`,
+            "",
+            ...s.observed.map(n => `- [x] ${n}`),
+            ...s.missing.map(n => `- [ ] ${n}  ← GAP`),
+            "",
+        ];
+        return lines.join("\n");
+    };
+
+    const md = [
+        `# Coverage Report — validation recording`,
+        "",
+        `Source: ${logPaths.map(p => `\`${p}\``).join(", ")}`,
+        `Coverage events parsed: ${events.length}`,
+        "",
+        `- Item purchases (bought events): ${buys.length} total, ${distinctBought.size} distinct item ids`,
+        "",
+        section("Classes", report.classes, CLASSES.length),
+        section("Abilities", report.abilities, ABILITIES.length),
+        section("Items", report.items, ITEMS.length),
+        "## Thresholds (spec 001 SC-001/SC-002)",
+        "",
+        `- SC-001 buys > 0 & ≥5 distinct: ${buys.length > 0 && distinctBought.size >= 5 ? "PASS" : "FAIL"} (${distinctBought.size} distinct)`,
+        `- SC-002 classes 7/7: ${report.classes.observed.length === CLASSES.length ? "PASS" : "FAIL"} (${report.classes.observed.length}/7)`,
+        `- SC-002 abilities ≥12/13: ${report.abilities.observed.length >= 12 ? "PASS" : "FAIL"} (${report.abilities.observed.length}/13)`,
+        `- SC-002 items ≥12/19: ${report.items.observed.length >= 12 ? "PASS" : "FAIL"} (${report.items.observed.length}/${ITEMS.length})`,
+        "",
+    ].join("\n");
+
+    const outPath = join(dirname(logPath), "coverage.md");
+    writeFileSync(outPath, md);
+    console.log(md);
+    console.log(`\nwrote ${outPath}`);
+}
+
+main();

@@ -1,0 +1,214 @@
+/**
+ * Roaming "match director" camera for the recording client (player 0) — makes
+ * a bot-vs-bot e2e match watchable by pointing the camera at the hottest
+ * fight instead of leaving it wherever the last cast happened to leave it
+ * (systems/qualityGate/qualityGate.ts's demo camera only follows ONE bot's
+ * casts; this follows the match). Opt-in via `archer_wars_e2e_director`.
+ *
+ * Pure focus-picking logic lives at the top so vitest can import it without
+ * any engine globals (mirrors the qualityGate/effectChecks.ts pattern);
+ * engine-facing event/timer wiring lives in the `MatchDirector` class below.
+ */
+import { heroForPlayer } from "../lib/heroResolve";
+
+/** Alive bot hero, flattened to the fields pickFocus needs. */
+export interface FocusHero {
+    playerId: number;
+    x: number;
+    y: number;
+}
+
+/** Most recent kill credit, for the post-kill snap-to-killer window. */
+export interface LastKill {
+    playerId: number;
+    at: number;
+}
+
+/** Seconds after a kill that the camera stays pinned on the killer. */
+const KILL_FOCUS_WINDOW_S = 2.5;
+/** Cluster radius (game units) for "densest fight" scoring. */
+const CLUSTER_RADIUS = 1400;
+
+/**
+ * Which playerId the director camera should point at right now.
+ *
+ *  - Within KILL_FOCUS_WINDOW_S of a kill, focus the killer — IF it's still
+ *    alive (present in `heroes`). A killer who died in the meantime (or a
+ *    stale/unresolved credit) falls through to the cluster rule below rather
+ *    than pointing at nothing.
+ *  - Otherwise focus whichever hero has the most OTHER heroes within
+ *    `clusterRadius` of it — the densest fight on the map. Ties break to the
+ *    lowest playerId for determinism (stable across identical frames).
+ *  - Empty roster (nobody left alive to look at) returns undefined.
+ */
+export function pickFocus(
+    heroes: readonly FocusHero[],
+    lastKill: LastKill | undefined,
+    now: number,
+    clusterRadius: number = CLUSTER_RADIUS,
+): number | undefined {
+    if (heroes.length === 0) return undefined;
+
+    if (lastKill !== undefined && now - lastKill.at <= KILL_FOCUS_WINDOW_S) {
+        const killer = heroes.find(h => h.playerId === lastKill.playerId);
+        if (killer !== undefined) return killer.playerId;
+    }
+
+    let bestId = heroes[0].playerId;
+    let bestCount = -1;
+    for (const h of heroes) {
+        let count = 0;
+        for (const other of heroes) {
+            if (other.playerId === h.playerId) continue;
+            const dx = other.x - h.x;
+            const dy = other.y - h.y;
+            if (dx * dx + dy * dy <= clusterRadius * clusterRadius) count++;
+        }
+        if (count > bestCount || (count === bestCount && h.playerId < bestId)) {
+            bestCount = count;
+            bestId = h.playerId;
+        }
+    }
+    return bestId;
+}
+
+/**
+ * The look-at POINT for a chosen focus hero: the centroid of that hero and
+ * every other hero within `clusterRadius` of it. Framing the whole local
+ * skirmish (not one hero's exact spot) keeps the fight on screen even as
+ * individuals juke — a single-hero look-at kept landing on empty field a beat
+ * after the hero moved (VM 2026-07-09). Returns undefined if the focus hero
+ * isn't in the list (dead/absent).
+ */
+export function focusPoint(
+    heroes: readonly FocusHero[],
+    focusId: number,
+    clusterRadius: number = CLUSTER_RADIUS,
+): { x: number; y: number } | undefined {
+    const focus = heroes.find(h => h.playerId === focusId);
+    if (focus === undefined) return undefined;
+    let sx = focus.x;
+    let sy = focus.y;
+    let n = 1;
+    for (const other of heroes) {
+        if (other.playerId === focus.playerId) continue;
+        const dx = other.x - focus.x;
+        const dy = other.y - focus.y;
+        if (dx * dx + dy * dy <= clusterRadius * clusterRadius) {
+            sx += other.x;
+            sy += other.y;
+            n++;
+        }
+    }
+    return { x: sx / n, y: sy / n };
+}
+
+/**
+ * Focus is PUBLISHED to this net table (key "focus" -> {x, y}) for the Panorama
+ * camera director to act on — the server-side PlayerResource.SetCameraTarget
+ * does NOT move the tools recording client's camera here (verified on the VM
+ * 2026-07-09: camera stayed parked on map center for a whole match while bots
+ * fought all over the field), whereas the client-side GameUI camera call the
+ * cameraClamp already uses DOES. So vscripts only decides WHERE to look;
+ * content/panorama/scripts/custom_game/cameraDirector.ts moves the camera.
+ */
+const DIRECTOR_NET_TABLE = "archer_wars_director";
+/**
+ * How often the camera re-frames the fight outside the kill snap. Short (0.75s)
+ * so a moving skirmish stays centered — at 2s the look-at lagged the fight and
+ * frames kept landing on empty field a beat after everyone moved.
+ */
+const RETHINK_INTERVAL_S = 0.75;
+/** Max player slot to scan for alive bot heroes (mirrors e2eBots.ts). */
+const MAX_PLAYER_SLOTS = 24;
+
+function directorEnabled(): boolean {
+    return IsInToolsMode() && (Convars.GetInt("archer_wars_e2e_director") ?? 0) > 0;
+}
+
+export class MatchDirector {
+    private started = false;
+    private lastKill: LastKill | undefined;
+
+    /**
+     * Engages the roaming camera. No-op unless tools mode + the convar are
+     * both set, so wiring this in unconditionally (e2eBots.ts) is safe for
+     * every other run mode.
+     */
+    public start(): void {
+        if (this.started || !directorEnabled()) return;
+        this.started = true;
+        print("[DIRECTOR] roaming camera engaged");
+
+        ListenToGameEvent("entity_killed", event => this.onEntityKilled(event), undefined);
+        Timers.CreateTimer(RETHINK_INTERVAL_S, () => this.rethink());
+    }
+
+    /**
+     * Same killer-credit resolution as GameMode.onEntityKilled: only real-hero
+     * kills count (skip ward/creep/tower kills — not the "fight" this camera
+     * cares about), and the credited killer is the attacker's player owner,
+     * excluding self-kills and unresolved (-1) owners. If the credit can't be
+     * resolved, leave lastKill as-is rather than throwing — a missed snap just
+     * means the periodic rethink picks up the fight instead.
+     */
+    private onEntityKilled(event: EntityKilledEvent): void {
+        const killed = EntIndexToHScript(event.entindex_killed) as CDOTA_BaseNPC | undefined;
+        if (!killed || !killed.IsRealHero()) return;
+
+        const attacker = EntIndexToHScript(event.entindex_attacker) as CDOTA_BaseNPC | undefined;
+        const owner = attacker?.GetPlayerOwnerID();
+        if (owner === undefined || owner === -1 || owner === killed.GetPlayerOwnerID()) return; // no self-kill snap
+
+        this.lastKill = { playerId: owner, at: GameRules.GetGameTime() };
+
+        // Snap immediately so the recording cuts to the action without
+        // waiting up to RETHINK_INTERVAL_S — the periodic timer takes over
+        // from here (and re-confirms the killer is still alive next tick).
+        const killerHero = heroForPlayerId(owner);
+        if (killerHero !== undefined && killerHero.IsAlive()) {
+            const p = killerHero.GetAbsOrigin();
+            publishPoint(p.x, p.y);
+        }
+    }
+
+    /** Self-rescheduling: gather the alive bot roster, pick + frame the fight. */
+    private rethink(): number {
+        const heroes = aliveBotHeroFoci();
+        const focusId = pickFocus(heroes, this.lastKill, GameRules.GetGameTime());
+        if (focusId !== undefined) {
+            const point = focusPoint(heroes, focusId);
+            if (point !== undefined) publishPoint(point.x, point.y);
+        }
+        return RETHINK_INTERVAL_S;
+    }
+}
+
+/**
+ * Publish the look-at POINT for the Panorama camera director. `t` (game time)
+ * is included so the client only moves on a fresh update (and could ease
+ * between points instead of snapping).
+ */
+function publishPoint(x: number, y: number): void {
+    CustomNetTables.SetTableValue(DIRECTOR_NET_TABLE, "focus", { x, y, t: GameRules.GetGameTime() });
+}
+
+/** heroForPlayer, PlayerID-cast for callers that only have a raw number. */
+function heroForPlayerId(playerId: PlayerID): CDOTA_BaseNPC_Hero | undefined {
+    return heroForPlayer(playerId);
+}
+
+/** Alive bot heroes (fake clients only — never point the director at a human), flattened for pickFocus. */
+function aliveBotHeroFoci(): FocusHero[] {
+    const foci: FocusHero[] = [];
+    for (let id = 0; id < MAX_PLAYER_SLOTS; id++) {
+        const playerId = id as PlayerID;
+        if (!PlayerResource.IsValidPlayerID(playerId)) continue;
+        if (!PlayerResource.IsFakeClient(playerId)) continue;
+        const hero = heroForPlayer(playerId);
+        if (hero === undefined || !hero.IsAlive()) continue;
+        const pos = hero.GetAbsOrigin();
+        foci.push({ playerId: id, x: pos.x, y: pos.y });
+    }
+    return foci;
+}

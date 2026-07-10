@@ -61,6 +61,15 @@ interface CustomNetTableDeclarations {
         string,
         { fill: number; count: number; difficulty: number; hostPlayerId: number }
     >;
+
+    /**
+     * Singleton (key "focus") roaming-camera look-at point for the e2e match
+     * recording, written by `systems/matchDirector.ts` (server picks the
+     * hottest fight) and consumed by `panorama/cameraDirector.ts` (client
+     * moves the camera — the only camera API that works for the tools host).
+     * `t` is server game time, so the client can detect a fresh update.
+     */
+    archer_wars_director: Record<string, { x: number; y: number; t: number }>;
 }
 
 interface ShopCatalogEntry {

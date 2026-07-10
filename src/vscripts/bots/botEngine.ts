@@ -1,10 +1,12 @@
 import { heroForPlayer } from "../lib/heroResolve";
 import { ShopZone } from "../systems/shopZone";
+import type { ShopPurchase } from "../systems/shopPurchase";
 import { BotAgent } from "./botAgent";
 import { drainCombatDiag } from "./combatDiag";
 import { DifficultyParams, difficultyFromConvar } from "./difficulty";
 import { Perception } from "./perception";
 import { personaFor } from "./persona";
+import { BOW_CARRIER_ROTATE, type ShoppingTier } from "./shopBrain";
 import { threatRegistry } from "./threatRegistrySingleton";
 
 /**
@@ -31,6 +33,21 @@ export class BotEngine {
     constructor(
         private readonly shopZone: ShopZone,
         private readonly profileOverride?: DifficultyParams,
+        // Real matches inject the shared shop handler so bot buys go through the
+        // authentic path (eligibility re-check + confirmation + elemental-bow
+        // fusion). Absent (unit tests) → BotAgent's direct spend+add fallback.
+        private readonly shopPurchase?: ShopPurchase,
+        // Validation recording only: force every bot onto the broad "validation"
+        // build order regardless of difficulty tier. Real matches leave it unset.
+        private readonly shoppingTierOverride?: ShoppingTier,
+        // Validation recording only: force a locate cast cadence (difficulty 3's
+        // "hunting" gate almost never opens in a hot FFA, so locate never surfaces
+        // on video). "offCooldown" casts it whenever castable. Real matches unset.
+        private readonly locateRuleOverride?: DifficultyParams["locateRule"],
+        // Validation recording only: the one bot handed BOW_CARRIER_ROTATE so it
+        // buys all 3 elemental bows first and the fusion surfaces on the recording.
+        // Every other bot keeps its playerId rotation seed. Real matches unset.
+        private readonly bowCarrierPlayerId?: PlayerID,
     ) {}
 
     addBot(playerId: PlayerID): void {
@@ -49,10 +66,22 @@ export class BotEngine {
         // created via AddBotPlayerWithEntityScript, so the roster is human-free
         // by construction — the engine trusts its curated caller.
         if (this.agents.has(playerId)) return;
-        const params = this.profileOverride ?? difficultyFromConvar(Convars.GetInt("archer_wars_bot_difficulty") ?? 1);
+        let params = this.profileOverride ?? difficultyFromConvar(Convars.GetInt("archer_wars_bot_difficulty") ?? 1);
+        if (this.shoppingTierOverride) params = { ...params, shoppingTier: this.shoppingTierOverride };
+        if (this.locateRuleOverride) params = { ...params, locateRule: this.locateRuleOverride };
         const persona = personaFor(playerId);
+        const shopPurchase = this.shopPurchase;
+        const purchase = shopPurchase
+            ? (pid: PlayerID, planned: { itemName: string; cost: number }) => shopPurchase.onBuyRequest(pid, planned.itemName)
+            : undefined;
+        // Designated bow-carrier buys the 3 elemental bows first (fusion on video);
+        // every other bot keeps its playerId rotation seed (undefined = default).
+        const shopRotate = this.bowCarrierPlayerId === playerId ? BOW_CARRIER_ROTATE : undefined;
         const entry: AgentEntry = {
-            agent: new BotAgent(playerId, params, persona, this.perception, this.shopZone),
+            agent: new BotAgent(
+                playerId, params, persona, this.perception, this.shopZone,
+                undefined, undefined, purchase, shopRotate,
+            ),
             interval: BASE_THINK_INTERVAL * persona.thinkJitter,
         };
         this.agents.set(playerId, entry);

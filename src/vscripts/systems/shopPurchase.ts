@@ -7,6 +7,7 @@ import {
     shouldMergeElementalBow,
 } from "../lib/elementalBow";
 import { ShopZone } from "./shopZone";
+import { validationLedger } from "./validationLedger";
 
 /**
  * Server-side handler for the custom Panorama shop panel's "Buy" button
@@ -94,6 +95,10 @@ export class ShopPurchase {
             hero.RemoveItem(componentItem);
         }
         hero.AddItemByName(ELEMENTAL_BOW_ITEM);
+        // Coverage ledger (validation recording only, no-op otherwise): the fused
+        // artifact is acquired through a different path than a shop buy, so record
+        // it explicitly or the recording can never show item_elemental_bow.
+        validationLedger.observeItemBought(hero.GetPlayerOwnerID(), ELEMENTAL_BOW_ITEM, GameRules.GetGameTime());
         GameRules.SendCustomMessage(
             "Your bows fuse into the <font color='#e8c477'>Elemental Bow</font> — fire, frost and lightning in one string.",
             hero.GetTeamNumber(),

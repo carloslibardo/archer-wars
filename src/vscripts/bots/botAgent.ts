@@ -10,7 +10,8 @@ import { combatDiag } from "./combatDiag";
 import { AbilityState, CastPlan, adviseKit } from "./kits/kitAdvisor";
 import { BotSnapshot, EnemyInfo, Perception } from "./perception";
 import { BotPersona } from "./persona";
-import { nextPurchase, shouldShop } from "./shopBrain";
+import { PlannedPurchase, nextPurchase, shouldCommitToShop, shouldShop } from "./shopBrain";
+import { validationLedger } from "../systems/validationLedger";
 import { selectTarget } from "./targetSelect";
 import { Vec2, add, dist, len, normalize, perp, rotate, scale, sub, vec } from "./vec";
 
@@ -70,6 +71,8 @@ export class BotAgent {
     private lastContactAt = 0;
     /** One-shot beeline home after respawn, set while dead (think()'s dead-bot branch). */
     private shopOnRespawn = false;
+    /** Validation build-order rotation seed for this bot (assigned in ctor). */
+    private readonly shopRotate!: number;
 
     constructor(
         public readonly playerId: PlayerID,
@@ -81,8 +84,25 @@ export class BotAgent {
         // GridNav reachability at the engine boundary — injectable for tests.
         private readonly canPath: CanPath = (from, to) =>
             GridNav.CanFindPath(Vector(from.x, from.y, 0), Vector(to.x, to.y, 0)),
+        // How a completed buy is executed. Default = direct spend+add (kept for
+        // standalone/tests); real matches inject systems/shopPurchase.onBuyRequest
+        // so bot buys go through the SAME authentic path humans use — re-checking
+        // eligibility, sending the confirmation, and firing the elemental-bow
+        // fusion (lib/elementalBow). See BotEngine.
+        private readonly purchase: (playerId: PlayerID, planned: PlannedPurchase) => void = (pid, planned) => {
+            PlayerResource.SpendGold(pid, planned.cost, ModifyGoldReason.PURCHASE_ITEM);
+            const h = heroForPlayer(pid);
+            if (h && !h.IsNull()) h.AddItemByName(planned.itemName);
+        },
+        // Validation build-order rotation seed (shopBrain.nextPurchase). Defaults
+        // to playerId so each bot marches a distinct rotated slice; a designated
+        // bow-carrier is handed BOW_CARRIER_ROTATE so it buys all 3 elemental
+        // bows first and the fusion surfaces on the recording. Ignored for
+        // real-match tiers (nextPurchase rotates only the validation order).
+        shopRotate?: number,
     ) {
         this.params = params;
+        this.shopRotate = shopRotate ?? playerId;
     }
 
     /**
@@ -105,7 +125,7 @@ export class BotAgent {
             // queue a beeline-home the instant the next purchase is affordable.
             if (
                 this.params.shoppingTier !== "none" &&
-                shouldShop(PlayerResource.GetGold(this.playerId), nextPurchase(this.ownedItems(hero), this.params.shoppingTier))
+                shouldShop(PlayerResource.GetGold(this.playerId), nextPurchase(this.ownedItems(hero), this.params.shoppingTier, this.shopRotate))
             ) {
                 this.shopOnRespawn = true;
             }
@@ -155,6 +175,7 @@ export class BotAgent {
             const fade = hero.FindAbilityByName("archer_fade");
             if (fade && fade.IsFullyCastable()) {
                 hero.CastAbilityNoTarget(fade, this.playerId);
+                validationLedger.observeAbility(this.playerId, "archer_fade", snap.now);
                 return true;
             }
         }
@@ -187,14 +208,24 @@ export class BotAgent {
         }
         if (snap.selfHpPct <= threshold && snap.enemies.length > 0) return "retreat";
 
-        const next = nextPurchase(this.ownedItems(hero), this.params.shoppingTier);
-        if (this.shopOnRespawn) {
-            // Human-typical beeline to shop after respawn: bypass the
-            // no-enemies condition once, as long as it's still worth it.
-            if (shouldShop(snap.gold, next)) return "shop";
-            this.shopOnRespawn = false; // no longer affordable, or build complete
+        const next = nextPurchase(this.ownedItems(hero), this.params.shoppingTier, this.shopRotate);
+        const hasGold = shouldShop(snap.gold, next);
+        // enemies are sorted nearest-first (perception); undefined = none visible.
+        const nearestEnemyDist = snap.enemies.length > 0 ? snap.enemies[0].distance : undefined;
+        if (
+            shouldCommitToShop({
+                hasGold,
+                insideShopZone: snap.insideShopZone,
+                shopOnRespawn: this.shopOnRespawn,
+                nearestEnemyDist,
+            })
+        ) {
+            return "shop";
         }
-        if (shouldShop(snap.gold, next) && (snap.enemies.length === 0 || snap.insideShopZone)) return "shop";
+        // Beeline no longer worth it (build complete or unaffordable) → drop it,
+        // so a stale respawn flag can't pin a broke bot to the shop forever. The
+        // flag is otherwise cleared only by a completed purchase (see shop()).
+        if (!hasGold) this.shopOnRespawn = false;
 
         if (snap.enemies.length > 0) return "engage";
         return "hunt";
@@ -254,11 +285,17 @@ export class BotAgent {
 
         if (this.params.fadeRule !== "never" && snap.selfHpPct <= 0.25) {
             const fade = hero.FindAbilityByName("archer_fade");
-            if (fade && fade.IsFullyCastable()) hero.CastAbilityNoTarget(fade, this.playerId);
+            if (fade && fade.IsFullyCastable()) {
+                hero.CastAbilityNoTarget(fade, this.playerId);
+                validationLedger.observeAbility(this.playerId, "archer_fade", snap.now);
+            }
         }
         if (this.params.useItemActives) {
             const burst = hero.FindItemInInventory("item_burst_gem");
-            if (burst && burst.IsFullyCastable()) hero.CastAbilityNoTarget(burst, this.playerId);
+            if (burst && burst.IsFullyCastable()) {
+                hero.CastAbilityNoTarget(burst, this.playerId);
+                validationLedger.observeItemUsed(this.playerId, "item_burst_gem", snap.now);
+            }
         }
         // Hard/Unfair kite: keep firing at the nearest chaser while fleeing.
         if (this.params.kitTier >= 2 && snap.enemies.length > 0) {
@@ -267,7 +304,7 @@ export class BotAgent {
     }
 
     private shop(hero: CDOTA_BaseNPC_Hero, snap: BotSnapshot): void {
-        const next = nextPurchase(this.ownedItems(hero), this.params.shoppingTier);
+        const next = nextPurchase(this.ownedItems(hero), this.params.shoppingTier, this.shopRotate);
         if (!next) return this.hunt(hero, snap);
         if (!snap.insideShopZone) {
             if (snap.shopPos) hero.MoveToPosition(this.groundVector(snap.shopPos));
@@ -275,9 +312,12 @@ export class BotAgent {
         }
         // Same rule humans face (systems/shopPurchase.ts): in zone + enough gold.
         if (canPurchase({ insideShopZone: true, gold: snap.gold, cost: next.cost })) {
-            PlayerResource.SpendGold(this.playerId, next.cost, ModifyGoldReason.PURCHASE_ITEM);
-            hero.AddItemByName(next.itemName);
+            // Route through the injected buyer (real matches: the shared shop
+            // handler, so gold-spend, confirmation and elemental-bow fusion all
+            // fire exactly as for a human buy).
+            this.purchase(this.playerId, next);
             this.shopOnRespawn = false;
+            validationLedger.observeItemBought(this.playerId, next.itemName, snap.now);
         }
     }
 
@@ -344,7 +384,10 @@ export class BotAgent {
         if (!allowed) return;
 
         const locate = hero.FindAbilityByName("archer_locate");
-        if (locate && locate.IsFullyCastable()) hero.CastAbilityNoTarget(locate, this.playerId);
+        if (locate && locate.IsFullyCastable()) {
+            hero.CastAbilityNoTarget(locate, this.playerId);
+            validationLedger.observeAbility(this.playerId, "archer_locate", snap.now);
+        }
     }
 
     // ---- combat helpers ------------------------------------------------
@@ -388,6 +431,7 @@ export class BotAgent {
         hero.CastAbilityOnPosition(this.groundVector(withError), arrow, this.playerId);
         this.castHoldUntil = snap.now + CAST_HOLD_SECONDS;
         combatDiag.arrowCasts++;
+        validationLedger.observeAbility(this.playerId, "archer_arrow", snap.now);
     }
 
     private executeCast(hero: CDOTA_BaseNPC_Hero, snap: BotSnapshot, plan: CastPlan): void {
@@ -400,6 +444,7 @@ export class BotAgent {
             hero.CastAbilityNoTarget(ability, this.playerId);
         }
         this.castHoldUntil = snap.now + CAST_HOLD_SECONDS;
+        validationLedger.observeAbility(this.playerId, plan.abilityName, snap.now);
     }
 
     private kitContext(hero: CDOTA_BaseNPC_Hero, snap: BotSnapshot, enemy: EnemyInfo) {

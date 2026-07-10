@@ -35,8 +35,11 @@ import { ShopZone } from "./shopZone";
 import { SkillsExercise } from "./skillsExercise";
 import { QualityGate } from "./qualityGate/qualityGate";
 import { BotEngine } from "../bots/botEngine";
-import { DifficultyParams, E2E_SMOKE_PROFILE } from "../bots/difficulty";
+import { MatchDirector } from "./matchDirector";
+import { DifficultyParams } from "../bots/difficulty";
 import { ALLOWED_ARCHER_HEROES, TIER_LOCKED_HERO_LIST } from "./heroPick";
+import { STIPEND_TICK_SECONDS, grantStipend, validationEnabled } from "./validationMode";
+import { validationLedger } from "./validationLedger";
 
 const MAX_PLAYER_SLOTS = 24;
 const SEARCH_RADIUS = 6000;
@@ -203,16 +206,21 @@ export class E2EBots {
             Timers.CreateTimer(3, () => this.logTerrainProfile());
             return;
         }
-        Timers.CreateTimer(1, () => this.assignClasses());
+        Timers.CreateTimer(1, () => this.assignClassesForDrive());
         Timers.CreateTimer(2, () => {
             // Opt-in: exercise the REAL BotEngine path in the smoke. The e2e
             // fake clients ARE fake clients (dota_create_fake_clients), so
-            // botsToDrive()'s scan finds them and the engine drives them with
-            // the aggressive smoke profile for a bounded win. Runs once —
-            // driveWithEngine installs its own think timers — so return nothing
-            // (a re-scheduling return would spawn a second engine each tick).
+            // botsToDrive()'s scan finds them and the engine drives them. NO
+            // profile override — driveWithEngine() then resolves the profile from
+            // `archer_wars_bot_difficulty` (BotEngine ctor), so a recording
+            // launched with `+archer_wars_bot_difficulty 3` runs full kits +
+            // full shopping + item actives instead of the thin kitTier-1
+            // no-shop smoke profile (which only ever showed Q-tier casts and no
+            // items). Runs once — driveWithEngine installs its own think timers —
+            // so return nothing (a re-scheduling return would spawn a second
+            // engine each tick).
             if (engineDriveEnabled()) {
-                this.driveWithEngine(E2E_SMOKE_PROFILE);
+                this.driveWithEngine();
                 return undefined;
             }
             return this.think();
@@ -300,7 +308,7 @@ export class E2EBots {
         }
         print(`[BOTS] seated ${this.fillBotIds.length}/${teams.length} arena-fill bot(s)`);
         if (this.fillBotIds.length === 0) return;
-        Timers.CreateTimer(1, () => this.assignClasses());
+        Timers.CreateTimer(1, () => this.assignClassesForDrive());
         Timers.CreateTimer(2, () => this.driveWithEngine());
     }
 
@@ -329,12 +337,77 @@ export class E2EBots {
      */
     private driveWithEngine(profileOverride?: DifficultyParams): void {
         const roster = this.botsToDrive();
-        print(`[BotEngine] fill driver engaging ${roster.length} seated bot(s)`);
-        const engine = new BotEngine(this.shopZone, profileOverride);
+        const validation = validationEnabled();
+        print(`[BotEngine] fill driver engaging ${roster.length} seated bot(s)${validation ? " [validation mode]" : ""}`);
+        // Real matches + validation both route bot buys through the shared shop
+        // handler (authentic path + elemental-bow fusion). Validation also forces
+        // the broad "validation" build order so one of every item family surfaces.
+        const engine = new BotEngine(
+            this.shopZone,
+            profileOverride,
+            this.shopPurchase,
+            validation ? "validation" : undefined,
+            // Validation forces locate onto an off-cooldown cadence so it surfaces
+            // on video (difficulty 3's "hunting" gate rarely opens in a hot FFA).
+            validation ? "offCooldown" : undefined,
+            // Validation designates the first seated bot as bow-carrier so the
+            // elemental-bow fusion (all 3 bows on one hero) surfaces on video.
+            validation ? roster[0] : undefined,
+        );
         for (const playerId of roster) {
             engine.addBot(playerId);
         }
         engine.start();
+        // Own guard (tools mode + archer_wars_e2e_director) makes this a
+        // no-op for every run that doesn't opt in, so constructing it
+        // unconditionally on both drive paths (e2e engine-drive and real
+        // arena-fill) is safe.
+        new MatchDirector().start();
+        if (validation) this.startValidationStipend(roster);
+    }
+
+    /**
+     * Validation recording only: grant every seated bot a bounded gold stipend
+     * on a cadence so they cross every build-order tier within the recording
+     * window (spec 001, Cause A: kill bounty 150g never funds the 600g first
+     * item in a spread FFA). Gold ONLY — bots still buy through the real shop
+     * path; no item is ever seeded. Stops once every bot hits STIPEND_CAP.
+     */
+    private startValidationStipend(roster: readonly PlayerID[]): void {
+        const granted = new Map<PlayerID, number>();
+        Timers.CreateTimer(0, () => {
+            let anyRemaining = false;
+            for (const playerId of roster) {
+                const total = granted.get(playerId) ?? 0;
+                const added = grantStipend(playerId, total);
+                if (added > 0) {
+                    granted.set(playerId, total + added);
+                    anyRemaining = true;
+                }
+            }
+            return anyRemaining ? STIPEND_TICK_SECONDS : undefined;
+        });
+    }
+
+    /**
+     * Class assignment for the engine-drive path. Validation mode covers ALL 7
+     * classes deterministically (round-robin, tier gates bypassed — tools-only)
+     * and arms the coverage ledger; real matches keep human-like random picks.
+     */
+    private assignClassesForDrive(): void {
+        if (!validationEnabled()) {
+            this.assignClasses();
+            return;
+        }
+        validationLedger.arm();
+        const classes: readonly string[] = [...ALLOWED_ARCHER_HEROES, ...TIER_LOCKED_HERO_LIST];
+        const bots = this.botsToDrive();
+        for (let i = 0; i < bots.length; i++) {
+            const heroName = classes[i % classes.length];
+            this.classSelect.forcePickForTest(bots[i], heroName);
+            validationLedger.observeClass(bots[i], heroName, GameRules.GetGameTime());
+        }
+        print(`[VALIDATION] all-7 classes force-assigned across ${bots.length} bot(s)`);
     }
 
     /**
