@@ -71,6 +71,46 @@ function parseSkillsPassLine(line: string): CoverageEvent | undefined {
     return undefined;
 }
 
+/**
+ * Parses a `[SHOWCASE] SHOWN <hero> slot<N> <ability> (...)` line (spec 002)
+ * into a distinct `hero#slotN` cell key, or undefined if not a SHOWN line.
+ * The showcase covers all 42 class×slot cells; counting distinct keys verifies
+ * "no gaps" without watching the video (spec 002 SC-002).
+ */
+export function parseShowcaseShownLine(line: string): string | undefined {
+    const marker = line.indexOf("[SHOWCASE] SHOWN ");
+    if (marker < 0) return undefined;
+    const rest = line.slice(marker + "[SHOWCASE] SHOWN ".length).trim();
+    const tokens = rest.split(/\s+/);
+    // tokens: [ "<hero>", "slot<N>", "<ability>", "(label...)" ]
+    if (tokens.length < 2) return undefined;
+    const hero = tokens[0];
+    const slot = tokens[1];
+    if (!hero || !slot.startsWith("slot")) return undefined;
+    return `${hero}#${slot}`;
+}
+
+/** Showcase 42-cell coverage tally + report block (spec 002). */
+function showcaseReport(logPaths: readonly string[]): string | undefined {
+    const cells = new Set<string>();
+    for (const logPath of logPaths) {
+        for (const line of readFileSync(logPath, "utf8").split("\n")) {
+            const cell = parseShowcaseShownLine(line);
+            if (cell) cells.add(cell);
+        }
+    }
+    if (cells.size === 0) return undefined; // no showcase log present
+    const TOTAL = 42;
+    const verdict = cells.size === TOTAL ? "PASS" : "FAIL";
+    return [
+        "## Skill Showcase (spec 002 SC-002)",
+        "",
+        `- Distinct class×slot cells shown: ${cells.size}/${TOTAL}`,
+        `- SC-002 all 42 cells: ${verdict}`,
+        "",
+    ].join("\n");
+}
+
 function main(): void {
     const logPaths = process.argv.slice(2);
     if (logPaths.length === 0) {
@@ -120,6 +160,7 @@ function main(): void {
         `- SC-002 abilities ≥12/13: ${report.abilities.observed.length >= 12 ? "PASS" : "FAIL"} (${report.abilities.observed.length}/13)`,
         `- SC-002 items ≥12/19: ${report.items.observed.length >= 12 ? "PASS" : "FAIL"} (${report.items.observed.length}/${ITEMS.length})`,
         "",
+        showcaseReport(logPaths) ?? "",
     ].join("\n");
 
     const outPath = join(dirname(logPath), "coverage.md");
