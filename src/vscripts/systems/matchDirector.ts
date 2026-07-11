@@ -144,6 +144,8 @@ function directorEnabled(): boolean {
 export class MatchDirector {
     private started = false;
     private lastKill: LastKill | undefined;
+    /** playerId -> game time of last damage dealt or taken (combat recency for pickFocus). */
+    private readonly lastCombatAt = new Map<number, number>();
 
     /**
      * Engages the roaming camera. No-op unless tools mode + the convar are
@@ -156,7 +158,19 @@ export class MatchDirector {
         print("[DIRECTOR] roaming camera engaged");
 
         ListenToGameEvent("entity_killed", event => this.onEntityKilled(event), undefined);
+        ListenToGameEvent("entity_hurt", event => this.onEntityHurt(event), undefined);
         Timers.CreateTimer(RETHINK_INTERVAL_S, () => this.rethink());
+    }
+
+    /** Stamp both attacker and victim as "in combat now" so pickFocus favours them. */
+    private onEntityHurt(event: EntityHurtEvent): void {
+        const now = GameRules.GetGameTime();
+        const victim = EntIndexToHScript(event.entindex_killed) as CDOTA_BaseNPC | undefined;
+        const attacker = EntIndexToHScript(event.entindex_attacker) as CDOTA_BaseNPC | undefined;
+        for (const unit of [victim, attacker]) {
+            const owner = unit?.GetPlayerOwnerID();
+            if (owner !== undefined && owner !== -1) this.lastCombatAt.set(owner, now);
+        }
     }
 
     /**
@@ -189,13 +203,35 @@ export class MatchDirector {
 
     /** Self-rescheduling: gather the alive bot roster, pick + frame the fight. */
     private rethink(): number {
-        const heroes = aliveBotHeroFoci();
-        const focusId = pickFocus(heroes, this.lastKill, GameRules.GetGameTime());
+        const now = GameRules.GetGameTime();
+        const heroes = this.aliveBotHeroFoci(now);
+        const focusId = pickFocus(heroes, this.lastKill, now);
         if (focusId !== undefined) {
             const point = focusPoint(heroes, focusId);
             if (point !== undefined) publishPoint(point.x, point.y);
         }
         return RETHINK_INTERVAL_S;
+    }
+
+    /** Alive bot heroes enriched with combat recency + casting flag for pickFocus. */
+    private aliveBotHeroFoci(now: number): FocusHero[] {
+        const foci: FocusHero[] = [];
+        for (let id = 0; id < MAX_PLAYER_SLOTS; id++) {
+            const playerId = id as PlayerID;
+            if (!PlayerResource.IsValidPlayerID(playerId)) continue;
+            if (!PlayerResource.IsFakeClient(playerId)) continue;
+            const hero = heroForPlayer(playerId);
+            if (hero === undefined || !hero.IsAlive()) continue;
+            const pos = hero.GetAbsOrigin();
+            foci.push({
+                playerId: id,
+                x: pos.x,
+                y: pos.y,
+                lastCombatAt: this.lastCombatAt.get(id),
+                casting: hero.IsChanneling() || hero.GetCurrentActiveAbility() !== undefined,
+            });
+        }
+        return foci;
     }
 }
 
@@ -211,19 +247,4 @@ function publishPoint(x: number, y: number): void {
 /** heroForPlayer, PlayerID-cast for callers that only have a raw number. */
 function heroForPlayerId(playerId: PlayerID): CDOTA_BaseNPC_Hero | undefined {
     return heroForPlayer(playerId);
-}
-
-/** Alive bot heroes (fake clients only — never point the director at a human), flattened for pickFocus. */
-function aliveBotHeroFoci(): FocusHero[] {
-    const foci: FocusHero[] = [];
-    for (let id = 0; id < MAX_PLAYER_SLOTS; id++) {
-        const playerId = id as PlayerID;
-        if (!PlayerResource.IsValidPlayerID(playerId)) continue;
-        if (!PlayerResource.IsFakeClient(playerId)) continue;
-        const hero = heroForPlayer(playerId);
-        if (hero === undefined || !hero.IsAlive()) continue;
-        const pos = hero.GetAbsOrigin();
-        foci.push({ playerId: id, x: pos.x, y: pos.y });
-    }
-    return foci;
 }
