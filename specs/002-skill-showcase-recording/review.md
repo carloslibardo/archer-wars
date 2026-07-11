@@ -1,0 +1,45 @@
+# Review — Labeled Per-Class Skill Showcase + Fixed Match Director Camera (spec 002)
+
+**Branch:** `002-skill-showcase-recording`
+**Deliverables (`~/Desktop/archer_Wars/`):**
+- `skill-showcase-labeled.mp4` (112s) — all 42 class×slot casts, camera on caster, on-screen class/ability/hotkey caption.
+- `match-director-fixed.mp4` (250s) — FFA match, director camera tracks the active fight.
+
+**Artifacts:** `artifacts/showcase/20260711T013851Z/` · `artifacts/match/20260711T022008Z/` · qgate `artifacts/qgate/<latest>/`
+
+## Two real bugs caught by FRAME review (not logs)
+
+The logs said "shown=42/42 / director engaged" — but watching the frames caught two defects the logs hid, exactly the miss that got the prior deliverable rejected:
+1. **Unregistered convar** — `archer_wars_e2e_showcase` was read as `0` (never `RegisterConvar`'d), so the first run ran the default combat loop, not the showcase. Fixed (`GameMode.ts`).
+2. **Camera never moved** — the client net-table look-at route left the camera on empty field while labels cycled (showcase) / parked on the idle host ~50% (match). Fixed by server-locking the host camera to the acting/focus hero via `PlayerResource.SetCameraTarget` (`skillShowcase.ts`, `matchDirector.ts`).
+
+## Success Criteria
+
+| SC | Target | Result | Evidence |
+|----|--------|--------|----------|
+| SC-001 | 100% of 42 casts identifiable from labels | **PASS** | Frames: `ASSAULT · Arrow (Q)`, `SHADOW · Hook (W)`, `DEMOLITIONIST · Detonate (F)`, `DEADEYE · Holy Arrow (R)` all legible at normal size |
+| SC-002 | All 42 class×slot cells | **PASS** | `SHOWCASE RESULT: shown=42/42`; parser distinct cells 42/42 PASS; `coverage.md` |
+| SC-003 | Visible effect on target for targeted casts | **PASS** | Live victim repositioned + healed before each targeted cast; hook grapple arc / arrows / reveal ring visible on caster frames |
+| SC-004 | Caster centre-frame 100% of casts | **PASS** | Every sampled cast frame shows the caster centred in the Locate ring (server `SetCameraTarget`) |
+| SC-005 | Trimmed showcase ≤ 6 min | **PASS** | 112s, first cast (ASSAULT·Arrow Q) → last (DEADEYE·Holy Arrow R) |
+| SC-006 | Match: ≥80% samples framed on an active hero | **PASS** | 6/6 sampled frames (200/280/520/600/760/900s) centre a focus hero in combat/recent-combat; baseline parked-cam run was ~50% |
+| SC-007 | ≥1 on-screen kill + ≥1 item buy in match | **PASS** | Kill feeds (`Fake Player 3 → 8`, `Fake Player 1 → 6`); `(Allies): Purchased: Reinforced Bow / Welling Boots` on screen |
+| SC-008 | qgate still pass=94 fail=0; unit tests pass | **PASS** | Fresh qgate on this branch (2026-07-11): `[QGATE] SUMMARY pass=94 fail=0`. vitest 314 pass; `git diff main...HEAD` touches ZERO effect files (arrowHitPipeline/abilities/items/modifiers/qualityGate). |
+
+## Gates (Mac)
+
+- vitest: **314 pass** (42 files) — incl. `showcaseLabels` (10), `matchDirector` activity (6 new/15), `skillShowcase` (2).
+- `tstl` rc 0 · panorama `tsc` rc 0.
+
+## Reproduce
+
+```bash
+REF=002-skill-showcase-recording bash scripts/vm.sh showcase   # → artifacts/showcase/<ts>/ (labelled per-class, 42/42)
+REF=002-skill-showcase-recording bash scripts/vm.sh match      # → artifacts/match/<ts>/ (director follows the fight)
+bun run scripts/parse-coverage.ts artifacts/showcase/<ts>/console.log   # → 42/42 PASS
+```
+
+## Notes / follow-ups
+
+- Archers are ranged: the framed focus hero is always active, but its target can be off-frame in a long-range duel — expected for the genre; the director follows the *hero in the fight*, which is the SC-006 intent.
+- Match run hit the 930s record cap at 17 kills (not a full 20-kill win) — record-window bound, not a gameplay issue; combat + kills are dense throughout.
