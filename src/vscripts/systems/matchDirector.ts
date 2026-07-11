@@ -16,6 +16,10 @@ export interface FocusHero {
     playerId: number;
     x: number;
     y: number;
+    /** Game time of this hero's last damage dealt or taken (combat recency). */
+    lastCombatAt?: number;
+    /** True if the hero is mid-cast/channel this tick. */
+    casting?: boolean;
 }
 
 /** Most recent kill credit, for the post-kill snap-to-killer window. */
@@ -26,6 +30,8 @@ export interface LastKill {
 
 /** Seconds after a kill that the camera stays pinned on the killer. */
 const KILL_FOCUS_WINDOW_S = 2.5;
+/** A hero counts as "in the fight" if casting, or it dealt/took damage within this window. */
+export const COMBAT_ACTIVE_WINDOW_S = 5;
 /** Cluster radius (game units) for "densest fight" scoring. */
 const CLUSTER_RADIUS = 1400;
 
@@ -54,11 +60,20 @@ export function pickFocus(
         if (killer !== undefined) return killer.playerId;
     }
 
-    let bestId = heroes[0].playerId;
+    // Restrict to heroes actually in the fight — casting now, or damaged
+    // recently. In a spread-out FFA this stops the camera parking on an idle
+    // hero while combat happens elsewhere (spec 002 FR-009). Fall back to the
+    // full roster only when nobody qualifies (early game, lull between fights).
+    const active = heroes.filter(
+        h => h.casting === true || (h.lastCombatAt !== undefined && now - h.lastCombatAt <= COMBAT_ACTIVE_WINDOW_S),
+    );
+    const pool = active.length > 0 ? active : heroes;
+
+    let bestId = pool[0].playerId;
     let bestCount = -1;
-    for (const h of heroes) {
+    for (const h of pool) {
         let count = 0;
-        for (const other of heroes) {
+        for (const other of pool) {
             if (other.playerId === h.playerId) continue;
             const dx = other.x - h.x;
             const dy = other.y - h.y;
