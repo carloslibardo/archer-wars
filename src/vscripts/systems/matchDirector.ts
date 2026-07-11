@@ -129,6 +129,16 @@ export function focusPoint(
  */
 const DIRECTOR_NET_TABLE = "archer_wars_director";
 /**
+ * Recording client (VM launches as host = player 0). Server-side
+ * SetCameraTarget onto the focus hero is what actually moves the tools host
+ * camera continuously — proven by the skill showcase (2026-07-11: caster
+ * centred every cast). The earlier client-only net-table route left the match
+ * camera parked on the idle host hero ~half the time (2026-07-11 frame audit),
+ * so the director now server-locks onto the focus hero AND publishes the point
+ * (the point still feeds any client-side easing / non-host spectators).
+ */
+const RECORDING_CLIENT = 0 as PlayerID;
+/**
  * How often the camera re-frames the fight outside the kill snap. Short (0.75s)
  * so a moving skirmish stays centered — at 2s the look-at lagged the fight and
  * frames kept landing on empty field a beat after everyone moved.
@@ -196,6 +206,7 @@ export class MatchDirector {
         // from here (and re-confirms the killer is still alive next tick).
         const killerHero = heroForPlayerId(owner);
         if (killerHero !== undefined && killerHero.IsAlive()) {
+            PlayerResource.SetCameraTarget(RECORDING_CLIENT, killerHero);
             const p = killerHero.GetAbsOrigin();
             publishPoint(p.x, p.y);
         }
@@ -207,6 +218,12 @@ export class MatchDirector {
         const heroes = this.aliveBotHeroFoci(now);
         const focusId = pickFocus(heroes, this.lastKill, now);
         if (focusId !== undefined) {
+            // Server-lock the host camera onto the focus hero (continuous follow),
+            // AND publish the local-skirmish centroid point for client easing.
+            const focusHero = heroForPlayerId(focusId as PlayerID);
+            if (focusHero !== undefined && focusHero.IsAlive()) {
+                PlayerResource.SetCameraTarget(RECORDING_CLIENT, focusHero);
+            }
             const point = focusPoint(heroes, focusId);
             if (point !== undefined) publishPoint(point.x, point.y);
         }
