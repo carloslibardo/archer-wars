@@ -33,6 +33,7 @@ import { ClassSelect } from "./classSelect";
 import type { ShopPurchase } from "./shopPurchase";
 import { ShopZone } from "./shopZone";
 import { SkillsExercise } from "./skillsExercise";
+import { SkillShowcase } from "./skillShowcase";
 import { QualityGate } from "./qualityGate/qualityGate";
 import { BotEngine } from "../bots/botEngine";
 import { MatchDirector } from "./matchDirector";
@@ -43,6 +44,8 @@ import { validationLedger } from "./validationLedger";
 
 const MAX_PLAYER_SLOTS = 24;
 const SEARCH_RADIUS = 6000;
+/** Distinct classes to drive in the showcase — one bot per class (all 42 cells). */
+const SHOWCASE_CLASS_COUNT = 7;
 
 export function e2eEnabled(): boolean {
     return IsInToolsMode() && (Convars.GetInt("archer_wars_e2e") ?? 0) > 0;
@@ -88,6 +91,18 @@ function skillsExerciseEnabled(): boolean {
  */
 function qualityGateEnabled(): boolean {
     return (Convars.GetInt("archer_wars_e2e_quality") ?? 0) > 0;
+}
+
+/**
+ * Opt-in (default OFF): the labelled skill showcase — same all-7-classes
+ * seating as the skills exercise, then SkillShowcase walks every ability of
+ * every class with the camera on the CASTER and a large on-screen
+ * class/ability/hotkey caption, so the recording is a watchable per-class
+ * proof (systems/skillShowcase.ts). Replaces the match. Highest precedence
+ * among the e2e modes. `+archer_wars_e2e_showcase 1`.
+ */
+function showcaseEnabled(): boolean {
+    return (Convars.GetInt("archer_wars_e2e_showcase") ?? 0) > 0;
 }
 
 /**
@@ -183,6 +198,19 @@ export class E2EBots {
         // poll, so a single successful write lifts it for good.
         for (const t of [2, 5, 8, 12]) {
             Timers.CreateTimer(t, () => this.classSelect.dismissOverlayForHumansForTest());
+        }
+        if (showcaseEnabled()) {
+            // Labelled per-class showcase: seat all 7 classes, then drive exactly
+            // one bot per class (slice to SHOWCASE_CLASS_COUNT so wrap-around
+            // seats don't duplicate a class and inflate the 42-cell coverage).
+            // No combat driver + no match — the showcase owns the recording and
+            // its own camera (archer_wars_showcase net table).
+            Timers.CreateTimer(1, () => this.assignAllClassesForSkills());
+            Timers.CreateTimer(8, () =>
+                new SkillShowcase(this.botsToDrive().slice(0, SHOWCASE_CLASS_COUNT)).start(),
+            );
+            Timers.CreateTimer(3, () => this.logTerrainProfile());
+            return;
         }
         if (qualityGateEnabled()) {
             if (skillsExerciseEnabled()) {
