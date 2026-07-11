@@ -39,6 +39,39 @@ REF=002-skill-showcase-recording bash scripts/vm.sh match      # → artifacts/m
 bun run scripts/parse-coverage.ts artifacts/showcase/<ts>/console.log   # → 42/42 PASS
 ```
 
+## Item Showcase (US3) — watchable item-effect pass
+
+Follow-up ask (2026-07-11): "did you visually validate items or just with logs? I
+want it visually validated." Skills were on camera (US1); items were only
+quality-gate-log-proven. Added an item pass after the 42 skill casts, same
+caster-framed camera + label.
+
+**Two runs — the second caught by FRAME review, exactly like the skill passes:**
+
+- **Run 1 (item pass, first cut):** log said `shown=20/20`, but frames showed
+  every elemental step with the carrier alone in a leftover Locate ring, **no
+  victim framed and no proc** — and the proc log agreed (`ITEM PROC ... MISSING`
+  ×4). Two defects: (a) the proc check ran at 1.0s, before the 1.3s archer_arrow
+  travel window, so it graded before the arrow landed; (b) no duel staging — the
+  carrier sat in its skill-pass spot and the victim (placed at carrier.x+450)
+  projected off toward the caption banner, and the arrow hit nothing.
+- **Run 2 (fix):** added `stageDuel()` (arena centre, victim at +500 facing,
+  others scattered, clutter modifiers stripped) + proc check at 1.6s + 3.4s dwell.
+  Frames now show carrier + victim (Sniper) both framed, the arrow firing, and
+  the element landing on the victim; `ITEM PROC MISSING: 0`. Pull Gem visibly
+  yanks the victim in — actives confirmed.
+
+| SC | Target | Result | Evidence |
+|----|--------|--------|----------|
+| SC-009 | All 20 items labeled on camera | **PASS** | `SHOWCASE ITEM RESULT: shown=20/20`; frames per item |
+| SC-010 | 3 bows + fused bow land element on camera | **PASS** | Frame-verified burning/frost/lightning + fused combined proc on the framed victim; `ITEM PROC MISSING: 0` |
+| SC-011 | Force-proc inert outside showcase → qgate still 94/0 | **PASS** | Force-proc gated on `IsInToolsMode() && archer_wars_e2e_showcase`; qgate never sets it (see SC-008) |
+
+**Item deliverables (`~/Desktop/archer_Wars/`):** `item-showcase-labeled.mp4`
+(76s, item pass) · `showcase-skills-and-items-labeled.mp4` (178s, skills + items).
+**Artifacts:** `artifacts/showcase/fix-run/`.
+**Local gates:** vitest 325 · tstl rc0 · panorama tsc rc0.
+
 ## Notes / follow-ups
 
 - Archers are ranged: the framed focus hero is always active, but its target can be off-frame in a long-range duel — expected for the genre; the director follows the *hero in the fight*, which is the SC-006 intent.
