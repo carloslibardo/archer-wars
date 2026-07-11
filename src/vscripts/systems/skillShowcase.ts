@@ -1,0 +1,149 @@
+import { heroForPlayer } from "../lib/heroResolve";
+import { ABILITY_KIND, type CastKind } from "./skillsExercise";
+import { buildShowcasePlan, type ShowcaseKit, type ShowcaseStep } from "../lib/showcaseLabels";
+
+/**
+ * Skill showcase (`archer_wars_e2e_showcase 1`, tools-only): walks each seated
+ * class through EVERY ability in its bar, one cast at a time, framing the
+ * camera on the CASTER and publishing a large class/ability/hotkey caption so a
+ * screen-capture reads as a watchable, labelled per-class demo — the artifact
+ * the 2026-07-10 review asked for (the quality gate proves effects in LOGS;
+ * this proves them ON CAMERA).
+ *
+ * Camera + caption are published to the `archer_wars_showcase` net table and
+ * acted on by src/panorama/showcaseLabel.ts (server SetCameraTarget can't move
+ * the tools host camera — verified VM 2026-07-09, same lesson as matchDirector).
+ * The look-at point is the CASTER's position, so the caster is centre-frame and
+ * the victim (teleported to the side) reacts on the edge — the reverse of the
+ * old qgate demo framing the reviewer rejected.
+ *
+ * Inert in normal play: start() no-ops unless tools mode + the convar are set.
+ */
+
+/** How long each cast is held on camera so the label reads + the effect settles. */
+const SHOWCASE_DWELL_S = 2.4;
+/** Delay after the queue starts before the first cast (spawn/lock settle). */
+const CAST_LEAD_S = 0.6;
+/** Victim is parked this far along +x from the caster; camera looks at the caster. */
+const DUEL_OFFSET = 450;
+const SHOWCASE_NET_TABLE = "archer_wars_showcase";
+
+/** Coverage summary the VM parser greps for. Pure — unit-tested. */
+export function showcaseCoverageLine(shown: number, total: number): string {
+    return `[SHOWCASE] COVERAGE shown=${shown}/${total}`;
+}
+
+export class SkillShowcase {
+    private steps: ShowcaseStep[] = [];
+    private shown = 0;
+    private total = 0;
+
+    constructor(private readonly roster: PlayerID[]) {}
+
+    private showcaseEnabled(): boolean {
+        return IsInToolsMode() && (Convars.GetInt("archer_wars_e2e_showcase") ?? 0) > 0;
+    }
+
+    public start(): void {
+        if (!this.showcaseEnabled()) return;
+        const kits = this.buildKits();
+        this.steps = buildShowcasePlan(kits);
+        this.total = this.steps.length;
+        print(`[SHOWCASE] begin — ${this.total} class×slot casts across ${kits.length} class(es)`);
+        Timers.CreateTimer(CAST_LEAD_S, () => this.tick());
+    }
+
+    /** Live ability bar per seated bot (mirrors SkillsExercise/QualityGate buildKits). */
+    private buildKits(): ShowcaseKit[] {
+        const kits: ShowcaseKit[] = [];
+        for (const playerId of this.roster) {
+            const hero = heroForPlayer(playerId);
+            if (!hero || hero.IsNull()) continue;
+            const abilities: string[] = [];
+            for (let slot = 0; slot < 6; slot++) {
+                const ability = hero.GetAbilityByIndex(slot);
+                abilities.push(ability && !ability.IsNull() ? ability.GetAbilityName() : "generic_hidden");
+            }
+            kits.push({ heroName: hero.GetUnitName(), playerId, abilities });
+        }
+        return kits;
+    }
+
+    /** One cast per dwell: frame caster, publish label, cast at a live victim, advance. */
+    private tick(): number | undefined {
+        const step = this.steps.shift();
+        if (!step) {
+            print(showcaseCoverageLine(this.shown, this.total));
+            print("[SHOWCASE] done");
+            return undefined;
+        }
+        this.perform(step);
+        return SHOWCASE_DWELL_S;
+    }
+
+    private perform(step: ShowcaseStep): void {
+        const playerId = step.playerId as PlayerID;
+        const hero = heroForPlayer(playerId);
+        if (!hero || hero.IsNull()) {
+            print(`[SHOWCASE] SKIP ${step.label.className} ${step.abilityName}: no hero`);
+            return;
+        }
+        // Keep the demonstrator alive + charged so every cast is legal.
+        hero.SetHealth(hero.GetMaxHealth());
+        hero.GiveMana(1000);
+        const ability = hero.FindAbilityByName(step.abilityName);
+        if (!ability || ability.IsNull()) {
+            print(`[SHOWCASE] SKIP ${step.label.className} ${step.abilityName}: no ability handle`);
+            return;
+        }
+        if (ability.GetLevel() < 1) ability.SetLevel(1);
+
+        const kind: CastKind = ABILITY_KIND[step.abilityName] ?? "no_target";
+        const victim = this.liveVictim(playerId);
+        if (kind !== "no_target" && victim) {
+            // Park a healthy victim beside the caster so the effect always lands
+            // and is visible on camera (spec FR-004).
+            victim.SetHealth(victim.GetMaxHealth());
+            const c = hero.GetAbsOrigin();
+            FindClearSpaceForUnit(victim, GetGroundPosition(Vector(c.x + DUEL_OFFSET, c.y, c.z), victim), true);
+        }
+
+        // Camera on the CASTER + publish the caption BEFORE the cast so the label
+        // is already up when the animation plays.
+        const origin = hero.GetAbsOrigin();
+        this.publish(origin.x, origin.y, step);
+
+        if (kind === "no_target") {
+            hero.CastAbilityNoTarget(ability, playerId);
+        } else if (kind === "unit" && victim) {
+            hero.CastAbilityOnTarget(victim, ability, playerId);
+        } else {
+            const at = victim ? victim.GetAbsOrigin() : ((hero.GetAbsOrigin() + RandomVector(400)) as Vector);
+            hero.CastAbilityOnPosition(at, ability, playerId);
+        }
+        this.shown++;
+        print(
+            `[SHOWCASE] SHOWN ${hero.GetUnitName()} slot${step.slotIndex} ${step.abilityName} (${step.label.className} · ${step.label.abilityName} ${step.label.hotkey})`,
+        );
+    }
+
+    private publish(x: number, y: number, step: ShowcaseStep): void {
+        CustomNetTables.SetTableValue(SHOWCASE_NET_TABLE, "cast", {
+            x,
+            y,
+            className: step.label.className,
+            abilityName: step.label.abilityName,
+            hotkey: step.label.hotkey,
+            t: GameRules.GetGameTime(),
+        });
+    }
+
+    private liveVictim(selfId: PlayerID): CDOTA_BaseNPC_Hero | undefined {
+        for (const playerId of this.roster) {
+            if (playerId === selfId) continue;
+            const hero = heroForPlayer(playerId);
+            if (hero && !hero.IsNull()) return hero;
+        }
+        return undefined;
+    }
+}
