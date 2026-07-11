@@ -2,6 +2,7 @@ import { heroForPlayer } from "../lib/heroResolve";
 import { primeCounterForTest } from "../lib/arrowHitPipeline";
 import { ELEMENTAL_BOW_COMPONENTS, ELEMENTAL_BOW_ITEM } from "../lib/elementalBow";
 import { buildItemShowcasePlan, type ItemShowcaseStep } from "../lib/showcaseLabels";
+import { ARENA } from "../lib/arenaManifest";
 import type { ShopPurchase } from "./shopPurchase";
 
 /**
@@ -29,14 +30,26 @@ import type { ShopPurchase } from "./shopPurchase";
  * Inert in normal play: start() no-ops unless tools mode + the convar are set.
  */
 
-const SHOWCASE_DWELL_S = 2.6;
+/** Long enough for the arrow to travel (~1.3s) + the proc to read on camera. */
+const SHOWCASE_DWELL_S = 3.4;
 const CAST_LEAD_S = 0.5;
-/** Victim parked this far along +x from the carrier; camera looks at the carrier. */
-const DUEL_OFFSET = 450;
+/**
+ * Carrier↔victim gap on the isolated pad (world +x). Mirrors the quality gate's
+ * proven DUEL_DISTANCE (500): far enough the arrow reads as a fired shot, close
+ * enough both frame together when the camera locks on the carrier.
+ */
+const DUEL_DISTANCE = 500;
 const SHOWCASE_NET_TABLE = "archer_wars_showcase";
 const SHOWCASE_CAMERA_PLAYER = 0 as PlayerID;
-/** After a bow arrow is fired, check the proc modifier landed on the victim. */
-const PROC_CHECK_DELAY_S = 1.0;
+/**
+ * After a bow arrow is fired, check the proc modifier landed. MUST exceed the
+ * archer_arrow travel window (quality gate uses 1.3s) or the check false-fails
+ * before the projectile reaches the victim — the exact bug the first item run
+ * hit (all 4 elemental procs logged MISSING at a 1.0s check).
+ */
+const PROC_CHECK_DELAY_S = 1.6;
+/** Leftover skill-pass buffs to strip so the shot is a clean duel, not a Locate ring. */
+const CLUTTER_MODIFIERS = ["modifier_archer_locate", "modifier_archer_fade", "modifier_archer_scout_bird"];
 
 /** Coverage summary the VM parser greps for. Pure — unit-tested. */
 export function itemShowcaseCoverageLine(shown: number, total: number): string {
@@ -90,11 +103,7 @@ export class ItemShowcase {
         this.clearShowcaseItems(hero);
 
         const victim = this.liveVictim();
-        if (victim) {
-            victim.SetHealth(victim.GetMaxHealth());
-            const c = hero.GetAbsOrigin();
-            FindClearSpaceForUnit(victim, GetGroundPosition(Vector(c.x + DUEL_OFFSET, c.y, c.z), victim), true);
-        }
+        this.stageDuel(hero, victim);
 
         // Camera on the CARRIER first, so the label is up + carrier centred
         // before the effect plays.
@@ -155,6 +164,42 @@ export class ItemShowcase {
                 // Passive stat, no particle — equip + label honestly.
                 hero.AddItemByName(step.internalName);
                 break;
+        }
+    }
+
+    /**
+     * Isolates the carrier↔victim pair on a clean pad at the arena centre —
+     * mirrors the quality gate's stageDuel, which is proven to frame the victim
+     * and land arrow procs on camera. The first item run skipped this: the
+     * carrier sat in its leftover skill-pass spot inside a persistent Locate
+     * ring, and the victim (placed relative to that spot) projected off toward
+     * the caption banner, so no victim ever framed and no proc read.
+     */
+    private stageDuel(hero: CDOTA_BaseNPC_Hero, victim: CDOTA_BaseNPC_Hero | undefined): void {
+        // Strip leftover skill-pass AoE rings so the shot is a clean duel.
+        for (const m of CLUTTER_MODIFIERS) if (hero.HasModifier(m)) hero.RemoveModifierByName(m);
+
+        const [cx, cy] = ARENA.center;
+        // Scatter every other bot to the rim so only the pair is in frame.
+        const rim = ARENA.spawnRadius;
+        const n = Math.max(1, this.victims.length + 1);
+        let i = 0;
+        for (const pid of this.victims) {
+            const other = heroForPlayer(pid);
+            if (!other || other.IsNull() || other === hero || other === victim) continue;
+            const ang = (i++ / n) * 2 * Math.PI;
+            FindClearSpaceForUnit(other, GetGroundPosition(Vector(cx + rim * Math.cos(ang), cy + rim * Math.sin(ang), 0), other), true);
+            other.Stop();
+        }
+
+        FindClearSpaceForUnit(hero, GetGroundPosition(Vector(cx, cy, 0), hero), true);
+        hero.Stop();
+        if (victim) {
+            FindClearSpaceForUnit(victim, GetGroundPosition(Vector(cx + DUEL_DISTANCE, cy, 0), victim), true);
+            victim.Stop();
+            victim.SetHealth(victim.GetMaxHealth());
+            for (const m of CLUTTER_MODIFIERS) if (victim.HasModifier(m)) victim.RemoveModifierByName(m);
+            hero.FaceTowards(victim.GetAbsOrigin());
         }
     }
 
