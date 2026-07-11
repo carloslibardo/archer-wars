@@ -27,6 +27,16 @@ const CAST_LEAD_S = 0.6;
 /** Victim is parked this far along +x from the caster; camera looks at the caster. */
 const DUEL_OFFSET = 450;
 const SHOWCASE_NET_TABLE = "archer_wars_showcase";
+/**
+ * Recording client (VM launches as host = player 0). The server-side
+ * SetCameraTarget onto the acting hero is what actually moves the tools host
+ * camera — the same call the quality-gate demo uses (verified following the
+ * action on the VM 2026-07-09). The net-table publish below only drives the
+ * on-screen LABEL; the client-side SetCameraPositionFromLateralLookAtPosition
+ * route did NOT move the host camera in the 2026-07-11 showcase run (frames
+ * stayed on empty field while labels cycled), so the camera is server-locked.
+ */
+const SHOWCASE_CAMERA_PLAYER = 0 as PlayerID;
 
 /** Coverage summary the VM parser greps for. Pure — unit-tested. */
 export function showcaseCoverageLine(shown: number, total: number): string {
@@ -73,6 +83,8 @@ export class SkillShowcase {
     private tick(): number | undefined {
         const step = this.steps.shift();
         if (!step) {
+            // Release the camera lock so the recording client is free again.
+            PlayerResource.SetCameraTarget(SHOWCASE_CAMERA_PLAYER, undefined);
             print(showcaseCoverageLine(this.shown, this.total));
             print("[SHOWCASE] done");
             return undefined;
@@ -108,8 +120,11 @@ export class SkillShowcase {
             FindClearSpaceForUnit(victim, GetGroundPosition(Vector(c.x + DUEL_OFFSET, c.y, c.z), victim), true);
         }
 
-        // Camera on the CASTER + publish the caption BEFORE the cast so the label
-        // is already up when the animation plays.
+        // Camera on the CASTER: server-lock the host camera to the acting hero
+        // (proven route) AND publish the caster point + caption to the net table
+        // (drives the on-screen label). Done BEFORE the cast so the label is up
+        // and the caster is centred when the animation plays.
+        PlayerResource.SetCameraTarget(SHOWCASE_CAMERA_PLAYER, hero);
         const origin = hero.GetAbsOrigin();
         this.publish(origin.x, origin.y, step);
 
