@@ -129,17 +129,28 @@ export class SkillShowcase {
         const victim = this.liveVictim(playerId);
         if (kind !== "no_target" && victim) {
             // Park a healthy victim beside the caster so the effect always lands
-            // and is visible on camera (spec FR-004).
+            // and is visible on camera (spec FR-004). Face the caster at the
+            // victim so directional casts (Shadow Hook W, Grapple Volley R) fire
+            // TOWARD the framed target instead of off-screen — the reviewer's
+            // 2026-07-11 complaint ("no test literally uses W/R to show the hook
+            // effect") was the hook flying away from frame with no victim to grab.
             victim.SetHealth(victim.GetMaxHealth());
             const c = hero.GetAbsOrigin();
             FindClearSpaceForUnit(victim, GetGroundPosition(Vector(c.x + DUEL_OFFSET, c.y, c.z), victim), true);
+            victim.Stop();
+            hero.FaceTowards(victim.GetAbsOrigin());
         }
 
         // Camera on the CASTER: server-lock the host camera to the acting hero
         // (proven route) AND publish the caster point + caption to the net table
         // (drives the on-screen label). Done BEFORE the cast so the label is up
         // and the caster is centred when the animation plays.
+        // Ownership (SetControllableByPlayer) + selection override make the host
+        // HUD render THIS hero's ability/item bar; in FFA the bot is an enemy of
+        // the spectating host, whose bar Dota would otherwise hide.
+        hero.SetControllableByPlayer(SHOWCASE_CAMERA_PLAYER, true);
         PlayerResource.SetCameraTarget(SHOWCASE_CAMERA_PLAYER, hero);
+        PlayerResource.SetOverrideSelectionEntity(SHOWCASE_CAMERA_PLAYER, hero);
         const origin = hero.GetAbsOrigin();
         this.publish(origin.x, origin.y, step);
 

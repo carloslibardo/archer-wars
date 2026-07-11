@@ -16,6 +16,7 @@ import { BotSelect } from "./systems/botSelect";
 import { SpawnPositions } from "./systems/spawnPositions";
 import { MapBounds } from "./systems/mapBounds";
 import { ARENA } from "./lib/arenaManifest";
+import { parseGoldCommand } from "./lib/goldCommand";
 
 // Abilities (imported for side-effect registration — TSTL only emits files
 // that are transitively reachable from the entry point).
@@ -240,12 +241,10 @@ export class GameMode {
     // kills. Repeatable. Frictionless testing only — harmless in a private
     // custom lobby (no ranked/economy to protect).
     private onPlayerChat(event: { playerid: PlayerID; text: string }): void {
-        const text = event.text.trim();
-        if (!text.startsWith("-gold")) return;
-        const parts = text.split(" ");
-        const parsed = parts.length > 1 ? tonumber(parts[1]) : undefined;
-        const amount = parsed !== undefined && parsed > 0 ? Math.floor(parsed) : 20000;
+        const amount = parseGoldCommand(event.text);
+        if (amount === undefined) return;
         PlayerResource.ModifyGold(event.playerid, amount, true, ModifyGoldReason.UNSPECIFIED);
+        print(`[GOLD] granted ${amount} to player ${event.playerid}`);
     }
 
     // Mirrors `lib/itemCatalog.ts#SHOP_ITEMS` into a net table once at game
