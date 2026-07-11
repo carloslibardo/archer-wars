@@ -1,0 +1,29 @@
+/* Large, legible caption in the upper-center, clear of the scoreboard (top-right)
+   and the ability bar (bottom-center). Sized for a ~1280x720 capture. */
+.ShowcaseLabel {
+    width: 60%;
+    horizontal-align: center;
+    vertical-align: top;
+    margin-top: 90px;
+    flow-children: down;
+    background-color: gradient( linear, 0% 0%, 0% 100%, from( #000000cc ), to( #00000000 ) );
+    padding: 14px 28px;
+    border-radius: 8px;
+}
+.ShowcaseLabel__Class {
+    font-size: 52px;
+    font-weight: black;
+    color: #ffd98a;
+    text-align: center;
+    horizontal-align: center;
+    text-shadow: 2px 2px 6px #000000ff;
+    letter-spacing: 3px;
+}
+.ShowcaseLabel__Ability {
+    font-size: 34px;
+    font-weight: bold;
+    color: #ffffff;
+    text-align: center;
+    horizontal-align: center;
+    text-shadow: 2px 2px 5px #000000ff;
+}

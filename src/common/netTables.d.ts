@@ -70,6 +70,18 @@ interface CustomNetTableDeclarations {
      * `t` is server game time, so the client can detect a fresh update.
      */
     archer_wars_director: Record<string, { x: number; y: number; t: number }>;
+
+    /**
+     * Singleton (key "cast") skill-showcase caption + camera, written by
+     * `systems/skillShowcase.ts` (server, tools-only) and consumed by
+     * `panorama/showcaseLabel.ts` (client moves camera to the CASTER point +
+     * shows the class/ability/hotkey label). `t` is server game time so the
+     * client only acts on a fresh cast. Absent in normal play (mode inert).
+     */
+    archer_wars_showcase: Record<
+        string,
+        { x: number; y: number; className: string; abilityName: string; hotkey: string; t: number }
+    >;
 }
 
 interface ShopCatalogEntry {

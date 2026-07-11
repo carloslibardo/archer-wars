@@ -12,6 +12,7 @@
         <include src="file://{resources}/scripts/custom_game/shopPanel.js" />
         <include src="file://{resources}/scripts/custom_game/cameraClamp.js" />
         <include src="file://{resources}/scripts/custom_game/cameraDirector.js" />
+        <include src="file://{resources}/scripts/custom_game/showcaseLabel.js" />
         <include src="file://{resources}/scripts/custom_game/heroPickHint.js" />
         <include src="file://{resources}/scripts/custom_game/classSelect.js" />
         <include src="file://{resources}/scripts/custom_game/botSelect.js" />
@@ -26,6 +27,7 @@
         <include src="file://{resources}/styles/custom_game/localHud.css" />
         <include src="file://{resources}/styles/custom_game/shopPanel.css" />
         <include src="file://{resources}/styles/custom_game/heroPickHint.css" />
+        <include src="file://{resources}/styles/custom_game/showcaseLabel.css" />
         <include src="file://{resources}/styles/custom_game/classSelect.css" />
         <include src="file://{resources}/styles/custom_game/botSelect.css" />
         <include src="file://{resources}/styles/custom_game/endScreen.css" />
@@ -196,6 +198,14 @@
         <Panel id="EndScreenPanel" class="EndScreen" visible="false" hittest="false">
             <Label id="EndScreenWinnerName" class="EndScreen__WinnerName" text="" />
             <Label id="EndScreenWinnerKills" class="EndScreen__WinnerKills" text="" />
+        </Panel>
+
+        <!-- Skill showcase caption (tools-only; systems/skillShowcase.ts publishes
+             the archer_wars_showcase net table). Inert in normal play: hidden
+             until a "cast" row appears. hittest=false all the way down. -->
+        <Panel id="ShowcaseLabel" class="ShowcaseLabel" hittest="false" visible="false">
+            <Label id="ShowcaseLabelClass" class="ShowcaseLabel__Class" text="" hittest="false" />
+            <Label id="ShowcaseLabelAbility" class="ShowcaseLabel__Ability" text="" hittest="false" />
         </Panel>
 
         <Panel id="LoadingScreen" class="LoadingScreen" hittest="false">
