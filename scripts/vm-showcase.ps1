@@ -12,7 +12,7 @@
 param(
   [string]$Dota   = "C:\steamcmd\steamapps\common\dota 2 beta",
   [string]$Addon  = "archer_wars",
-  [int]$LoadSeconds = 300   # load (~2min) + 42 casts x ~2.4s dwell + tail
+  [int]$LoadSeconds = 440   # load (~2min) + 42 casts x ~2.4s (skills) + 20 items x ~2.6s + tail
 )
 $ErrorActionPreference = "Continue"
 $win64  = Join-Path $Dota "game\bin\win64"
@@ -108,8 +108,15 @@ if (Test-Path $log) {
   ($lines | Select-String -Pattern "ClassSelect:" | ForEach-Object { $_.Line }) | Add-Content $result
   $logText = $lines -join "`n"
   if ($logText -notmatch "\[SHOWCASE\] done") { "SHOWCASE FAIL: run never finished" | Add-Content $result }
-  elseif ($logText -match "\[SHOWCASE\] COVERAGE shown=(\d+)/(\d+)") {
-    "SHOWCASE RESULT: shown=$($Matches[1])/$($Matches[2])" | Add-Content $result
+  else {
+    if ($logText -match "\[SHOWCASE\] COVERAGE shown=(\d+)/(\d+)") {
+      "SHOWCASE RESULT: shown=$($Matches[1])/$($Matches[2])" | Add-Content $result
+    }
+    if ($logText -match "\[SHOWCASE\] ITEM COVERAGE shown=(\d+)/(\d+)") {
+      "SHOWCASE ITEM RESULT: shown=$($Matches[1])/$($Matches[2])" | Add-Content $result
+    }
+    $procMiss = ($lines | Select-String -Pattern "\[SHOWCASE\] ITEM PROC .* MISSING").Count
+    "SHOWCASE ITEM PROC MISSING: $procMiss" | Add-Content $result
   }
 } else {
   "NO console.log produced (launch may have failed)" | Add-Content $result

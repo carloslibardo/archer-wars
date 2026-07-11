@@ -91,3 +91,91 @@ export function buildShowcasePlan(kits: readonly ShowcaseKit[]): ShowcaseStep[] 
     }
     return steps;
 }
+
+// ===========================================================================
+// Item showcase (spec 002 US3) — watchable, labelled item-effect pass that
+// runs AFTER the 42-cell skill pass. The skills exercise proves class kits ON
+// CAMERA; the quality gate proves every item's effect in LOGS (pass=94). This
+// closes the last gap the 2026-07-11 review left: item effects — above all the
+// elemental bows firing burning/frost/lightning arrows — shown on camera with
+// the same caster-framed label treatment as the skills.
+//
+// `className` here is the ITEM name (upper-cased) and `effectName` is what the
+// viewer sees fire, so the shared caption panel reads e.g.
+// "PHOENIX SHORTBOW · Burning Arrow". Pure data + plan — engine drive lives in
+// systems/itemShowcase.ts; this layer is unit-tested like the skill plan above.
+// ===========================================================================
+
+/**
+ * How the item's effect is triggered on camera:
+ * - `proc`        — carrier fires an arrow at the victim; the on-hit bow proc
+ *                   lands (force-procced in showcase mode so it always shows).
+ * - `merge`       — carrier owns all 3 component bows; they fuse into the
+ *                   Elemental Bow, then one arrow shows the combined proc.
+ * - `active-unit` — item cast on the victim (Pull/Swap Gem).
+ * - `active-self` — item cast no-target on the carrier (Burst/Sacrificial/
+ *                   Vision Gem).
+ * - `active-ground` — item cast on the ground beside the carrier (Ward).
+ * - `counter`     — payoff fires on the Nth arrow; primed to fire on the next
+ *                   shot (Dual Arrows every 4th, Astral Compass every 3rd hit).
+ * - `stat`        — passive stat bonus with no particle; equipped + labelled
+ *                   honestly (no fake effect), effect proven in the quality gate.
+ */
+export type ItemShowcaseKind = "proc" | "merge" | "active-unit" | "active-self" | "active-ground" | "counter" | "stat";
+
+export interface ItemShowcaseEntry {
+    internalName: string;
+    /** Upper-cased item name shown large in the caption. */
+    className: string;
+    /** What fires on camera (the caption's second line). */
+    effectName: string;
+    kind: ItemShowcaseKind;
+    /** For `proc`/`merge`: the modifier the victim must gain to count as shown. */
+    procModifier?: string;
+    /** For `counter`: the KV special that holds the "every Nth" cadence. */
+    primeSpecial?: string;
+}
+
+/**
+ * Curated item showcase order. All 19 catalog items + the fused Elemental Bow
+ * (20 entries) so every item name appears labelled on camera; the visible-
+ * effect items (elemental bows, gems, counters, ward) fire their effect, the
+ * pure-stat items flash their name + stat honestly (proven in the quality gate,
+ * no particle to fake). Elemental bows lead — the reviewer's headline ask.
+ */
+export const ITEM_SHOWCASE: readonly ItemShowcaseEntry[] = [
+    { internalName: "item_phoenix_shortbow", className: "PHOENIX SHORTBOW", effectName: "Burning Arrow", kind: "proc", procModifier: "modifier_burning_arrow" },
+    { internalName: "item_jotnar_warbow", className: "JÖTNAR'S WARBOW", effectName: "Frost Arrow", kind: "proc", procModifier: "modifier_frost_arrow" },
+    { internalName: "item_raiju_longbow", className: "RAIJU'S LONGBOW", effectName: "Lightning Arrow", kind: "proc", procModifier: "modifier_lightning_arrow" },
+    { internalName: "item_elemental_bow", className: "ELEMENTAL BOW", effectName: "Elemental Arrow (fused)", kind: "merge", procModifier: "modifier_burning_arrow" },
+    { internalName: "item_pull_gem", className: "PULL GEM", effectName: "Pull", kind: "active-unit" },
+    { internalName: "item_swap_gem", className: "SWAP GEM", effectName: "Swap Location", kind: "active-unit" },
+    { internalName: "item_burst_gem", className: "BURST GEM", effectName: "Burst Speed", kind: "active-self" },
+    { internalName: "item_sacrificial_gem", className: "SACRIFICIAL GEM", effectName: "Blood Shield", kind: "active-self" },
+    { internalName: "item_vision_gem", className: "VISION GEM", effectName: "Improved Sight", kind: "active-self" },
+    { internalName: "item_archer_ward", className: "ARCHER WARD", effectName: "Vision Ward", kind: "active-ground" },
+    { internalName: "item_dual_arrows", className: "DUAL ARROWS", effectName: "Double Shot (every 4th)", kind: "counter", primeSpecial: "hits_needed" },
+    { internalName: "item_astral_compass", className: "ASTRAL COMPASS", effectName: "Starfall (every 3rd)", kind: "counter", primeSpecial: "hits_needed" },
+    { internalName: "item_reinforced_bow", className: "REINFORCED BOW", effectName: "+Arrow Damage", kind: "stat" },
+    { internalName: "item_marksmans_luck", className: "MARKSMAN'S LUCK", effectName: "Crit Chance", kind: "stat" },
+    { internalName: "item_lifesteal_mask", className: "LIFESTEAL MASK", effectName: "+Lifesteal", kind: "stat" },
+    { internalName: "item_mana_siphon", className: "MANA SIPHON", effectName: "Mana Steal", kind: "stat" },
+    { internalName: "item_elven_boots", className: "ELVEN BOOTS", effectName: "+Move Speed", kind: "stat" },
+    { internalName: "item_welling_boots", className: "WELLING BOOTS", effectName: "+Speed +Health", kind: "stat" },
+    { internalName: "item_enchanted_boots", className: "ENCHANTED BOOTS", effectName: "+Move Speed", kind: "stat" },
+    { internalName: "item_eagle_eye", className: "EAGLE EYE", effectName: "True Sight", kind: "stat" },
+];
+
+export interface ItemShowcaseStep extends ItemShowcaseEntry {
+    label: CastLabel;
+}
+
+/** Caption for one item step. `hotkey` field reused as an "ITEM" tag by the shared panel. */
+export function itemLabelFor(entry: ItemShowcaseEntry): CastLabel {
+    return { className: entry.className, abilityName: entry.effectName, hotkey: "ITEM" };
+}
+
+/** Full item showcase plan in ITEM_SHOWCASE order (elemental bows first). */
+export function buildItemShowcasePlan(): ItemShowcaseStep[] {
+    return ITEM_SHOWCASE.map(entry => ({ ...entry, label: itemLabelFor(entry) }));
+}

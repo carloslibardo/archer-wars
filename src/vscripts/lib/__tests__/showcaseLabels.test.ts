@@ -5,8 +5,13 @@ import {
     ABILITY_DISPLAY,
     labelFor,
     buildShowcasePlan,
+    ITEM_SHOWCASE,
+    buildItemShowcasePlan,
+    itemLabelFor,
     type ShowcaseKit,
 } from "../showcaseLabels";
+import { SHOP_ITEMS } from "../itemCatalog";
+import { ELEMENTAL_BOW_COMPONENTS, ELEMENTAL_BOW_ITEM } from "../elementalBow";
 
 // The authoritative 7×6 matrix from game/scripts/npc/npc_heroes_custom.txt.
 const ROSTER: ShowcaseKit[] = [
@@ -85,5 +90,49 @@ describe("buildShowcasePlan", () => {
     it("every ability across the roster is present in ABILITY_DISPLAY", () => {
         const all = new Set(ROSTER.flatMap(k => k.abilities));
         for (const a of all) expect(ABILITY_DISPLAY[a]).toBeDefined();
+    });
+});
+
+describe("item showcase plan (US3)", () => {
+    it("covers every catalog item + the fused Elemental Bow (no gaps)", () => {
+        const shown = new Set(ITEM_SHOWCASE.map(e => e.internalName));
+        // Every purchasable catalog item appears on camera.
+        for (const item of SHOP_ITEMS) expect(shown.has(item.internalName)).toBe(true);
+        // Plus the fused (non-purchasable) Elemental Bow.
+        expect(shown.has(ELEMENTAL_BOW_ITEM)).toBe(true);
+        expect(ITEM_SHOWCASE).toHaveLength(SHOP_ITEMS.length + 1);
+    });
+
+    it("leads with all three elemental bows firing their arrow (reviewer's headline ask)", () => {
+        const first3 = ITEM_SHOWCASE.slice(0, 3);
+        expect(first3.map(e => e.internalName)).toEqual([...ELEMENTAL_BOW_COMPONENTS]);
+        expect(first3.map(e => e.procModifier)).toEqual([
+            "modifier_burning_arrow",
+            "modifier_frost_arrow",
+            "modifier_lightning_arrow",
+        ]);
+        for (const e of first3) expect(e.kind).toBe("proc");
+    });
+
+    it("demonstrates the 3-bow fuse into the Elemental Bow", () => {
+        const merge = ITEM_SHOWCASE.find(e => e.internalName === ELEMENTAL_BOW_ITEM);
+        expect(merge?.kind).toBe("merge");
+    });
+
+    it("every proc/merge entry names the modifier it must land", () => {
+        for (const e of ITEM_SHOWCASE) {
+            if (e.kind === "proc" || e.kind === "merge") expect(e.procModifier).toBeTruthy();
+        }
+    });
+
+    it("builds one labelled step per entry, caption = ITEM name · effect", () => {
+        const plan = buildItemShowcasePlan();
+        expect(plan).toHaveLength(ITEM_SHOWCASE.length);
+        const phoenix = plan.find(s => s.internalName === "item_phoenix_shortbow");
+        expect(phoenix?.label).toEqual({ className: "PHOENIX SHORTBOW", abilityName: "Burning Arrow", hotkey: "ITEM" });
+    });
+
+    it("itemLabelFor tags every step as an ITEM", () => {
+        for (const e of ITEM_SHOWCASE) expect(itemLabelFor(e).hotkey).toBe("ITEM");
     });
 });

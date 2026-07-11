@@ -48,7 +48,16 @@ export class SkillShowcase {
     private shown = 0;
     private total = 0;
 
-    constructor(private readonly roster: PlayerID[]) {}
+    /**
+     * @param onComplete optional continuation (spec 002 US3): when set, the
+     * skill pass hands off instead of printing the final `[SHOWCASE] done`
+     * marker — the item showcase pass owns that marker so the recorder keeps
+     * rolling through both passes.
+     */
+    constructor(
+        private readonly roster: PlayerID[],
+        private readonly onComplete?: () => void,
+    ) {}
 
     private showcaseEnabled(): boolean {
         return IsInToolsMode() && (Convars.GetInt("archer_wars_e2e_showcase") ?? 0) > 0;
@@ -86,7 +95,13 @@ export class SkillShowcase {
             // Release the camera lock so the recording client is free again.
             PlayerResource.SetCameraTarget(SHOWCASE_CAMERA_PLAYER, undefined);
             print(showcaseCoverageLine(this.shown, this.total));
-            print("[SHOWCASE] done");
+            if (this.onComplete) {
+                // Hand off to the item pass, which owns the final done marker.
+                print("[SHOWCASE] skills done");
+                this.onComplete();
+            } else {
+                print("[SHOWCASE] done");
+            }
             return undefined;
         }
         this.perform(step);

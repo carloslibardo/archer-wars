@@ -34,6 +34,7 @@ import type { ShopPurchase } from "./shopPurchase";
 import { ShopZone } from "./shopZone";
 import { SkillsExercise } from "./skillsExercise";
 import { SkillShowcase } from "./skillShowcase";
+import { ItemShowcase } from "./itemShowcase";
 import { QualityGate } from "./qualityGate/qualityGate";
 import { BotEngine } from "../bots/botEngine";
 import { MatchDirector } from "./matchDirector";
@@ -206,9 +207,15 @@ export class E2EBots {
             // No combat driver + no match — the showcase owns the recording and
             // its own camera (archer_wars_showcase net table).
             Timers.CreateTimer(1, () => this.assignAllClassesForSkills());
-            Timers.CreateTimer(8, () =>
-                new SkillShowcase(this.botsToDrive().slice(0, SHOWCASE_CLASS_COUNT)).start(),
-            );
+            Timers.CreateTimer(8, () => {
+                const roster = this.botsToDrive().slice(0, SHOWCASE_CLASS_COUNT);
+                // Item pass (spec 002 US3) runs after the 42-cell skill pass on
+                // the same recording: carrier = first bot, the rest are live
+                // victims for arrow procs / gem casts.
+                new SkillShowcase(roster, () =>
+                    new ItemShowcase(roster[0], roster.slice(1), this.shopPurchase).start(),
+                ).start();
+            });
             Timers.CreateTimer(3, () => this.logTerrainProfile());
             return;
         }

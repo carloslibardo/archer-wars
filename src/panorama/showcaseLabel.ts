@@ -23,7 +23,9 @@
             lastT = cast.t;
             GameUI.SetCameraPositionFromLateralLookAtPosition(cast.x, cast.y);
             classLabel.text = cast.className;
-            abilityLabel.text = `${cast.abilityName} (${cast.hotkey})`;
+            // Skill casts carry a hotkey ("Q".."R") -> "Ability (W)"; item-
+            // showcase rows tag hotkey "ITEM" -> show just the effect name.
+            abilityLabel.text = cast.hotkey === "ITEM" ? cast.abilityName : `${cast.abilityName} (${cast.hotkey})`;
             panel.visible = true;
         }
         $.Schedule(TICK, tick);

@@ -1,6 +1,17 @@
 import { HitCounterTracker } from "./arrowHitCounters";
 import { arrowSpeedBuff } from "./arrowSpeedBuff";
-import { ELEMENTAL_BOW_ITEM, rollElementalProcs, type Element } from "./elementalBow";
+import { ALL_ELEMENTS, ELEMENTAL_BOW_ITEM, rollElementalProcs, type Element } from "./elementalBow";
+
+/**
+ * Showcase-only (spec 002 US3): force every on-hit bow proc so the burning /
+ * frost / lightning arrow lands on the FIRST fired arrow, making the effect
+ * watchable on camera instead of waiting on an 18%/15% roll. Gated on tools
+ * mode + the `archer_wars_e2e_showcase` convar — the quality gate never sets
+ * it, so its probabilistic `RandomFloat` proc paths (and pass=94) are unchanged.
+ */
+function forceShowcaseProc(): boolean {
+    return IsInToolsMode() && (Convars.GetInt("archer_wars_e2e_showcase") ?? 0) > 0;
+}
 
 /**
  * Centralized "an arrow just hit a hero" resolution — every weapons_armor-tab
@@ -162,11 +173,15 @@ export function resolveArrowHit(params: ArrowHitParams): void {
     // the fused item's own KV (mirrors of the component bows' values).
     const elementalBow = caster.FindItemInInventory(ELEMENTAL_BOW_ITEM);
     if (elementalBow) {
-        const elements = rollElementalProcs(
-            { procRoll: RandomFloat(0, 100), allRoll: RandomFloat(0, 100), pickRoll: RandomFloat(0, 1) },
-            elementalBow.GetSpecialValueFor("proc_chance"),
-            elementalBow.GetSpecialValueFor("all_proc_chance"),
-        );
+        // Showcase forces the all-proc so the fused arrow visibly fires every
+        // element at once ("Elemental Arrow"); normal play rolls per hit.
+        const elements = forceShowcaseProc()
+            ? [...ALL_ELEMENTS]
+            : rollElementalProcs(
+                  { procRoll: RandomFloat(0, 100), allRoll: RandomFloat(0, 100), pickRoll: RandomFloat(0, 1) },
+                  elementalBow.GetSpecialValueFor("proc_chance"),
+                  elementalBow.GetSpecialValueFor("all_proc_chance"),
+              );
         for (const element of elements) {
             applyElementalEffect(element, elementalBow, caster, target, ability);
         }
@@ -174,13 +189,13 @@ export function resolveArrowHit(params: ArrowHitParams): void {
 
     // Phoenix Shortbow — fire arrows: chance to apply burn DoT.
     const phoenixBow = caster.FindItemInInventory("item_phoenix_shortbow");
-    if (phoenixBow && RandomFloat(0, 100) < phoenixBow.GetSpecialValueFor("proc_chance")) {
+    if (phoenixBow && (forceShowcaseProc() || RandomFloat(0, 100) < phoenixBow.GetSpecialValueFor("proc_chance"))) {
         applyElementalEffect("fire", phoenixBow, caster, target, ability);
     }
 
     // Jötnar's Warbow — frost arrows: chance to slow.
     const frostBow = caster.FindItemInInventory("item_jotnar_warbow");
-    if (frostBow && RandomFloat(0, 100) < frostBow.GetSpecialValueFor("proc_chance")) {
+    if (frostBow && (forceShowcaseProc() || RandomFloat(0, 100) < frostBow.GetSpecialValueFor("proc_chance"))) {
         applyElementalEffect("frost", frostBow, caster, target, ability);
     }
 
@@ -191,7 +206,7 @@ export function resolveArrowHit(params: ArrowHitParams): void {
     // OnSpellStart (see lib/arrowSpeedBuff.ts) — it can't be a target modifier
     // because it affects a future projectile the caster hasn't fired yet.
     const lightningBow = caster.FindItemInInventory("item_raiju_longbow");
-    if (lightningBow && RandomFloat(0, 100) < lightningBow.GetSpecialValueFor("proc_chance")) {
+    if (lightningBow && (forceShowcaseProc() || RandomFloat(0, 100) < lightningBow.GetSpecialValueFor("proc_chance"))) {
         applyElementalEffect("lightning", lightningBow, caster, target, ability);
     }
 

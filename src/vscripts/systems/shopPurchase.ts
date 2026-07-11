@@ -85,6 +85,16 @@ export class ShopPurchase {
      * lib/arrowHitPipeline.ts). Runs after every buy; the swap frees two
      * inventory slots, so it can never fail for space.
      */
+    /**
+     * Showcase-only (spec 002 US3): run the elemental-bow fuse over a hero that
+     * already holds the 3 component bows, without routing through the shop-zone
+     * gold gate. Same genuine fuse logic every buy triggers — the item showcase
+     * uses it to demonstrate the fuse on camera.
+     */
+    public fuseElementalBowsForShowcase(hero: CDOTA_BaseNPC_Hero): void {
+        this.tryMergeElementalBow(hero);
+    }
+
     private tryMergeElementalBow(hero: CDOTA_BaseNPC_Hero): void {
         const components = ELEMENTAL_BOW_COMPONENTS
             .map(name => hero.FindItemInInventory(name))
