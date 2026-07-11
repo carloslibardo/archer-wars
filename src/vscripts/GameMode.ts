@@ -145,6 +145,7 @@ export class GameMode {
         Convars.RegisterConvar("archer_wars_e2e_quality", "0", "e2e: run the publish quality gate (ability+item effect sweep, then a full match) instead of the match loop (0 = off)", ConVarFlags.NONE);
         Convars.RegisterConvar("archer_wars_e2e_demo", "0", "e2e: cinematic quality-gate run — camera follows each cast + dwell between steps for a watchable recording (0 = off)", ConVarFlags.NONE);
         Convars.RegisterConvar("archer_wars_e2e_director", "0", "e2e: roaming director camera follows the hottest fight for a watchable match recording (0 = off)", ConVarFlags.NONE);
+        Convars.RegisterConvar("archer_wars_e2e_showcase", "0", "e2e: labelled per-class skill showcase — camera on the caster + on-screen class/ability/hotkey caption for every ability (0 = off)", ConVarFlags.NONE);
         Convars.RegisterConvar("archer_wars_e2e_hoveritems", "0", "e2e: grant player 0 a vanilla + custom item for the hover-tooltip sweep (0 = off)", ConVarFlags.NONE);
         Convars.RegisterConvar("archer_wars_validation", "0", "e2e: validation recording mode — all-7 classes + gold stipend + coverage ledger (tools only, 0 = off)", ConVarFlags.NONE);
         Convars.RegisterConvar("archer_wars_fill_bots", "1", "Fill empty FFA slots with bots in real matches (1 = on)", ConVarFlags.NONE);
