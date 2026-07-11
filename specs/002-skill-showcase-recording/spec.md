@@ -66,11 +66,28 @@ As the reviewer, I open the FFA match recording and the director camera keeps th
 
 ---
 
+### User Story 3 - Watch every item's effect fire, labeled (Priority: P1)
+
+As the reviewer, I open the showcase recording and — after the 42 skill casts — I see each shop item demonstrated on camera with the same caster-framed camera and on-screen label: above all the three elemental bows firing a burning / frost / lightning arrow at a live target, the three bows fusing into the Elemental Bow, and the active gems, counter items, and ward. I can confirm the elemental bow triggers its elemental arrow by watching, not only by trusting the quality-gate log.
+
+**Why this priority**: This is the explicit follow-up ask ("did you visually validate items or just with logs? I want it visually validated"). The skills were shown on camera (US1); items were only effect-asserted in the quality-gate log (pass=94). A log verdict is the exact tier-of-proof mismatch that got the earlier deliverable rejected, so items need the same watchable treatment.
+
+**Independent Test**: Play the item pass of the showcase video. Confirm each catalog item appears labeled, camera on the carrier; the elemental bows each land their element on a live victim; the three bows fuse into the Elemental Bow; and the active/counter items visibly fire.
+
+**Acceptance Scenarios**:
+
+1. **Given** the item pass, **When** the Phoenix Shortbow / Jötnar's Warbow / Raiju's Longbow steps play, **Then** each fires an arrow that lands a burning / frost / lightning effect on the live victim, on camera, with the item name + effect labeled.
+2. **Given** the carrier owns all three component bows, **When** the merge step plays, **Then** the three fuse into the Elemental Bow and a following arrow shows the combined elemental proc.
+3. **Given** an item has a visible active/counter effect (Pull/Swap/Burst/Sacrificial/Vision Gem, Dual Arrows, Astral Compass, Ward), **When** its step plays, **Then** the effect fires on camera under its label.
+4. **Given** a pure-stat item with no particle (boots, Eagle Eye, Reinforced Bow, Lifesteal Mask, Mana Siphon, Marksman's Luck), **When** its step plays, **Then** it is equipped and labeled honestly (its stat named), with its effect remaining quality-gate-proven — no faked visual.
+
+---
+
 ### Edge Cases
 
 - **A class shares an ability with another class** (e.g. Windrunner and several others all have Holy Arrow as R). Each class still gets its own labeled cast of that slot — the showcase is organized by class×slot, not by distinct ability, so shared abilities are shown once per class that carries them.
 - **An ability has no live target in range** (utility/self-cast, or the dummy died). The showcase must guarantee a live, in-range target before each cast that needs one (respawn/reposition the dummy), or the cast will visibly do nothing and read as a failure.
-- **A probabilistic on-hit effect does not proc on the first cast** during the showcase (e.g. an elemental bow's chance-to-burn). The showcase is about the *ability animation + label*, not item procs; item proc verification remains the quality gate's job. Abilities in scope are deterministic casts, so each fires visibly on demand.
+- **A probabilistic on-hit effect does not proc on the first cast** during the showcase (e.g. an elemental bow's chance-to-burn). The item pass (US3) force-procs bows under the showcase launch guard so the element lands on the first fired arrow every time — this is a showcase-only override; normal play and the quality gate keep the random roll. (Supersedes the earlier scoping that left item procs to the quality gate only.)
 - **Label overlay overlaps the standard game HUD** (ability bar, scoreboard). The label must sit in a clear screen region so it is not obscured by HUD panels at the target capture resolution.
 - **The dwell makes the showcase too long.** Total showcase runtime must stay watchable (target trimmed length ~4–5 minutes); dwell per cast is bounded so 42 casts fit.
 - **Match has a run where one hero snowballs and others stay idle.** The director must still follow the snowballing (active) hero — idle heroes are correctly *not* followed; "follows the fight" is the goal, not "shows every hero equally."
@@ -96,6 +113,14 @@ As the reviewer, I open the FFA match recording and the director camera keeps th
 - **FR-009**: The FFA match director camera MUST select, as its follow target, a hero that is currently engaged in combat (recently dealt/took damage, is casting, or is the current kill-leader) rather than an idle hero.
 - **FR-010**: The director MUST re-evaluate its follow target on a regular cadence so it moves to where the action is as the fight shifts, and MUST NOT remain locked on a hero that has gone idle while combat continues elsewhere.
 - **FR-011**: The director's target-selection logic MUST be expressible as pure, unit-testable decision functions (given hero activity/kill state → chosen follow target), so its behavior is verifiable without running the game.
+
+**Item showcase (User Story 3)**
+
+- **FR-015**: After the 42-cell skill pass, on the SAME recording, the system MUST demonstrate each shop catalog item (plus the fused Elemental Bow) with the same caster-framed camera + on-screen label treatment as the skills.
+- **FR-016**: The three elemental bows MUST each fire an arrow that lands their element (burning / frost / lightning) on a live victim on camera; because these are probabilistic on-hit procs, the showcase MUST force the proc (under the showcase launch guard only) so the element lands every time.
+- **FR-017**: The system MUST demonstrate the three component bows fusing into the Elemental Bow, followed by an arrow showing the combined elemental proc.
+- **FR-018**: Items with a visible active/counter effect (gems, Dual Arrows, Astral Compass, Ward) MUST fire that effect on camera under their label; pure-stat items with no particle MUST be equipped and labeled honestly with no faked visual.
+- **FR-019**: The item pass MUST emit a machine-checkable coverage record (item shown + proc-landed log lines) so completeness and proc-landing can be verified without watching, and the force-proc override MUST be inert outside the showcase launch guard so the quality gate's probabilistic proc paths are unchanged.
 
 **Cross-cutting**
 
@@ -123,6 +148,9 @@ As the reviewer, I open the FFA match recording and the director camera keeps th
 - **SC-006**: In the match recording, sampled at 10-second intervals, the framed hero is actively engaged in combat in **≥ 80%** of samples (baseline before the fix, on the rejected clip, is effectively 0% for the parked-camera window).
 - **SC-007**: At least **one on-screen kill** and **one on-screen item purchase/proc** are visible in the match recording.
 - **SC-008**: The existing quality gate still reports **pass=94 fail=0** and all unit tests pass after the changes (no gameplay regression).
+- **SC-009**: **All 20 items** (19 catalog + fused Elemental Bow) appear labeled on camera in the item pass, confirmed by the emitted item coverage record (0 missing).
+- **SC-010**: The three elemental bows each land their element on the live victim on camera, and the fused Elemental Bow lands a combined proc — confirmed by frame review AND the proc-landed log (0 MISSING).
+- **SC-011**: The force-proc override is inert outside the showcase launch guard: the quality gate still reports pass=94 fail=0 (SC-008), proving the item pass added no regression to the probabilistic proc paths.
 
 ## Assumptions
 
