@@ -49,13 +49,21 @@ export class SkillShowcase {
     private total = 0;
 
     /**
+     * @param roster the bot casters (one per class) — the acting heroes.
+     * @param victimPlayerId the recording HOST's own hero (player 0). It is
+     *   parked in front of each caster as the demo target so directional
+     *   effects (Shadow Hook W, Grapple Volley R, arrows) visibly LAND on a
+     *   framed unit on camera. Using the host's own hero (owned from spawn)
+     *   avoids the engine hang that a mid-game SetControllableByPlayer causes.
+     *   Falls back to a roster hero if the host has none.
      * @param onComplete optional continuation (spec 002 US3): when set, the
-     * skill pass hands off instead of printing the final `[SHOWCASE] done`
-     * marker — the item showcase pass owns that marker so the recorder keeps
-     * rolling through both passes.
+     *   skill pass hands off instead of printing the final `[SHOWCASE] done`
+     *   marker — the item showcase pass owns that marker so the recorder keeps
+     *   rolling through both passes.
      */
     constructor(
         private readonly roster: PlayerID[],
+        private readonly victimPlayerId: PlayerID,
         private readonly onComplete?: () => void,
     ) {}
 
@@ -127,13 +135,14 @@ export class SkillShowcase {
 
         const kind: CastKind = ABILITY_KIND[step.abilityName] ?? "no_target";
         const victim = this.liveVictim(playerId);
-        if (kind !== "no_target" && victim) {
-            // Park a healthy victim beside the caster so the effect always lands
-            // and is visible on camera (spec FR-004). Face the caster at the
-            // victim so directional casts (Shadow Hook W, Grapple Volley R) fire
-            // TOWARD the framed target instead of off-screen — the reviewer's
-            // 2026-07-11 complaint ("no test literally uses W/R to show the hook
-            // effect") was the hook flying away from frame with no victim to grab.
+        // Park the demo victim beside the caster for EVERY cast (not just
+        // targeted ones) so the two-shot is stable on camera, then face the
+        // caster at it. Directional casts (Shadow Hook W, Grapple Volley R,
+        // arrows) then fire TOWARD the framed target and visibly land — the
+        // reviewer's 2026-07-11 complaint ("no test literally uses W/R to show
+        // the hook effect") was the hook flying off-frame with no victim to
+        // grab. Keep the victim topped up so a hook/volley never kills it.
+        if (victim) {
             victim.SetHealth(victim.GetMaxHealth());
             const c = hero.GetAbsOrigin();
             FindClearSpaceForUnit(victim, GetGroundPosition(Vector(c.x + DUEL_OFFSET, c.y, c.z), victim), true);
@@ -177,7 +186,15 @@ export class SkillShowcase {
         });
     }
 
+    /**
+     * The demo target: the recording host's own hero (player 0), owned from
+     * spawn so parking/facing it never triggers the mid-game control-steal
+     * hang. Falls back to any other roster hero if the host has none (e.g. a
+     * headless run with no seated human), so the pass still frames a victim.
+     */
     private liveVictim(selfId: PlayerID): CDOTA_BaseNPC_Hero | undefined {
+        const host = heroForPlayer(this.victimPlayerId);
+        if (host && !host.IsNull() && this.victimPlayerId !== selfId) return host;
         for (const playerId of this.roster) {
             if (playerId === selfId) continue;
             const hero = heroForPlayer(playerId);
