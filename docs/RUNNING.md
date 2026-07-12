@@ -59,6 +59,10 @@ Once in-game (cheats on):
   so the hook fires toward it.
 - **Every class kit:** each of the 7 classes has Q/W/E/D/F/R; hover the ability
   bar for tooltips, cast against a bot.
+- **Camera centering:** press **Space** (or double-tap **F1**) to snap the
+  camera to your hero; **hold Space** to keep it follow-centered while you
+  fight — that is the same continuous follow the auto-showcase gets from the
+  server-side camera lock. If the camera feels parked, you released Space.
 
 ## Full logs after a session
 

@@ -1,6 +1,6 @@
 import { heroForPlayer } from "../lib/heroResolve";
 import { ABILITY_KIND, type CastKind } from "./skillsExercise";
-import { buildShowcasePlan, type ShowcaseKit, type ShowcaseStep } from "../lib/showcaseLabels";
+import { buildShowcasePlan, CLUTTER_MODIFIERS, type ShowcaseKit, type ShowcaseStep } from "../lib/showcaseLabels";
 
 /**
  * Skill showcase (`archer_wars_e2e_showcase 1`, tools-only): walks each seated
@@ -43,6 +43,37 @@ export function showcaseCoverageLine(shown: number, total: number): string {
     return `[SHOWCASE] COVERAGE shown=${shown}/${total}`;
 }
 
+/** Heartbeat line the spec-003 hang detector greps for. Pure — unit-tested. */
+export function showcaseHeartbeatLine(gameTime: number): string {
+    return `[SHOWCASE] HEARTBEAT t=${gameTime}`;
+}
+
+/** Print cadence; the parser flags a >15 s game-time gap (3 missed beats) as HANG. */
+const HEARTBEAT_INTERVAL_S = 5;
+
+let heartbeatActive = false;
+
+/**
+ * Spec 003 hang detector: prints `[SHOWCASE] HEARTBEAT t=<gameTime>` every 5 s
+ * from showcase start until the final `[SHOWCASE] done` marker. A hung engine
+ * (the f8de6bf freeze) leaves NO script error in the log — the parser detects
+ * the hang purely from the heartbeat stream stopping / not advancing.
+ */
+export function startShowcaseHeartbeat(): void {
+    if (heartbeatActive) return;
+    heartbeatActive = true;
+    Timers.CreateTimer(0, () => {
+        if (!heartbeatActive) return undefined;
+        print(showcaseHeartbeatLine(GameRules.GetGameTime()));
+        return HEARTBEAT_INTERVAL_S;
+    });
+}
+
+/** Stopped by whichever pass prints the final `[SHOWCASE] done` marker. */
+export function stopShowcaseHeartbeat(): void {
+    heartbeatActive = false;
+}
+
 export class SkillShowcase {
     private steps: ShowcaseStep[] = [];
     private shown = 0;
@@ -77,6 +108,7 @@ export class SkillShowcase {
         this.steps = buildShowcasePlan(kits);
         this.total = this.steps.length;
         print(`[SHOWCASE] begin — ${this.total} class×slot casts across ${kits.length} class(es)`);
+        startShowcaseHeartbeat();
         Timers.CreateTimer(CAST_LEAD_S, () => this.tick());
     }
 
@@ -109,6 +141,7 @@ export class SkillShowcase {
                 this.onComplete();
             } else {
                 print("[SHOWCASE] done");
+                stopShowcaseHeartbeat();
             }
             return undefined;
         }
@@ -144,6 +177,13 @@ export class SkillShowcase {
         // grab. Keep the victim topped up so a hook/volley never kills it.
         if (victim) {
             victim.SetHealth(victim.GetMaxHealth());
+            // Strip leftover showcase buffs (Locate ring, Fade, scout bird) so
+            // the two-shot reads as a clean duel — the staging hygiene that
+            // fixed the item pass (spec 002 run 1) applied to skills too.
+            for (const m of CLUTTER_MODIFIERS) {
+                if (hero.HasModifier(m)) hero.RemoveModifierByName(m);
+                if (victim.HasModifier(m)) victim.RemoveModifierByName(m);
+            }
             const c = hero.GetAbsOrigin();
             FindClearSpaceForUnit(victim, GetGroundPosition(Vector(c.x + DUEL_OFFSET, c.y, c.z), victim), true);
             victim.Stop();
