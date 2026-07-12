@@ -157,6 +157,16 @@ export interface ItemShowcaseEntry {
  */
 export const CLUTTER_MODIFIERS: readonly string[] = ["modifier_archer_locate", "modifier_archer_fade", "modifier_archer_scout_bird"];
 
+/**
+ * Duel pad centre for BOTH showcase passes, offset from the arena centre
+ * [0,0]: the centre gold ring has a monument/obelisk that occludes any unit
+ * standing on it (spec 003 frame reviews: run 20260712T182919Z hid the item
+ * carrier; run 20260712T184457Z hid the SHADOW caster during Hook). 600u
+ * south is flat, ruin-free field; actor west / victim east so the follow
+ * camera frames the pair around x≈0.
+ */
+export const SHOWCASE_DUEL_PAD = { x: -250, y: -600 } as const;
+
 export const ITEM_SHOWCASE: readonly ItemShowcaseEntry[] = [
     { internalName: "item_phoenix_shortbow", className: "PHOENIX SHORTBOW", effectName: "Burning Arrow", kind: "proc", procModifier: "modifier_burning_arrow", keepInventory: true },
     { internalName: "item_jotnar_warbow", className: "JÖTNAR'S WARBOW", effectName: "Frost Arrow", kind: "proc", procModifier: "modifier_frost_arrow", keepInventory: true },
