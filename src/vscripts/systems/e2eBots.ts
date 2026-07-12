@@ -209,11 +209,17 @@ export class E2EBots {
             Timers.CreateTimer(1, () => this.assignAllClassesForSkills());
             Timers.CreateTimer(8, () => {
                 const roster = this.botsToDrive().slice(0, SHOWCASE_CLASS_COUNT);
-                // Item pass (spec 002 US3) runs after the 42-cell skill pass on
-                // the same recording: carrier = first bot, the rest are live
-                // victims for arrow procs / gem casts.
-                new SkillShowcase(roster, () =>
-                    new ItemShowcase(roster[0], roster.slice(1), this.shopPurchase).start(),
+                // The recording HOST (player 0) owns a hero from spawn
+                // (GameMode.configure force-heroes every player). Use it as the
+                // demo VICTIM for the skill pass (framed, takes the hook on
+                // camera) and as the item pass CARRIER (its inventory/ability
+                // bar renders natively for the recording client — the fix for
+                // the "item slots blank" review; a bot carrier's bar is hidden
+                // and forcing it hung the engine). Bots are the casters / arrow
+                // victims. Falls back gracefully if the host has no hero.
+                const demoPid = 0 as PlayerID;
+                new SkillShowcase(roster, demoPid, () =>
+                    new ItemShowcase(demoPid, roster, this.shopPurchase).start(),
                 ).start();
             });
             Timers.CreateTimer(3, () => this.logTerrainProfile());
