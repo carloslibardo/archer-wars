@@ -16,6 +16,7 @@ import { BotSelect } from "./systems/botSelect";
 import { SpawnPositions } from "./systems/spawnPositions";
 import { MapBounds } from "./systems/mapBounds";
 import { ARENA } from "./lib/arenaManifest";
+import { parseGoldCommand } from "./lib/goldCommand";
 
 // Abilities (imported for side-effect registration — TSTL only emits files
 // that are transitively reachable from the entry point).
@@ -145,6 +146,7 @@ export class GameMode {
         Convars.RegisterConvar("archer_wars_e2e_quality", "0", "e2e: run the publish quality gate (ability+item effect sweep, then a full match) instead of the match loop (0 = off)", ConVarFlags.NONE);
         Convars.RegisterConvar("archer_wars_e2e_demo", "0", "e2e: cinematic quality-gate run — camera follows each cast + dwell between steps for a watchable recording (0 = off)", ConVarFlags.NONE);
         Convars.RegisterConvar("archer_wars_e2e_director", "0", "e2e: roaming director camera follows the hottest fight for a watchable match recording (0 = off)", ConVarFlags.NONE);
+        Convars.RegisterConvar("archer_wars_e2e_showcase", "0", "e2e: labelled per-class skill showcase — camera on the caster + on-screen class/ability/hotkey caption for every ability (0 = off)", ConVarFlags.NONE);
         Convars.RegisterConvar("archer_wars_e2e_hoveritems", "0", "e2e: grant player 0 a vanilla + custom item for the hover-tooltip sweep (0 = off)", ConVarFlags.NONE);
         Convars.RegisterConvar("archer_wars_validation", "0", "e2e: validation recording mode — all-7 classes + gold stipend + coverage ledger (tools only, 0 = off)", ConVarFlags.NONE);
         Convars.RegisterConvar("archer_wars_fill_bots", "1", "Fill empty FFA slots with bots in real matches (1 = on)", ConVarFlags.NONE);
@@ -239,12 +241,10 @@ export class GameMode {
     // kills. Repeatable. Frictionless testing only — harmless in a private
     // custom lobby (no ranked/economy to protect).
     private onPlayerChat(event: { playerid: PlayerID; text: string }): void {
-        const text = event.text.trim();
-        if (!text.startsWith("-gold")) return;
-        const parts = text.split(" ");
-        const parsed = parts.length > 1 ? tonumber(parts[1]) : undefined;
-        const amount = parsed !== undefined && parsed > 0 ? Math.floor(parsed) : 20000;
+        const amount = parseGoldCommand(event.text);
+        if (amount === undefined) return;
         PlayerResource.ModifyGold(event.playerid, amount, true, ModifyGoldReason.UNSPECIFIED);
+        print(`[GOLD] granted ${amount} to player ${event.playerid}`);
     }
 
     // Mirrors `lib/itemCatalog.ts#SHOP_ITEMS` into a net table once at game

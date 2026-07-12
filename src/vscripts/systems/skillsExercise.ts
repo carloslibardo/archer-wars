@@ -16,10 +16,10 @@ import { heroForPlayer } from "../lib/heroResolve";
  * errors. Effect-level assertions stay in each ability's unit tests.
  */
 
-type CastKind = "no_target" | "point" | "unit";
+export type CastKind = "no_target" | "point" | "unit";
 
 /** Cast style per ability, mirrored from npc_abilities_custom.txt behaviors. */
-const ABILITY_KIND: Record<string, CastKind> = {
+export const ABILITY_KIND: Record<string, CastKind> = {
     archer_arrow: "point",
     archer_spread_shot: "point",
     archer_sniper_shot: "point",

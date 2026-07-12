@@ -71,6 +71,91 @@ function parseSkillsPassLine(line: string): CoverageEvent | undefined {
     return undefined;
 }
 
+/**
+ * Parses a `[SHOWCASE] SHOWN <hero> slot<N> <ability> (...)` line (spec 002)
+ * into a distinct `hero#slotN` cell key, or undefined if not a SHOWN line.
+ * The showcase covers all 42 class×slot cells; counting distinct keys verifies
+ * "no gaps" without watching the video (spec 002 SC-002).
+ */
+export function parseShowcaseShownLine(line: string): string | undefined {
+    const marker = line.indexOf("[SHOWCASE] SHOWN ");
+    if (marker < 0) return undefined;
+    const rest = line.slice(marker + "[SHOWCASE] SHOWN ".length).trim();
+    const tokens = rest.split(/\s+/);
+    // tokens: [ "<hero>", "slot<N>", "<ability>", "(label...)" ]
+    if (tokens.length < 2) return undefined;
+    const hero = tokens[0];
+    const slot = tokens[1];
+    if (!hero || !slot.startsWith("slot")) return undefined;
+    return `${hero}#${slot}`;
+}
+
+/**
+ * Parses a `[SHOWCASE] ITEM SHOWN <internalName> (<label>)` line (spec 002 US3)
+ * into the item internal name, or undefined if not an ITEM SHOWN line.
+ */
+export function parseItemShowcaseShownLine(line: string): string | undefined {
+    const marker = line.indexOf("[SHOWCASE] ITEM SHOWN ");
+    if (marker < 0) return undefined;
+    const rest = line.slice(marker + "[SHOWCASE] ITEM SHOWN ".length).trim();
+    const name = rest.split(/\s+/)[0];
+    return name && name.startsWith("item_") ? name : undefined;
+}
+
+/** Item-showcase coverage tally + report block (spec 002 US3). 20 = 19 catalog + fused bow. */
+function itemShowcaseReport(logPaths: readonly string[]): string | undefined {
+    const items = new Set<string>();
+    const procsLanded = new Set<string>();
+    const procsMissing = new Set<string>();
+    for (const logPath of logPaths) {
+        for (const line of readFileSync(logPath, "utf8").split("\n")) {
+            const name = parseItemShowcaseShownLine(line);
+            if (name) items.add(name);
+            const proc = line.indexOf("[SHOWCASE] ITEM PROC ");
+            if (proc >= 0) {
+                const rest = line.slice(proc + "[SHOWCASE] ITEM PROC ".length).trim().split(/\s+/);
+                const [pname, status] = rest;
+                if (pname) (status === "landed" ? procsLanded : procsMissing).add(pname);
+            }
+        }
+    }
+    if (items.size === 0) return undefined; // no item showcase log present
+    const TOTAL = 20;
+    const verdict = items.size === TOTAL ? "PASS" : "FAIL";
+    const procVerdict = procsMissing.size === 0 && procsLanded.size > 0 ? "PASS" : procsLanded.size === 0 ? "N/A" : "FAIL";
+    return [
+        "## Item Showcase (spec 002 US3)",
+        "",
+        `- Distinct items shown on camera: ${items.size}/${TOTAL}`,
+        `- All items shown: ${verdict}`,
+        `- Elemental/proc modifiers landed: ${[...procsLanded].sort().join(", ") || "none"}`,
+        procsMissing.size > 0 ? `- Proc MISSING: ${[...procsMissing].sort().join(", ")}` : "- Proc MISSING: none",
+        `- Proc landing: ${procVerdict}`,
+        "",
+    ].join("\n");
+}
+
+/** Showcase 42-cell coverage tally + report block (spec 002). */
+function showcaseReport(logPaths: readonly string[]): string | undefined {
+    const cells = new Set<string>();
+    for (const logPath of logPaths) {
+        for (const line of readFileSync(logPath, "utf8").split("\n")) {
+            const cell = parseShowcaseShownLine(line);
+            if (cell) cells.add(cell);
+        }
+    }
+    if (cells.size === 0) return undefined; // no showcase log present
+    const TOTAL = 42;
+    const verdict = cells.size === TOTAL ? "PASS" : "FAIL";
+    return [
+        "## Skill Showcase (spec 002 SC-002)",
+        "",
+        `- Distinct class×slot cells shown: ${cells.size}/${TOTAL}`,
+        `- SC-002 all 42 cells: ${verdict}`,
+        "",
+    ].join("\n");
+}
+
 function main(): void {
     const logPaths = process.argv.slice(2);
     if (logPaths.length === 0) {
@@ -120,6 +205,8 @@ function main(): void {
         `- SC-002 abilities ≥12/13: ${report.abilities.observed.length >= 12 ? "PASS" : "FAIL"} (${report.abilities.observed.length}/13)`,
         `- SC-002 items ≥12/19: ${report.items.observed.length >= 12 ? "PASS" : "FAIL"} (${report.items.observed.length}/${ITEMS.length})`,
         "",
+        showcaseReport(logPaths) ?? "",
+        itemShowcaseReport(logPaths) ?? "",
     ].join("\n");
 
     const outPath = join(dirname(logPath), "coverage.md");
@@ -128,4 +215,5 @@ function main(): void {
     console.log(`\nwrote ${outPath}`);
 }
 
-main();
+// Guarded so vitest can import the pure parsers without running the CLI.
+if (import.meta.main) main();

@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# archer-wars-dev Windows GPU VM control. Usage: scripts/vm.sh {create|start|stop|ip|ssh}
+# archer-wars-dev Windows GPU VM control.
+# Usage: scripts/vm.sh {create|start|stop|ip|ssh|play|qgate|match|skills|showcase|buildmap}
+#   play = sync+build then leave the VM up with an interactive launcher for hand-testing.
 set -euo pipefail
 P=<gcp-project-id>; Z=us-central1-a; VM=archer-wars-dev
 KEY="${AW_VM_KEY:-$HOME/.ssh/aw_vm_key}"
@@ -304,6 +306,137 @@ case "${1:-}" in
     trap - EXIT
     gcloud compute instances stop "$VM" --project="$P" --zone="$Z"
     ;;
+  showcase)
+    # Labelled per-class skill showcase recording (spec 002): drives one bot per
+    # class through EVERY ability with the camera on the CASTER and a big
+    # class/ability/hotkey caption, while ffmpeg records C:\aw-showcase.mp4.
+    # Cloned from skills) — see its comments for the sync/schtasks/poll/scp
+    # story. Stages vm-showcase.ps1 over the aw_qgate task; polls
+    # C:\aw-showcase-result.txt for "showcase done"; pulls console.log +
+    # aw-showcase.mp4 to artifacts/showcase/<ts>/.
+    SSH_OPTS=(-i "$KEY" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -p 2222)
+    RVM='C:\aw\archer-wars'
+
+    STATUS="$(gcloud compute instances describe "$VM" --project="$P" --zone="$Z" --format='get(status)')"
+    if [ "$STATUS" != "RUNNING" ]; then
+      gcloud compute instances start "$VM" --project="$P" --zone="$Z"
+    fi
+
+    gcloud compute start-iap-tunnel "$VM" 22 --local-host-port=localhost:2222 --project="$P" --zone="$Z" &
+    TUNNEL_PID=$!
+    trap 'kill "$TUNNEL_PID" 2>/dev/null' EXIT
+    for i in $(seq 1 90); do
+      ssh "${SSH_OPTS[@]}" builder@localhost "echo ready" >/dev/null 2>&1 && break
+      sleep 2
+    done
+
+    REF="${REF:-main}"
+    echo "syncing $VM to $REF..."
+    TOKEN="$(gh auth token)"
+    ssh "${SSH_OPTS[@]}" builder@localhost \
+      "cd $RVM; git -c credential.helper= fetch \"https://x-access-token:${TOKEN}@github.com/carloslibardo/archer-wars.git\" $REF; git reset --hard FETCH_HEAD" \
+      | grep -v x-access-token
+    unset TOKEN
+
+    echo "building lua on VM (tstl)..."
+    ssh "${SSH_OPTS[@]}" builder@localhost \
+      "cd $RVM; \$env:Path += \";\$env:USERPROFILE\\.bun\\bin\"; & node_modules\\.bin\\tstl.exe --project src\\vscripts\\tsconfig.json | Select-Object -Last 3; echo (\"TSTL_EXIT=\" + \$LASTEXITCODE)"
+
+    echo "building panorama on VM (tsc)..."
+    ssh "${SSH_OPTS[@]}" builder@localhost \
+      "cd $RVM; & node_modules\\.bin\\tsc.exe --project src\\panorama\\tsconfig.json; echo (\"TSC_PANORAMA_EXIT=\" + \$LASTEXITCODE)"
+
+    echo "staging vm-showcase.ps1 to C:\\aw\\vm-qgate.ps1 (reusing aw_qgate task)..."
+    ssh "${SSH_OPTS[@]}" builder@localhost "Copy-Item $RVM\\scripts\\vm-showcase.ps1 C:\\aw\\vm-qgate.ps1 -Force"
+
+    echo "running aw_qgate scheduled task..."
+    ssh "${SSH_OPTS[@]}" builder@localhost "schtasks /run /tn aw_qgate"
+
+    echo "polling C:\\aw-showcase-result.txt for completion (bounded run, ~6min)..."
+    for i in $(seq 1 90); do
+      sleep 30
+      OUT="$(ssh "${SSH_OPTS[@]}" builder@localhost 'Get-Content C:\aw-showcase-result.txt' 2>/dev/null || true)"
+      if echo "$OUT" | grep -q "showcase done"; then
+        echo "showcase run finished."
+        break
+      fi
+    done
+
+    TS="$(date -u +%Y%m%dT%H%M%SZ)"
+    OUTDIR="artifacts/showcase/$TS"
+    mkdir -p "$OUTDIR"
+    scp -P 2222 -i "$KEY" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
+      builder@localhost:C:/aw-showcase-result.txt "$OUTDIR/" 2>/dev/null || true
+    scp -P 2222 -i "$KEY" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
+      builder@localhost:C:/aw-showcase.mp4 "$OUTDIR/" 2>/dev/null || true
+    scp -P 2222 -i "$KEY" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
+      "builder@localhost:C:/steamcmd/steamapps/common/dota 2 beta/game/dota/console.log" "$OUTDIR/" 2>/dev/null || true
+
+    echo "--- SHOWCASE SUMMARY ($OUTDIR/aw-showcase-result.txt) ---"
+    grep -E "SHOWCASE RESULT|SHOWCASE FAIL|showcase done" "$OUTDIR/aw-showcase-result.txt" 2>/dev/null || echo "(result file not pulled)"
+
+    kill "$TUNNEL_PID" 2>/dev/null || true
+    trap - EXIT
+    gcloud compute instances stop "$VM" --project="$P" --zone="$Z"
+    ;;
+  play)
+    # Interactive PLAY session (spec 002 follow-up): sync REF, rebuild lua +
+    # panorama on the VM, stage the interactive launcher, start the VM, and
+    # print RDP + launch instructions. Does NOT record and does NOT stop the VM
+    # — you RDP in, launch the game, and play it by hand (buy items, fuse the
+    # elemental bows, cast W/R at a bot). Stop the VM with `scripts/vm.sh stop`
+    # when finished.
+    SSH_OPTS=(-i "$KEY" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -p 2222)
+    RVM='C:\aw\archer-wars'
+
+    STATUS="$(gcloud compute instances describe "$VM" --project="$P" --zone="$Z" --format='get(status)')"
+    if [ "$STATUS" != "RUNNING" ]; then
+      gcloud compute instances start "$VM" --project="$P" --zone="$Z"
+    fi
+
+    gcloud compute start-iap-tunnel "$VM" 22 --local-host-port=localhost:2222 --project="$P" --zone="$Z" &
+    TUNNEL_PID=$!
+    trap 'kill "$TUNNEL_PID" 2>/dev/null' EXIT
+    for i in $(seq 1 90); do
+      ssh "${SSH_OPTS[@]}" builder@localhost "echo ready" >/dev/null 2>&1 && break
+      sleep 2
+    done
+
+    REF="${REF:-main}"
+    echo "syncing $VM to $REF..."
+    TOKEN="$(gh auth token)"
+    ssh "${SSH_OPTS[@]}" builder@localhost \
+      "cd $RVM; git -c credential.helper= fetch \"https://x-access-token:${TOKEN}@github.com/carloslibardo/archer-wars.git\" $REF; git reset --hard FETCH_HEAD" \
+      | grep -v x-access-token
+    unset TOKEN
+
+    echo "building lua on VM (tstl)..."
+    ssh "${SSH_OPTS[@]}" builder@localhost \
+      "cd $RVM; \$env:Path += \";\$env:USERPROFILE\\.bun\\bin\"; & node_modules\\.bin\\tstl.exe --project src\\vscripts\\tsconfig.json | Select-Object -Last 3; echo (\"TSTL_EXIT=\" + \$LASTEXITCODE)"
+
+    echo "building panorama on VM (tsc)..."
+    ssh "${SSH_OPTS[@]}" builder@localhost \
+      "cd $RVM; & node_modules\\.bin\\tsc.exe --project src\\panorama\\tsconfig.json; echo (\"TSC_PANORAMA_EXIT=\" + \$LASTEXITCODE)"
+
+    echo "staging interactive launcher to C:\\aw\\vm-play.ps1..."
+    ssh "${SSH_OPTS[@]}" builder@localhost "Copy-Item $RVM\\scripts\\vm-play.ps1 C:\\aw\\vm-play.ps1 -Force"
+
+    IP="$(gcloud compute instances describe "$VM" --project="$P" --zone="$Z" --format='get(networkInterfaces[0].accessConfigs[0].natIP)' 2>/dev/null)"
+    kill "$TUNNEL_PID" 2>/dev/null || true
+    trap - EXIT
+    echo ""
+    echo "=================================================================="
+    echo " ARCHER WARS — ready to PLAY (VM left RUNNING)"
+    echo "=================================================================="
+    echo " 1. RDP to the VM:   ${IP:-<run: scripts/vm.sh ip>}   (user: builder)"
+    echo " 2. In the RDP desktop, open PowerShell and run:"
+    echo "        powershell -ExecutionPolicy Bypass -File C:\\aw\\vm-play.ps1"
+    echo " 3. Play. Cheats are ON. In all-chat type  -gold  (20000) or -gold N."
+    echo "    Buy the 3 elemental bows in a gold ring -> they fuse. Shoot a bot"
+    echo "    to see burning/frost/lightning arrows; cast Shadow Hook (W)/R at it."
+    echo " 4. When done:   scripts/vm.sh stop"
+    echo "=================================================================="
+    ;;
   buildmap)
     # Regenerate + compile the arena map from arena.json on the VM (headless,
     # over SSH -- resourcecompiler builds maps without a display head). Fetches
@@ -354,5 +487,5 @@ case "${1:-}" in
     trap - EXIT
     echo "VM left RUNNING for a chained qgate (run: scripts/vm.sh stop  when done)."
     ;;
-  *) echo "usage: $0 {create|start|stop|ip|tunnel|ssh|qgate|match|buildmap}   (REF=<branch> overrides the git ref for qgate/match/buildmap)"; exit 1 ;;
+  *) echo "usage: $0 {create|start|stop|ip|tunnel|ssh|qgate|match|realmatch|skills|showcase|buildmap}   (REF=<branch> overrides the git ref)"; exit 1 ;;
 esac

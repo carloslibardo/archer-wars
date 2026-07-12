@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { focusPoint, pickFocus } from "../matchDirector";
+import { focusPoint, pickFocus, COMBAT_ACTIVE_WINDOW_S, type FocusHero } from "../matchDirector";
 
 describe("pickFocus", () => {
     it("returns undefined for an empty roster", () => {
@@ -81,5 +81,57 @@ describe("focusPoint", () => {
         ];
         // centroid of (0,0),(300,0),(0,300) = (100,100)
         expect(focusPoint(heroes, 1, 1000)).toEqual({ x: 100, y: 100 });
+    });
+});
+
+describe("pickFocus — combat activity", () => {
+    it("prefers a lone actively-casting hero over a bigger idle cluster", () => {
+        const heroes: FocusHero[] = [
+            { playerId: 0, x: 0, y: 0, casting: false, lastCombatAt: 0 },
+            { playerId: 1, x: 100, y: 0, casting: false, lastCombatAt: 0 },
+            { playerId: 2, x: 5000, y: 5000, casting: true, lastCombatAt: 0 },
+        ];
+        expect(pickFocus(heroes, undefined, 100)).toBe(2);
+    });
+
+    it("prefers a hero in recent combat over one idle beyond the window", () => {
+        const heroes: FocusHero[] = [
+            { playerId: 0, x: 0, y: 0, casting: false, lastCombatAt: 100 },
+            { playerId: 1, x: 5000, y: 0, casting: false, lastCombatAt: 0 },
+        ];
+        expect(pickFocus(heroes, undefined, 100.5)).toBe(0);
+    });
+
+    it("among several active heroes, frames the densest fight (unique winner)", () => {
+        const now = 100;
+        // Tight radius so only p1 sees BOTH neighbours (p0 and p2 are >r apart);
+        // p1 is the unique densest node -> chosen over the lone p3.
+        const heroes: FocusHero[] = [
+            { playerId: 0, x: 0, y: 0, casting: true, lastCombatAt: now },
+            { playerId: 1, x: 300, y: 0, casting: true, lastCombatAt: now },
+            { playerId: 2, x: 600, y: 0, casting: true, lastCombatAt: now },
+            { playerId: 3, x: 9000, y: 9000, casting: true, lastCombatAt: now },
+        ];
+        expect(pickFocus(heroes, undefined, now, 400)).toBe(1);
+    });
+
+    it("falls back to the full roster when nobody is active", () => {
+        const heroes: FocusHero[] = [
+            { playerId: 3, x: 0, y: 0, casting: false, lastCombatAt: 0 },
+            { playerId: 5, x: 100, y: 0, casting: false, lastCombatAt: 0 },
+        ];
+        expect(pickFocus(heroes, undefined, 999)).toBe(3);
+    });
+
+    it("kill-snap still wins over activity within the kill window", () => {
+        const heroes: FocusHero[] = [
+            { playerId: 0, x: 0, y: 0, casting: true, lastCombatAt: 100 },
+            { playerId: 7, x: 5000, y: 0, casting: false, lastCombatAt: 0 },
+        ];
+        expect(pickFocus(heroes, { playerId: 7, at: 99 }, 100)).toBe(7);
+    });
+
+    it("exposes the active-window constant", () => {
+        expect(COMBAT_ACTIVE_WINDOW_S).toBe(5);
     });
 });

@@ -10,5 +10,6 @@
 		"archer_wars_progress_result",
 		"archer_wars_bot_config",
 		"archer_wars_director",
+		"archer_wars_showcase",
 	]
 }
