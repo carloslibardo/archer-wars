@@ -1,6 +1,7 @@
 import { heroForPlayer } from "../lib/heroResolve";
 import { ABILITY_KIND, type CastKind } from "./skillsExercise";
-import { buildShowcasePlan, CLUTTER_MODIFIERS, type ShowcaseKit, type ShowcaseStep } from "../lib/showcaseLabels";
+import { buildShowcasePlan, CLUTTER_MODIFIERS, SHOWCASE_DUEL_PAD, type ShowcaseKit, type ShowcaseStep } from "../lib/showcaseLabels";
+import { ARENA } from "../lib/arenaManifest";
 
 /**
  * Skill showcase (`archer_wars_e2e_showcase 1`, tools-only): walks each seated
@@ -168,13 +169,20 @@ export class SkillShowcase {
 
         const kind: CastKind = ABILITY_KIND[step.abilityName] ?? "no_target";
         const victim = this.liveVictim(playerId);
-        // Park the demo victim beside the caster for EVERY cast (not just
-        // targeted ones) so the two-shot is stable on camera, then face the
-        // caster at it. Directional casts (Shadow Hook W, Grapple Volley R,
-        // arrows) then fire TOWARD the framed target and visibly land — the
-        // reviewer's 2026-07-11 complaint ("no test literally uses W/R to show
-        // the hook effect") was the hook flying off-frame with no victim to
-        // grab. Keep the victim topped up so a hook/volley never kills it.
+        // Stage the two-shot on the shared duel pad for EVERY cast: park the
+        // CASTER first (bots wander between casts and can end up behind the
+        // centre-ring monument — run 20260712T184457Z hid SHADOW's Hook that
+        // way), then the demo victim at +DUEL_OFFSET, and face the caster at
+        // it. Directional casts (Shadow Hook W, Grapple Volley R, arrows) then
+        // fire TOWARD the framed target and visibly land — the reviewer's
+        // 2026-07-11 complaint ("no test literally uses W/R to show the hook
+        // effect") was the hook flying off-frame with no victim to grab. Keep
+        // the victim topped up so a hook/volley never kills it.
+        const [ax, ay] = ARENA.center;
+        const padX = ax + SHOWCASE_DUEL_PAD.x;
+        const padY = ay + SHOWCASE_DUEL_PAD.y;
+        FindClearSpaceForUnit(hero, GetGroundPosition(Vector(padX, padY, 0), hero), true);
+        hero.Stop();
         if (victim) {
             victim.SetHealth(victim.GetMaxHealth());
             // Strip leftover showcase buffs (Locate ring, Fade, scout bird) so
@@ -184,8 +192,7 @@ export class SkillShowcase {
                 if (hero.HasModifier(m)) hero.RemoveModifierByName(m);
                 if (victim.HasModifier(m)) victim.RemoveModifierByName(m);
             }
-            const c = hero.GetAbsOrigin();
-            FindClearSpaceForUnit(victim, GetGroundPosition(Vector(c.x + DUEL_OFFSET, c.y, c.z), victim), true);
+            FindClearSpaceForUnit(victim, GetGroundPosition(Vector(padX + DUEL_OFFSET, padY, 0), victim), true);
             victim.Stop();
             hero.FaceTowards(victim.GetAbsOrigin());
         }
