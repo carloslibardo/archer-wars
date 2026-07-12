@@ -145,12 +145,10 @@ export class SkillShowcase {
         // (proven route) AND publish the caster point + caption to the net table
         // (drives the on-screen label). Done BEFORE the cast so the label is up
         // and the caster is centred when the animation plays.
-        // Ownership (SetControllableByPlayer) + selection override make the host
-        // HUD render THIS hero's ability/item bar; in FFA the bot is an enemy of
-        // the spectating host, whose bar Dota would otherwise hide.
-        hero.SetControllableByPlayer(SHOWCASE_CAMERA_PLAYER, true);
+        // NOTE: forcing the host to OWN/SELECT the bot (to render its ability
+        // bar) HUNG the engine — see itemShowcase.ts. Reverted; the bot's bar is
+        // a spectator-HUD limitation. Play it (`scripts/vm.sh play`) to see it.
         PlayerResource.SetCameraTarget(SHOWCASE_CAMERA_PLAYER, hero);
-        PlayerResource.SetOverrideSelectionEntity(SHOWCASE_CAMERA_PLAYER, hero);
         const origin = hero.GetAbsOrigin();
         this.publish(origin.x, origin.y, step);
 

@@ -106,16 +106,19 @@ export class ItemShowcase {
         this.stageDuel(hero, victim);
 
         // Camera on the CARRIER first, so the label is up + carrier centred
-        // before the effect plays. Make the recording host OWN + SELECT the
-        // carrier so the HUD item grid renders the item being shown. This is
-        // the 2026-07-11 reviewer screenshot fix (label up, item slots blank):
-        // in FFA every bot is on its own team, so the host — a spectator — sees
-        // an enemy hero whose inventory Dota HIDES even when selected. Ownership
-        // (SetControllableByPlayer) is what unhides the item/ability bar; the
-        // selection override then focuses the HUD on it.
-        hero.SetControllableByPlayer(SHOWCASE_CAMERA_PLAYER, true);
+        // before the effect plays.
+        //
+        // NOTE: the recording host is a spectator following a BOT carrier, so
+        // the HUD item grid renders EMPTY even though the item is on the hero
+        // server-side (the 2026-07-11 reviewer screenshot). Forcing it with
+        // SetControllableByPlayer + SetOverrideSelectionEntity HUNG the engine
+        // (game froze at game-time 0:08 right after "[SHOWCASE] begin",
+        // "Dota 2 (Not Responding)" — reassigning control of a bot hero
+        // mid-game is not safe), so those calls were reverted. The item/ability
+        // bar of a bot is a spectator-HUD limitation of the auto-recorder; to
+        // SEE the inventory + skills, play it yourself: `scripts/vm.sh play`
+        // then buy items on your own hero (see docs/RUNNING.md).
         PlayerResource.SetCameraTarget(SHOWCASE_CAMERA_PLAYER, hero);
-        PlayerResource.SetOverrideSelectionEntity(SHOWCASE_CAMERA_PLAYER, hero);
         const origin = hero.GetAbsOrigin();
         this.publish(origin.x, origin.y, step);
 
