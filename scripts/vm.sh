@@ -375,6 +375,18 @@ case "${1:-}" in
     echo "--- SHOWCASE SUMMARY ($OUTDIR/aw-showcase-result.txt) ---"
     grep -E "SHOWCASE RESULT|SHOWCASE FAIL|showcase done" "$OUTDIR/aw-showcase-result.txt" 2>/dev/null || echo "(result file not pulled)"
 
+    # Spec 003 US4: machine verdict + review frames. The verdict exit code is
+    # informational here (the run must be frame-reviewed either way); frames
+    # are the acceptance gate.
+    if [ -f "$OUTDIR/console.log" ]; then
+      echo "--- RUN VERDICT (parse-coverage) ---"
+      bun run scripts/parse-coverage.ts "$OUTDIR/console.log" | tail -12 || true
+    fi
+    if [ -f "$OUTDIR/aw-showcase.mp4" ]; then
+      bash scripts/extract-frames.sh "$OUTDIR/aw-showcase.mp4" || true
+      echo "frame review next: Read $OUTDIR/frames/ per specs/003-e2e-visual-evidence/quickstart.md"
+    fi
+
     kill "$TUNNEL_PID" 2>/dev/null || true
     trap - EXIT
     gcloud compute instances stop "$VM" --project="$P" --zone="$Z"

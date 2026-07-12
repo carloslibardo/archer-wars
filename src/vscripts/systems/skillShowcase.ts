@@ -1,6 +1,7 @@
 import { heroForPlayer } from "../lib/heroResolve";
 import { ABILITY_KIND, type CastKind } from "./skillsExercise";
-import { buildShowcasePlan, type ShowcaseKit, type ShowcaseStep } from "../lib/showcaseLabels";
+import { buildShowcasePlan, CLUTTER_MODIFIERS, SHOWCASE_DUEL_PAD, type ShowcaseKit, type ShowcaseStep } from "../lib/showcaseLabels";
+import { ARENA } from "../lib/arenaManifest";
 
 /**
  * Skill showcase (`archer_wars_e2e_showcase 1`, tools-only): walks each seated
@@ -43,19 +44,58 @@ export function showcaseCoverageLine(shown: number, total: number): string {
     return `[SHOWCASE] COVERAGE shown=${shown}/${total}`;
 }
 
+/** Heartbeat line the spec-003 hang detector greps for. Pure — unit-tested. */
+export function showcaseHeartbeatLine(gameTime: number): string {
+    return `[SHOWCASE] HEARTBEAT t=${gameTime}`;
+}
+
+/** Print cadence; the parser flags a >15 s game-time gap (3 missed beats) as HANG. */
+const HEARTBEAT_INTERVAL_S = 5;
+
+let heartbeatActive = false;
+
+/**
+ * Spec 003 hang detector: prints `[SHOWCASE] HEARTBEAT t=<gameTime>` every 5 s
+ * from showcase start until the final `[SHOWCASE] done` marker. A hung engine
+ * (the f8de6bf freeze) leaves NO script error in the log — the parser detects
+ * the hang purely from the heartbeat stream stopping / not advancing.
+ */
+export function startShowcaseHeartbeat(): void {
+    if (heartbeatActive) return;
+    heartbeatActive = true;
+    Timers.CreateTimer(0, () => {
+        if (!heartbeatActive) return undefined;
+        print(showcaseHeartbeatLine(GameRules.GetGameTime()));
+        return HEARTBEAT_INTERVAL_S;
+    });
+}
+
+/** Stopped by whichever pass prints the final `[SHOWCASE] done` marker. */
+export function stopShowcaseHeartbeat(): void {
+    heartbeatActive = false;
+}
+
 export class SkillShowcase {
     private steps: ShowcaseStep[] = [];
     private shown = 0;
     private total = 0;
 
     /**
+     * @param roster the bot casters (one per class) — the acting heroes.
+     * @param victimPlayerId the recording HOST's own hero (player 0). It is
+     *   parked in front of each caster as the demo target so directional
+     *   effects (Shadow Hook W, Grapple Volley R, arrows) visibly LAND on a
+     *   framed unit on camera. Using the host's own hero (owned from spawn)
+     *   avoids the engine hang that a mid-game SetControllableByPlayer causes.
+     *   Falls back to a roster hero if the host has none.
      * @param onComplete optional continuation (spec 002 US3): when set, the
-     * skill pass hands off instead of printing the final `[SHOWCASE] done`
-     * marker — the item showcase pass owns that marker so the recorder keeps
-     * rolling through both passes.
+     *   skill pass hands off instead of printing the final `[SHOWCASE] done`
+     *   marker — the item showcase pass owns that marker so the recorder keeps
+     *   rolling through both passes.
      */
     constructor(
         private readonly roster: PlayerID[],
+        private readonly victimPlayerId: PlayerID,
         private readonly onComplete?: () => void,
     ) {}
 
@@ -69,6 +109,7 @@ export class SkillShowcase {
         this.steps = buildShowcasePlan(kits);
         this.total = this.steps.length;
         print(`[SHOWCASE] begin — ${this.total} class×slot casts across ${kits.length} class(es)`);
+        startShowcaseHeartbeat();
         Timers.CreateTimer(CAST_LEAD_S, () => this.tick());
     }
 
@@ -101,6 +142,7 @@ export class SkillShowcase {
                 this.onComplete();
             } else {
                 print("[SHOWCASE] done");
+                stopShowcaseHeartbeat();
             }
             return undefined;
         }
@@ -127,16 +169,30 @@ export class SkillShowcase {
 
         const kind: CastKind = ABILITY_KIND[step.abilityName] ?? "no_target";
         const victim = this.liveVictim(playerId);
-        if (kind !== "no_target" && victim) {
-            // Park a healthy victim beside the caster so the effect always lands
-            // and is visible on camera (spec FR-004). Face the caster at the
-            // victim so directional casts (Shadow Hook W, Grapple Volley R) fire
-            // TOWARD the framed target instead of off-screen — the reviewer's
-            // 2026-07-11 complaint ("no test literally uses W/R to show the hook
-            // effect") was the hook flying away from frame with no victim to grab.
+        // Stage the two-shot on the shared duel pad for EVERY cast: park the
+        // CASTER first (bots wander between casts and can end up behind the
+        // centre-ring monument — run 20260712T184457Z hid SHADOW's Hook that
+        // way), then the demo victim at +DUEL_OFFSET, and face the caster at
+        // it. Directional casts (Shadow Hook W, Grapple Volley R, arrows) then
+        // fire TOWARD the framed target and visibly land — the reviewer's
+        // 2026-07-11 complaint ("no test literally uses W/R to show the hook
+        // effect") was the hook flying off-frame with no victim to grab. Keep
+        // the victim topped up so a hook/volley never kills it.
+        const [ax, ay] = ARENA.center;
+        const padX = ax + SHOWCASE_DUEL_PAD.x;
+        const padY = ay + SHOWCASE_DUEL_PAD.y;
+        FindClearSpaceForUnit(hero, GetGroundPosition(Vector(padX, padY, 0), hero), true);
+        hero.Stop();
+        if (victim) {
             victim.SetHealth(victim.GetMaxHealth());
-            const c = hero.GetAbsOrigin();
-            FindClearSpaceForUnit(victim, GetGroundPosition(Vector(c.x + DUEL_OFFSET, c.y, c.z), victim), true);
+            // Strip leftover showcase buffs (Locate ring, Fade, scout bird) so
+            // the two-shot reads as a clean duel — the staging hygiene that
+            // fixed the item pass (spec 002 run 1) applied to skills too.
+            for (const m of CLUTTER_MODIFIERS) {
+                if (hero.HasModifier(m)) hero.RemoveModifierByName(m);
+                if (victim.HasModifier(m)) victim.RemoveModifierByName(m);
+            }
+            FindClearSpaceForUnit(victim, GetGroundPosition(Vector(padX + DUEL_OFFSET, padY, 0), victim), true);
             victim.Stop();
             hero.FaceTowards(victim.GetAbsOrigin());
         }
@@ -177,7 +233,15 @@ export class SkillShowcase {
         });
     }
 
+    /**
+     * The demo target: the recording host's own hero (player 0), owned from
+     * spawn so parking/facing it never triggers the mid-game control-steal
+     * hang. Falls back to any other roster hero if the host has none (e.g. a
+     * headless run with no seated human), so the pass still frames a victim.
+     */
     private liveVictim(selfId: PlayerID): CDOTA_BaseNPC_Hero | undefined {
+        const host = heroForPlayer(this.victimPlayerId);
+        if (host && !host.IsNull() && this.victimPlayerId !== selfId) return host;
         for (const playerId of this.roster) {
             if (playerId === selfId) continue;
             const hero = heroForPlayer(playerId);

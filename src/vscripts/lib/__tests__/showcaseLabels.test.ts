@@ -136,3 +136,41 @@ describe("item showcase plan (US3)", () => {
         for (const e of ITEM_SHOWCASE) expect(itemLabelFor(e).hotkey).toBe("ITEM");
     });
 });
+
+describe("ITEM_SHOWCASE fuse chain (spec 003 US2)", () => {
+    const CHAIN = [
+        "item_phoenix_shortbow",
+        "item_jotnar_warbow",
+        "item_raiju_longbow",
+        "item_elemental_bow",
+        "item_burst_gem",
+    ];
+
+    it("keepInventory set on exactly the 5 chain entries", () => {
+        for (const e of ITEM_SHOWCASE) {
+            expect(!!e.keepInventory, e.internalName).toBe(CHAIN.includes(e.internalName));
+        }
+    });
+
+    it("burst gem directly follows the fused elemental bow (post-fuse purchase renders beside it)", () => {
+        const names = ITEM_SHOWCASE.map(e => e.internalName);
+        expect(names.indexOf("item_burst_gem")).toBe(names.indexOf("item_elemental_bow") + 1);
+    });
+
+    it("chain never holds more than 6 concurrent items (inventory slots)", () => {
+        // worst case: 3 bows held pre-fuse; fuse collapses to 1; + burst gem = 2.
+        let held = 0;
+        let peak = 0;
+        for (const e of ITEM_SHOWCASE) {
+            if (!e.keepInventory) continue;
+            held = e.kind === "merge" ? 1 : held + 1;
+            peak = Math.max(peak, held);
+        }
+        expect(peak).toBeLessThanOrEqual(6);
+    });
+
+    it("catalog still has all 20 entries", () => {
+        expect(ITEM_SHOWCASE).toHaveLength(20);
+        expect(new Set(ITEM_SHOWCASE.map(e => e.internalName)).size).toBe(20);
+    });
+});

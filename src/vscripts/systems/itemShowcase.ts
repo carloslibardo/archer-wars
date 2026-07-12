@@ -1,7 +1,8 @@
 import { heroForPlayer } from "../lib/heroResolve";
 import { primeCounterForTest } from "../lib/arrowHitPipeline";
 import { ELEMENTAL_BOW_COMPONENTS, ELEMENTAL_BOW_ITEM } from "../lib/elementalBow";
-import { buildItemShowcasePlan, type ItemShowcaseStep } from "../lib/showcaseLabels";
+import { buildItemShowcasePlan, CLUTTER_MODIFIERS, SHOWCASE_DUEL_PAD, type ItemShowcaseStep } from "../lib/showcaseLabels";
+import { stopShowcaseHeartbeat } from "./skillShowcase";
 import { ARENA } from "../lib/arenaManifest";
 import type { ShopPurchase } from "./shopPurchase";
 
@@ -48,8 +49,6 @@ const SHOWCASE_CAMERA_PLAYER = 0 as PlayerID;
  * hit (all 4 elemental procs logged MISSING at a 1.0s check).
  */
 const PROC_CHECK_DELAY_S = 1.6;
-/** Leftover skill-pass buffs to strip so the shot is a clean duel, not a Locate ring. */
-const CLUTTER_MODIFIERS = ["modifier_archer_locate", "modifier_archer_fade", "modifier_archer_scout_bird"];
 
 /** Coverage summary the VM parser greps for. Pure — unit-tested. */
 export function itemShowcaseCoverageLine(shown: number, total: number): string {
@@ -86,6 +85,7 @@ export class ItemShowcase {
             print(itemShowcaseCoverageLine(this.shown, this.total));
             print("[SHOWCASE] item done");
             print("[SHOWCASE] done"); // final done marker the recorder polls
+            stopShowcaseHeartbeat();
             return undefined;
         }
         this.perform(step);
@@ -100,7 +100,10 @@ export class ItemShowcase {
         }
         hero.SetHealth(hero.GetMaxHealth());
         hero.GiveMana(1000);
-        this.clearShowcaseItems(hero);
+        // Fuse-chain steps (3 bows → fuse → burst gem) keep the bar so the HUD
+        // visibly accumulates icons and the 3→1 fuse transition lands a frame
+        // (spec 003 FR-004); every other step starts from a clean bar.
+        if (!step.keepInventory) this.clearShowcaseItems(hero);
 
         const victim = this.liveVictim();
         this.stageDuel(hero, victim);
@@ -108,16 +111,14 @@ export class ItemShowcase {
         // Camera on the CARRIER first, so the label is up + carrier centred
         // before the effect plays.
         //
-        // NOTE: the recording host is a spectator following a BOT carrier, so
-        // the HUD item grid renders EMPTY even though the item is on the hero
-        // server-side (the 2026-07-11 reviewer screenshot). Forcing it with
-        // SetControllableByPlayer + SetOverrideSelectionEntity HUNG the engine
-        // (game froze at game-time 0:08 right after "[SHOWCASE] begin",
-        // "Dota 2 (Not Responding)" — reassigning control of a bot hero
-        // mid-game is not safe), so those calls were reverted. The item/ability
-        // bar of a bot is a spectator-HUD limitation of the auto-recorder; to
-        // SEE the inventory + skills, play it yourself: `scripts/vm.sh play`
-        // then buy items on your own hero (see docs/RUNNING.md).
+        // NOTE: the carrier is the recording HOST's own hero (player 0, owned
+        // from spawn via SetCustomGameForceHero), so the HUD inventory/ability
+        // bar renders natively for the recording client — the fix for the
+        // 2026-07-11 "empty bar" rejection, where a BOT carried the items and
+        // Dota hid an enemy hero's bar from the spectating host. NEVER try to
+        // reassign a bot's ownership/selection mid-game instead
+        // (SetControllableByPlayer/SetOverrideSelectionEntity froze the engine
+        // at game-time 0:08 — see f8de6bf).
         PlayerResource.SetCameraTarget(SHOWCASE_CAMERA_PLAYER, hero);
         const origin = hero.GetAbsOrigin();
         this.publish(origin.x, origin.y, step);
@@ -136,9 +137,16 @@ export class ItemShowcase {
                 this.scheduleProcCheck(step, victim);
                 break;
             case "merge":
-                for (const name of ELEMENTAL_BOW_COMPONENTS) hero.AddItemByName(name);
+                // Fuse the components already accumulated by the keepInventory
+                // bow steps (spec 003 fuse chain — the HUD showed 3 bow icons
+                // for a full dwell); top up any missing component defensively.
+                for (const name of ELEMENTAL_BOW_COMPONENTS) {
+                    if (!hero.FindItemInInventory(name)) hero.AddItemByName(name);
+                }
                 this.shopPurchase.fuseElementalBowsForShowcase(hero);
-                if (!hero.FindItemInInventory(ELEMENTAL_BOW_ITEM)) {
+                if (hero.FindItemInInventory(ELEMENTAL_BOW_ITEM)) {
+                    print("[SHOWCASE] ITEM FUSED");
+                } else {
                     print(`[SHOWCASE] ITEM PROC ${step.internalName} MISSING (fuse did not produce ${ELEMENTAL_BOW_ITEM})`);
                 }
                 this.fireArrow(hero, victim);
@@ -190,7 +198,9 @@ export class ItemShowcase {
         // Strip leftover skill-pass AoE rings so the shot is a clean duel.
         for (const m of CLUTTER_MODIFIERS) if (hero.HasModifier(m)) hero.RemoveModifierByName(m);
 
-        const [cx, cy] = ARENA.center;
+        const [cx0, cy0] = ARENA.center;
+        const cx = cx0 + SHOWCASE_DUEL_PAD.x;
+        const cy = cy0 + SHOWCASE_DUEL_PAD.y;
         // Scatter every other bot to the rim so only the pair is in frame.
         const rim = ARENA.spawnRadius;
         const n = Math.max(1, this.victims.length + 1);
