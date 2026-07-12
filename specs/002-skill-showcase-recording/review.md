@@ -72,6 +72,27 @@ caster-framed camera + label.
 **Artifacts:** `artifacts/showcase/fix-run/`.
 **Local gates:** vitest 325 · tstl rc0 · panorama tsc rc0.
 
+## Correction (2026-07-11, second review) — bot-carrier HUD limitation
+
+A closer review of the item clip (reviewer screenshot) showed the carrier's
+**item/ability bar renders EMPTY** during the item pass. Root cause: the
+recording host is a spectator following a **bot** carrier, and in FFA every bot
+is on its own team, so Dota hides an enemy hero's inventory/ability bar. The
+item effects still fire server-side (procs land, Pull yanks the victim, the
+fuse message shows) — but the *bar* does not draw, which reads as fake.
+
+An attempt to force the host to own+select the carrier
+(`SetControllableByPlayer` + `SetOverrideSelectionEntity`) **hung the engine**
+(re-record froze at game-time 0:08 right after `[SHOWCASE] begin`, window
+"Dota 2 (Not Responding)"). Reverted. So the earlier "items visually validated
+on camera" framing is **overstated**: effects are on camera, the *inventory
+icons are not*.
+
+**Authoritative verification is manual play**, not the auto-recorder: `scripts/vm.sh play`
++ `-gold`, buy the elemental bows on your own hero, shoot a bot, cast W/R. See
+`docs/RUNNING.md`. SC-009/010 stand for *effects*; the inventory-render claim is
+withdrawn.
+
 ## Notes / follow-ups
 
 - Archers are ranged: the framed focus hero is always active, but its target can be off-frame in a long-range duel — expected for the genre; the director follows the *hero in the fight*, which is the SC-006 intent.
