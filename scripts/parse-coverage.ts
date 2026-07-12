@@ -28,6 +28,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { buildCoverageReport, parseCoverageLine, type CoverageEvent } from "../src/vscripts/systems/validationLedger";
+import { evaluateShowcaseRun } from "./showcaseVerdict";
 import { ALLOWED_ARCHER_HEROES, TIER_LOCKED_HERO_LIST } from "../src/vscripts/systems/heroPick";
 import { SHOP_ITEMS } from "../src/vscripts/lib/itemCatalog";
 import { ELEMENTAL_BOW_ITEM } from "../src/vscripts/lib/elementalBow";
@@ -209,10 +210,27 @@ function main(): void {
         itemShowcaseReport(logPaths) ?? "",
     ].join("\n");
 
+    // Spec 003 machine verdict — only for showcase logs; exit code drives the
+    // pipeline (0 PASS / 1 FAIL / 2 HANG per contracts/log-markers.md). A PASS
+    // is still subordinate to frame review (FR-008).
+    const allLines = logPaths.flatMap(p => readFileSync(p, "utf8").split("\n"));
+    const verdict = allLines.some(l => l.includes("[SHOWCASE] begin")) ? evaluateShowcaseRun(allLines) : undefined;
+    const verdictBlock = verdict
+        ? [
+              "## Run Verdict (spec 003)",
+              "",
+              `- Verdict: **${verdict.verdict}**`,
+              ...verdict.reasons.map(r => `- ${r}`),
+              "- Reminder: PASS here is necessary, not sufficient — frame review is the acceptance gate.",
+              "",
+          ].join("\n")
+        : "";
+
     const outPath = join(dirname(logPath), "coverage.md");
-    writeFileSync(outPath, md);
-    console.log(md);
+    writeFileSync(outPath, md + verdictBlock);
+    console.log(md + verdictBlock);
     console.log(`\nwrote ${outPath}`);
+    if (verdict) process.exit(verdict.verdict === "PASS" ? 0 : verdict.verdict === "FAIL" ? 1 : 2);
 }
 
 // Guarded so vitest can import the pure parsers without running the CLI.

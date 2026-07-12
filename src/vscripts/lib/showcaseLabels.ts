@@ -134,6 +134,13 @@ export interface ItemShowcaseEntry {
     procModifier?: string;
     /** For `counter`: the KV special that holds the "every Nth" cadence. */
     primeSpecial?: string;
+    /**
+     * Spec 003 fuse chain: this step does NOT clear the carrier's inventory
+     * first, so the HUD bar visibly accumulates — 3 bow icons, then the fuse
+     * collapses them to 1, then Burst Gem renders beside the fused bow. Set on
+     * exactly the 5 chain entries (3 bows, merge, burst gem).
+     */
+    keepInventory?: true;
 }
 
 /**
@@ -143,14 +150,23 @@ export interface ItemShowcaseEntry {
  * pure-stat items flash their name + stat honestly (proven in the quality gate,
  * no particle to fake). Elemental bows lead — the reviewer's headline ask.
  */
+/**
+ * Leftover showcase buffs that visually pollute a framed duel shot (persistent
+ * Locate ring, Fade ghosting, scout bird). Stripped from actor + victim before
+ * every skill cast and item step. Shared by skillShowcase + itemShowcase.
+ */
+export const CLUTTER_MODIFIERS: readonly string[] = ["modifier_archer_locate", "modifier_archer_fade", "modifier_archer_scout_bird"];
+
 export const ITEM_SHOWCASE: readonly ItemShowcaseEntry[] = [
-    { internalName: "item_phoenix_shortbow", className: "PHOENIX SHORTBOW", effectName: "Burning Arrow", kind: "proc", procModifier: "modifier_burning_arrow" },
-    { internalName: "item_jotnar_warbow", className: "JÖTNAR'S WARBOW", effectName: "Frost Arrow", kind: "proc", procModifier: "modifier_frost_arrow" },
-    { internalName: "item_raiju_longbow", className: "RAIJU'S LONGBOW", effectName: "Lightning Arrow", kind: "proc", procModifier: "modifier_lightning_arrow" },
-    { internalName: "item_elemental_bow", className: "ELEMENTAL BOW", effectName: "Elemental Arrow (fused)", kind: "merge", procModifier: "modifier_burning_arrow" },
+    { internalName: "item_phoenix_shortbow", className: "PHOENIX SHORTBOW", effectName: "Burning Arrow", kind: "proc", procModifier: "modifier_burning_arrow", keepInventory: true },
+    { internalName: "item_jotnar_warbow", className: "JÖTNAR'S WARBOW", effectName: "Frost Arrow", kind: "proc", procModifier: "modifier_frost_arrow", keepInventory: true },
+    { internalName: "item_raiju_longbow", className: "RAIJU'S LONGBOW", effectName: "Lightning Arrow", kind: "proc", procModifier: "modifier_lightning_arrow", keepInventory: true },
+    { internalName: "item_elemental_bow", className: "ELEMENTAL BOW", effectName: "Elemental Arrow (fused)", kind: "merge", procModifier: "modifier_burning_arrow", keepInventory: true },
+    // Burst Gem rides the fuse chain: bought right after the fuse WITHOUT
+    // clearing, so its icon renders beside the fused bow (spec 003 FR-004).
+    { internalName: "item_burst_gem", className: "BURST GEM", effectName: "Burst Speed", kind: "active-self", keepInventory: true },
     { internalName: "item_pull_gem", className: "PULL GEM", effectName: "Pull", kind: "active-unit" },
     { internalName: "item_swap_gem", className: "SWAP GEM", effectName: "Swap Location", kind: "active-unit" },
-    { internalName: "item_burst_gem", className: "BURST GEM", effectName: "Burst Speed", kind: "active-self" },
     { internalName: "item_sacrificial_gem", className: "SACRIFICIAL GEM", effectName: "Blood Shield", kind: "active-self" },
     { internalName: "item_vision_gem", className: "VISION GEM", effectName: "Improved Sight", kind: "active-self" },
     { internalName: "item_archer_ward", className: "ARCHER WARD", effectName: "Vision Ward", kind: "active-ground" },
