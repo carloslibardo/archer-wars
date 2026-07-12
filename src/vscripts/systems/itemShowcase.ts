@@ -40,6 +40,15 @@ const CAST_LEAD_S = 0.5;
  * enough both frame together when the camera locks on the carrier.
  */
 const DUEL_DISTANCE = 500;
+/**
+ * Duel pad centre, offset from the arena centre: the centre gold ring has a
+ * monument/obelisk at [0,0] that OCCLUDED the carrier model on camera (spec
+ * 003 frame review, run 20260712T182919Z — icons/procs read fine but the
+ * archer hid behind the statue). 600u south is flat field, well inside the
+ * ruin-free clear radius (1800); the pair is centred around x=0 so the
+ * follow camera frames both.
+ */
+const DUEL_PAD = { x: -DUEL_DISTANCE / 2, y: -600 };
 const SHOWCASE_NET_TABLE = "archer_wars_showcase";
 const SHOWCASE_CAMERA_PLAYER = 0 as PlayerID;
 /**
@@ -198,7 +207,9 @@ export class ItemShowcase {
         // Strip leftover skill-pass AoE rings so the shot is a clean duel.
         for (const m of CLUTTER_MODIFIERS) if (hero.HasModifier(m)) hero.RemoveModifierByName(m);
 
-        const [cx, cy] = ARENA.center;
+        const [cx0, cy0] = ARENA.center;
+        const cx = cx0 + DUEL_PAD.x;
+        const cy = cy0 + DUEL_PAD.y;
         // Scatter every other bot to the rim so only the pair is in frame.
         const rim = ARENA.spawnRadius;
         const n = Math.max(1, this.victims.length + 1);
