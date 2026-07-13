@@ -385,6 +385,22 @@ case "${1:-}" in
     if [ -f "$OUTDIR/aw-showcase.mp4" ]; then
       bash scripts/extract-frames.sh "$OUTDIR/aw-showcase.mp4" || true
       echo "frame review next: Read $OUTDIR/frames/ per specs/003-e2e-visual-evidence/quickstart.md"
+      # Spec 004 FR-012: 15 fps dense frames per elemental-bow proc window,
+      # anchored on the RECORD START wallclock in the result file. Missing
+      # anchor or bow lines -> zero windows (warn, never fail the bundle).
+      if [ -f "$OUTDIR/aw-showcase-result.txt" ] && [ -f "$OUTDIR/console.log" ]; then
+        DENSE_COUNT=0
+        while read -r LABEL START DUR; do
+          [ -z "$LABEL" ] && continue
+          bash scripts/extract-frames.sh "$OUTDIR/aw-showcase.mp4" --window "$START" "$DUR" "$OUTDIR/frames-dense/$LABEL" || true
+          DENSE_COUNT=$((DENSE_COUNT + 1))
+        done < <(bun run scripts/denseWindows.ts "$OUTDIR/aw-showcase-result.txt" "$OUTDIR/console.log" || true)
+        if [ "$DENSE_COUNT" -eq 0 ]; then
+          echo "WARN: no dense windows (RECORD START marker or bow ITEM SHOWN lines missing) — frames-dense/ skipped"
+        else
+          echo "dense frames: $DENSE_COUNT bow window(s) -> $OUTDIR/frames-dense/ (spec 004 quickstart order)"
+        fi
+      fi
     fi
 
     kill "$TUNNEL_PID" 2>/dev/null || true

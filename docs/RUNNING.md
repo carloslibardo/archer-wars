@@ -54,6 +54,12 @@ Once in-game (cheats on):
   or west side). They auto-fuse into the **Elemental Bow**. Now right-click /
   attack a bot: arrows roll burning / frost / lightning procs and the elemental
   modifier lands on the target.
+- **Elemental visuals (spec 004):** while you carry a bow, EVERY arrow you fire
+  wears its element — fire wave (Phoenix), frost arrow (Jötnar), lightning bolt
+  (Raiju), white comet arrow (fused; fused wins if you also hold a single bow).
+  Sell/drop the bow → next arrow reverts; respawn keeps it. Landed procs show on
+  the victim: flames while burning, icy tint + cold cloud while slowed, electric
+  strikes while shocked.
 - **Shadow Hook (W) / Grapple Volley (R):** pick/lane a Shadow archer next to a
   bot, cast W at it (hook grabs + yanks), cast R for the volley. Face the target
   so the hook fires toward it.

@@ -168,7 +168,18 @@ export const CLUTTER_MODIFIERS: readonly string[] = ["modifier_archer_locate", "
 export const SHOWCASE_DUEL_PAD = { x: -250, y: -600 } as const;
 
 export const ITEM_SHOWCASE: readonly ItemShowcaseEntry[] = [
-    { internalName: "item_phoenix_shortbow", className: "PHOENIX SHORTBOW", effectName: "Burning Arrow", kind: "proc", procModifier: "modifier_burning_arrow", keepInventory: true },
+    // Spec 004 solo bow windows: each bow demonstrated ALONE (no keepInventory
+    // → bar cleared first) so the dense-frame review grades that bow's arrow
+    // projectile + victim status FX without another bow's precedence masking
+    // it (fused > fire > frost > lightning would paint jötnar's window with
+    // phoenix's fire arrow inside the accumulating chain below).
+    { internalName: "item_phoenix_shortbow", className: "PHOENIX SHORTBOW", effectName: "Burning Arrow", kind: "proc", procModifier: "modifier_burning_arrow" },
+    { internalName: "item_jotnar_warbow", className: "JÖTNAR'S WARBOW", effectName: "Frost Arrow", kind: "proc", procModifier: "modifier_frost_arrow" },
+    { internalName: "item_raiju_longbow", className: "RAIJU'S LONGBOW", effectName: "Lightning Arrow", kind: "proc", procModifier: "modifier_lightning_arrow" },
+    // Fuse chain (spec 003 FR-004): icons accumulate 3 → fuse to 1 → Burst Gem
+    // beside it. Chain phoenix has NO keepInventory so it clears the solo
+    // leftovers; jotnar/raiju/merge/burst keep the bar to accumulate.
+    { internalName: "item_phoenix_shortbow", className: "PHOENIX SHORTBOW", effectName: "Burning Arrow", kind: "proc", procModifier: "modifier_burning_arrow" },
     { internalName: "item_jotnar_warbow", className: "JÖTNAR'S WARBOW", effectName: "Frost Arrow", kind: "proc", procModifier: "modifier_frost_arrow", keepInventory: true },
     { internalName: "item_raiju_longbow", className: "RAIJU'S LONGBOW", effectName: "Lightning Arrow", kind: "proc", procModifier: "modifier_lightning_arrow", keepInventory: true },
     { internalName: "item_elemental_bow", className: "ELEMENTAL BOW", effectName: "Elemental Arrow (fused)", kind: "merge", procModifier: "modifier_burning_arrow", keepInventory: true },

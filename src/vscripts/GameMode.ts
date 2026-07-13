@@ -17,6 +17,7 @@ import { SpawnPositions } from "./systems/spawnPositions";
 import { MapBounds } from "./systems/mapBounds";
 import { ARENA } from "./lib/arenaManifest";
 import { parseGoldCommand } from "./lib/goldCommand";
+import { PROJECTILE_BY_ELEMENT, VICTIM_FX } from "./lib/elementalVisuals";
 
 // Abilities (imported for side-effect registration — TSTL only emits files
 // that are transitively reachable from the entry point).
@@ -117,6 +118,17 @@ export class GameMode {
         PrecacheResource("particle", "particles/units/heroes/hero_mirana/mirana_spell_arrow.vpcf", context);
         PrecacheResource("particle", "particles/units/heroes/hero_drow/drow_frost_arrow.vpcf", context);
         PrecacheResource("particle", "particles/units/heroes/hero_lina/lina_spell_light_strike_array.vpcf", context);
+        // Spec 004 elemental visuals: per-bow arrow projectiles + victim status
+        // FX. Un-precached particles from non-roster heroes render NOTHING as a
+        // projectile (runs 20260713T014504Z/020223Z: skywrath + puck orbs both
+        // invisible while lina/zeus happened to load) — precache every one.
+        for (const element of ["fire", "frost", "lightning", "fused"] as const) {
+            PrecacheResource("particle", PROJECTILE_BY_ELEMENT[element], context);
+        }
+        PrecacheResource("particle", VICTIM_FX.fire.effect, context);
+        PrecacheResource("particle", VICTIM_FX.frost.effect, context);
+        PrecacheResource("particle", VICTIM_FX.lightning.effect, context);
+        PrecacheResource("particle", "particles/status_fx/status_effect_frost.vpcf", context);
         // Shop-zone ground ring marker (systems/shopZone.ts#ensureMarker).
         PrecacheResource("particle", "particles/ui_mouseactions/range_display.vpcf", context);
         // Shop centrepiece unit spawned at runtime (systems/shopZone.ts#ensureStructure).

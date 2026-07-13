@@ -28,6 +28,18 @@ export class ArrowSpeedBuffStore {
         this.pending.set(id, multiplier > existing ? multiplier : existing);
     }
 
+    /**
+     * Sets the caster's next-arrow multiplier to an EXACT value, replacing any
+     * pending buff — unlike `grant`, values below 1 stick. Demo/tools use only
+     * (spec 004: the showcase slows its demo arrows to ~0.35x so the projectile
+     * skin survives ≥5 recording frames; at base speed 1800 the 390u duel hop
+     * lasts ~3 frames and thin particles never resolve on camera). Gameplay
+     * code paths must keep using `grant`.
+     */
+    override(id: number, multiplier: number): void {
+        this.pending.set(id, multiplier);
+    }
+
     /** Consumes and clears the caster's pending multiplier; returns 1 when none is pending. */
     consume(id: number): number {
         const multiplier = this.pending.get(id) ?? 1;

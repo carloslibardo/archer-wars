@@ -67,6 +67,26 @@ describe("evaluateShowcaseRun", () => {
         expect(v.verdict).toBe("PASS");
     });
 
+    it("passes a spec-004 log where solo bow steps duplicate the chain's SHOWN lines (distinct-name counting)", () => {
+        // Spec 004 prepends 3 solo bow windows, so phoenix/jotnar/raiju each
+        // print ITEM SHOWN twice (23 steps, 20 distinct). The verdict must
+        // count DISTINCT names — duplicates are not extra or missing items.
+        const lines = healthyLog();
+        const itemBegin = lines.findIndex(l => l.includes("item begin"));
+        const solos = [
+            "[SHOWCASE] ITEM SHOWN item_phoenix_shortbow (NAME · effect)",
+            "[SHOWCASE] ITEM PROC item_phoenix_shortbow landed (modifier_burning_arrow)",
+            "[SHOWCASE] ITEM SHOWN item_jotnar_warbow (NAME · effect)",
+            "[SHOWCASE] ITEM PROC item_jotnar_warbow landed (modifier_frost_arrow)",
+            "[SHOWCASE] ITEM SHOWN item_raiju_longbow (NAME · effect)",
+            "[SHOWCASE] ITEM PROC item_raiju_longbow landed (modifier_lightning_arrow)",
+        ];
+        lines.splice(itemBegin + 1, 0, ...solos);
+        const v = evaluateShowcaseRun(lines);
+        expect(v.reasons).toEqual([]);
+        expect(v.verdict).toBe("PASS");
+    });
+
     it("HANGs on a truncated log (begin but no done) — the f8de6bf freeze shape", () => {
         const v = evaluateShowcaseRun(["[SHOWCASE] begin — 42 class×slot casts across 7 class(es)"]);
         expect(v.verdict).toBe("HANG");

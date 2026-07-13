@@ -3,6 +3,7 @@ import { resolveArrowHit } from "../lib/arrowHitPipeline";
 import { arrowSpeedBuff } from "../lib/arrowSpeedBuff";
 import { trackArrowLaunch } from "../bots/threatRegistrySingleton";
 import { terrainLaunchAdjust } from "../lib/arenaManifest";
+import { arrowProjectileFor } from "../lib/elementalVisuals";
 
 /**
  * Assault's Spread Shot — dossier: "3-arrow frontal cone" (Ability3 in the
@@ -47,7 +48,8 @@ export class archer_spread_shot extends BaseAbility {
             ProjectileManager.CreateLinearProjectile({
                 Ability: this,
                 Source: caster,
-                EffectName: "particles/units/heroes/hero_windrunner/windrunner_spell_powershot.vpcf",
+                // Spec 004: carried elemental bow skins every arrow of the cone.
+                EffectName: arrowProjectileFor(caster) ?? "particles/units/heroes/hero_windrunner/windrunner_spell_powershot.vpcf",
                 vSpawnOrigin: (origin + dir * 60) as Vector,
                 fDistance: adj.distance,
                 fStartRadius: 65,

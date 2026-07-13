@@ -35,6 +35,10 @@ $ffArgs = @(
   "-t","$recSeconds","-c:v","libx264","-preset","ultrafast","-crf","28",
   "-pix_fmt","yuv420p",$video
 )
+# Spec 004 FR-012: wallclock anchor for dense proc-window extraction — the
+# SAME VM clock stamps console.log lines, so scripts/denseWindows.ts can map
+# "[SHOWCASE] ITEM SHOWN" wallclocks to video offsets exactly.
+"RECORD START $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')" | Add-Content $result
 $ff = Start-Process -FilePath "ffmpeg" -ArgumentList $ffArgs -PassThru -WindowStyle Hidden
 "recording pid $($ff.Id) for ${recSeconds}s -> $video" | Add-Content $result
 

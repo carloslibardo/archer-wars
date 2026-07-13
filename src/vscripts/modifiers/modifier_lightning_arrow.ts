@@ -1,4 +1,5 @@
 import { BaseModifier, registerModifier } from "../lib/dota_ts_adapter";
+import { VICTIM_FX } from "../lib/elementalVisuals";
 
 /**
  * Raiju's Longbow proc — dossier: "Passive chance to speed arrow + reduce
@@ -24,6 +25,16 @@ export class modifier_lightning_arrow extends BaseModifier {
 
     GetModifierPhysicalArmorBonus(): number {
         return -this.armorReduction;
+    }
+
+    // Visible electric strikes on the shocked victim (spec 004 US2). Engine
+    // manages the particle with the modifier lifecycle — no manual cleanup.
+    GetEffectName(): string {
+        return VICTIM_FX.lightning.effect;
+    }
+
+    GetEffectAttachType(): ParticleAttachment {
+        return ParticleAttachment.ABSORIGIN_FOLLOW;
     }
 
     IsHidden(): boolean {

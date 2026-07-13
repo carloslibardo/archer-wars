@@ -1,4 +1,5 @@
 import { BaseModifier, registerModifier } from "../lib/dota_ts_adapter";
+import { VICTIM_FX } from "../lib/elementalVisuals";
 
 /**
  * Phoenix Shortbow proc — dossier: "Passive chance to apply burn DoT."
@@ -33,6 +34,17 @@ export class modifier_burning_arrow extends BaseModifier {
             damage_type: DamageTypes.MAGICAL,
             ability: this.GetAbility(),
         });
+    }
+
+    // Visible flames on the burning victim for the whole DoT (spec 004 US2 —
+    // frame review found the burn state unreadable on camera). Engine attaches
+    // and removes the particle with the modifier, so cleanup is automatic.
+    GetEffectName(): string {
+        return VICTIM_FX.fire.effect;
+    }
+
+    GetEffectAttachType(): ParticleAttachment {
+        return ParticleAttachment.ABSORIGIN_FOLLOW;
     }
 
     IsHidden(): boolean {

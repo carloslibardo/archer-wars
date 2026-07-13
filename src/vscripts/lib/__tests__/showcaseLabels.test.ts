@@ -100,7 +100,10 @@ describe("item showcase plan (US3)", () => {
         for (const item of SHOP_ITEMS) expect(shown.has(item.internalName)).toBe(true);
         // Plus the fused (non-purchasable) Elemental Bow.
         expect(shown.has(ELEMENTAL_BOW_ITEM)).toBe(true);
-        expect(ITEM_SHOWCASE).toHaveLength(SHOP_ITEMS.length + 1);
+        // Spec 004: +3 solo bow steps (duplicate names) precede the fuse chain,
+        // so 23 steps but still SHOP+1 distinct items.
+        expect(ITEM_SHOWCASE).toHaveLength(SHOP_ITEMS.length + 4);
+        expect(new Set(ITEM_SHOWCASE.map(e => e.internalName)).size).toBe(SHOP_ITEMS.length + 1);
     });
 
     it("leads with all three elemental bows firing their arrow (reviewer's headline ask)", () => {
@@ -137,7 +140,7 @@ describe("item showcase plan (US3)", () => {
     });
 });
 
-describe("ITEM_SHOWCASE fuse chain (spec 003 US2)", () => {
+describe("ITEM_SHOWCASE solo bow windows + fuse chain (spec 003 US2 · spec 004 US4)", () => {
     const CHAIN = [
         "item_phoenix_shortbow",
         "item_jotnar_warbow",
@@ -145,32 +148,48 @@ describe("ITEM_SHOWCASE fuse chain (spec 003 US2)", () => {
         "item_elemental_bow",
         "item_burst_gem",
     ];
+    const names = ITEM_SHOWCASE.map(e => e.internalName);
+    // Chain start = the SECOND phoenix occurrence (first three entries are the
+    // spec 004 solo windows).
+    const chainStart = names.indexOf("item_phoenix_shortbow", 1);
 
-    it("keepInventory set on exactly the 5 chain entries", () => {
-        for (const e of ITEM_SHOWCASE) {
-            expect(!!e.keepInventory, e.internalName).toBe(CHAIN.includes(e.internalName));
+    it("opens with the three solo bow steps, no keepInventory (clean per-bow dense windows)", () => {
+        expect(names.slice(0, 3)).toEqual([...ELEMENTAL_BOW_COMPONENTS]);
+        for (const e of ITEM_SHOWCASE.slice(0, 3)) {
+            expect(e.kind).toBe("proc");
+            expect(e.keepInventory).toBeUndefined();
         }
     });
 
+    it("fuse chain intact after the solos: phoenix→jotnar→raiju→fuse→burst gem", () => {
+        expect(chainStart).toBeGreaterThanOrEqual(3);
+        expect(names.slice(chainStart, chainStart + 5)).toEqual(CHAIN);
+    });
+
+    it("keepInventory on exactly the 4 accumulating chain entries (chain phoenix clears solo leftovers)", () => {
+        const keepers = ITEM_SHOWCASE.filter(e => e.keepInventory).map(e => e.internalName);
+        expect(keepers).toEqual(["item_jotnar_warbow", "item_raiju_longbow", "item_elemental_bow", "item_burst_gem"]);
+        expect(ITEM_SHOWCASE[chainStart].keepInventory).toBeUndefined();
+    });
+
     it("burst gem directly follows the fused elemental bow (post-fuse purchase renders beside it)", () => {
-        const names = ITEM_SHOWCASE.map(e => e.internalName);
-        expect(names.indexOf("item_burst_gem")).toBe(names.indexOf("item_elemental_bow") + 1);
+        expect(names.indexOf("item_burst_gem")).toBe(names.indexOf(ELEMENTAL_BOW_ITEM) + 1);
     });
 
     it("chain never holds more than 6 concurrent items (inventory slots)", () => {
-        // worst case: 3 bows held pre-fuse; fuse collapses to 1; + burst gem = 2.
+        // Simulates the runner's clear semantics: a non-keepInventory step
+        // clears the bar before adding; merge collapses to the fused bow.
         let held = 0;
         let peak = 0;
         for (const e of ITEM_SHOWCASE) {
-            if (!e.keepInventory) continue;
-            held = e.kind === "merge" ? 1 : held + 1;
+            held = e.keepInventory ? (e.kind === "merge" ? 1 : held + 1) : 1;
             peak = Math.max(peak, held);
         }
         expect(peak).toBeLessThanOrEqual(6);
     });
 
-    it("catalog still has all 20 entries", () => {
-        expect(ITEM_SHOWCASE).toHaveLength(20);
-        expect(new Set(ITEM_SHOWCASE.map(e => e.internalName)).size).toBe(20);
+    it("catalog has 23 steps over 20 distinct items", () => {
+        expect(ITEM_SHOWCASE).toHaveLength(23);
+        expect(new Set(names).size).toBe(20);
     });
 });

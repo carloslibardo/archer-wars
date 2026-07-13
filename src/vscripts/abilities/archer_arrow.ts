@@ -3,6 +3,7 @@ import { resolveArrowHit } from "../lib/arrowHitPipeline";
 import { arrowSpeedBuff } from "../lib/arrowSpeedBuff";
 import { trackArrowLaunch } from "../bots/threatRegistrySingleton";
 import { terrainLaunchAdjust } from "../lib/arenaManifest";
+import { arrowProjectileFor } from "../lib/elementalVisuals";
 
 @registerAbility()
 export class archer_arrow extends BaseAbility {
@@ -25,7 +26,8 @@ export class archer_arrow extends BaseAbility {
         ProjectileManager.CreateLinearProjectile({
             Ability: this,
             Source: caster,
-            EffectName: "particles/units/heroes/hero_windrunner/windrunner_spell_powershot.vpcf",
+            // Spec 004: carried elemental bow skins every arrow (fused > fire > frost > lightning).
+            EffectName: arrowProjectileFor(caster) ?? "particles/units/heroes/hero_windrunner/windrunner_spell_powershot.vpcf",
             vSpawnOrigin: (origin + dir * 60) as Vector,
             fDistance: adj.distance,
             fStartRadius: 70,

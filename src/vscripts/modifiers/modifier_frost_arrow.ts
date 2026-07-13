@@ -22,6 +22,8 @@ export class modifier_frost_arrow extends BaseModifier {
 
     // Visible cold cloud on the slowed enemy — the "ice bow" tell that was
     // missing (2026-07-08 R10: Carlos "never triggers a cold effect arrow").
+    // Spec 004 SC-002 verify-only: paths mirrored in lib/elementalVisuals
+    // VICTIM_FX.frost; dense-frame review arbitrates whether these suffice.
     GetEffectName(): string {
         return "particles/generic_gameplay/generic_slowed_cold.vpcf";
     }

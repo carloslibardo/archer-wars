@@ -1,5 +1,6 @@
 import { heroForPlayer } from "../lib/heroResolve";
 import { primeCounterForTest } from "../lib/arrowHitPipeline";
+import { arrowSpeedBuff } from "../lib/arrowSpeedBuff";
 import { ELEMENTAL_BOW_COMPONENTS, ELEMENTAL_BOW_ITEM } from "../lib/elementalBow";
 import { buildItemShowcasePlan, CLUTTER_MODIFIERS, SHOWCASE_DUEL_PAD, type ItemShowcaseStep } from "../lib/showcaseLabels";
 import { stopShowcaseHeartbeat } from "./skillShowcase";
@@ -224,11 +225,23 @@ export class ItemShowcase {
         }
     }
 
+    /** Demo arrows fly at this fraction of base speed (see comment in fireArrow). */
+    private static readonly DEMO_ARROW_SPEED_MULT = 0.35;
+
     /** Fires the carrier's basic arrow at the victim so on-hit item procs run. */
     private fireArrow(hero: CDOTA_BaseNPC_Hero, victim: CDOTA_BaseNPC_Hero | undefined): void {
         const arrow = hero.FindAbilityByName("archer_arrow");
         if (!arrow || arrow.IsNull()) return;
         if (arrow.GetLevel() < 1) arrow.SetLevel(1);
+        // Slow every demo arrow to DEMO_ARROW_SPEED_MULT (this also replaces
+        // any pending Raiju speed buff from a prior step's forced proc). Two
+        // spec 004 lessons drove this: (1) the raiju buff made the merge arrow
+        // cross the duel gap in ~1 frame (runs 20260713T014504Z..021750Z read
+        // the fused projectile as INVISIBLE); (2) even at base speed 1800 the
+        // 390u hop lasts ~3 frames — too few for thin skins (run 025758Z:
+        // mirana arrow showed only its impact starburst). At 0.35x the flight
+        // spans ~9 frames at 15 fps, so every element's skin lands on camera.
+        arrowSpeedBuff.override(hero.entindex(), ItemShowcase.DEMO_ARROW_SPEED_MULT);
         const at = victim ? victim.GetAbsOrigin() : ((hero.GetAbsOrigin() + RandomVector(400)) as Vector);
         hero.CastAbilityOnPosition(at, arrow, this.carrier);
     }

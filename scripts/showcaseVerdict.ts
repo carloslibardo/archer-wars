@@ -24,6 +24,11 @@ export interface ShowcaseVerdict {
 }
 
 export const SKILL_CELL_TOTAL = 42;
+/**
+ * DISTINCT item names expected in ITEM SHOWN lines. Spec 004's item pass runs
+ * 23 steps (3 solo bow windows + the fuse chain re-shows the same bows), but
+ * duplicates collapse here — the catalog is still 20 distinct items.
+ */
 export const ITEM_TOTAL = 20;
 /** Heartbeats print every 5 s; 3 missed beats = frozen game clock. */
 export const HEARTBEAT_MAX_GAP_S = 15;
