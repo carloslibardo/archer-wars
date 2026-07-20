@@ -1,4 +1,5 @@
-import { ELEMENTAL_BOW_ITEM, type Element } from "./elementalBow";
+import { ALL_ELEMENTS, ELEMENTAL_BOW_ITEM, type Element } from "./elementalBow";
+import { arrowElementCharge } from "./arrowElementCharge";
 
 /**
  * Persistent elemental visual identity (spec 004) — pure mapping layer.
@@ -11,12 +12,15 @@ import { ELEMENTAL_BOW_ITEM, type Element } from "./elementalBow";
  * vitest covers catalog integrity and precedence directly.
  *
  * Particle choices (research.md R3, stock assets, high contrast on the green
- * map). Fallbacks if a primary renders wrong as a linear projectile on the VM
- * (frame review arbitrates, spec 003 discipline):
- *   fire      → particles/units/heroes/hero_clinkz/clinkz_searing_arrow.vpcf
- *   frost     → particles/units/heroes/hero_winter_wyvern/wyvern_arctic_burn_attack.vpcf
- *   lightning → particles/units/heroes/hero_razor/razor_base_attack.vpcf
- *   fused     → particles/units/heroes/hero_obsidian_destroyer/obsidian_destroyer_base_attack.vpcf
+ * map). R11: frost (drow_frost_arrow) and lightning (zuus_base_attack) read as
+ * NOTHING at gameplay speed — only legible at 0.35x demo speed (spec 004 ledger
+ * runs 4–5). Swapped to beefier particles below; PROVISIONAL until VM frame
+ * review confirms them at full speed. Revert targets if a swap renders wrong as
+ * a linear projectile (frame review arbitrates, spec 003 discipline):
+ *   frost     → particles/units/heroes/hero_drow/drow_frost_arrow.vpcf
+ *   lightning → particles/units/heroes/hero_zuus/zuus_base_attack.vpcf
+ * The caster proc flash (rollArrowVisualFor) marks every proc regardless, so a
+ * revert still leaves the proc visible.
  *
  * Fused-projectile particle history (frame-verified, spec 004 run ledger):
  * skywrath arcane_bolt (run 20260713T014504Z) and puck illusory_orb (runs
@@ -40,8 +44,8 @@ export interface BowVisual {
 
 export const PROJECTILE_BY_ELEMENT: Record<VisualElement, string> = {
     fire: "particles/units/heroes/hero_lina/lina_spell_dragon_slave.vpcf",
-    frost: "particles/units/heroes/hero_drow/drow_frost_arrow.vpcf",
-    lightning: "particles/units/heroes/hero_zuus/zuus_base_attack.vpcf",
+    frost: "particles/units/heroes/hero_winter_wyvern/wyvern_arctic_burn_attack.vpcf",
+    lightning: "particles/units/heroes/hero_razor/razor_base_attack.vpcf",
     fused: "particles/units/heroes/hero_mirana/mirana_spell_arrow.vpcf",
 };
 
@@ -73,12 +77,41 @@ export const VICTIM_FX: Record<Element, { effect: string }> = {
  * the ability's default particle.
  */
 export function arrowProjectileForItems(itemNames: readonly string[]): string | undefined {
+    return winningBowVisual(itemNames)?.projectile;
+}
+
+export interface ArrowVisualRoll {
+    /** Projectile particle to skin this cast's arrows with. Undefined = ability default. */
+    skin?: string;
+    /** Elements to apply on hit; empty when the cast did not proc. */
+    elements: Element[];
+}
+
+/** The highest-precedence elemental bow carried (fused > fire > frost > lightning), or undefined. */
+export function winningBowVisual(itemNames: readonly string[]): BowVisual | undefined {
     let best: BowVisual | undefined;
     for (const visual of BOW_VISUALS) {
         if (!itemNames.includes(visual.itemName)) continue;
         if (!best || visual.priority < best.priority) best = visual;
     }
-    return best?.projectile;
+    return best;
+}
+
+/**
+ * R11: a single cast-time roll decides whether this shot is an elemental arrow.
+ * On proc (procRoll < procChance) the arrow is skinned AND its hit is guaranteed
+ * to apply the element(s): a single bow applies its one element, the fused bow
+ * applies all three in parallel. On a miss the arrow is plain and applies nothing
+ * — so ~1 in 5 (single) / ~3 in 10 (fused) arrows visibly mean a proc.
+ */
+export function rollArrowVisual(
+    visual: BowVisual | undefined,
+    procRoll: number,
+    procChance: number,
+): ArrowVisualRoll {
+    if (!visual || procRoll >= procChance) return { elements: [] };
+    const elements: Element[] = visual.element === "fused" ? [...ALL_ELEMENTS] : [visual.element];
+    return { skin: visual.projectile, elements };
 }
 
 /**
@@ -92,4 +125,69 @@ export function arrowProjectileFor(caster: CDOTA_BaseNPC): string | undefined {
         if (caster.FindItemInInventory(visual.itemName)) carried.push(visual.itemName);
     }
     return arrowProjectileForItems(carried);
+}
+
+/**
+ * Showcase-only (spec 002 US3): force the elemental proc so the demo arrow is
+ * skinned and lands its effect on the FIRST fired arrow instead of waiting on a
+ * ~20%/~30% roll. Gated on tools mode + the `archer_wars_e2e_showcase` convar
+ * (the quality gate never sets it, so normal probabilistic play is unchanged).
+ * Relocated here from lib/arrowHitPipeline.ts in R11 when the roll moved to cast
+ * time.
+ */
+function forceShowcaseProc(): boolean {
+    return IsInToolsMode() && (Convars.GetInt("archer_wars_e2e_showcase") ?? 0) > 0;
+}
+
+/** ~1s caster flash so the proc moment reads even if the projectile skin is thin. */
+const PROC_FLASH_DURATION = 1.0;
+
+function spawnProcFlash(caster: CDOTA_BaseNPC, elements: Element[]): void {
+    for (const element of elements) {
+        const pfx = ParticleManager.CreateParticle(
+            VICTIM_FX[element].effect,
+            ParticleAttachment.ABSORIGIN_FOLLOW,
+            caster,
+        );
+        ParticleManager.SetParticleControlEnt(
+            pfx,
+            0,
+            caster,
+            ParticleAttachment.ABSORIGIN_FOLLOW,
+            "attach_hitloc",
+            caster.GetAbsOrigin(),
+            true,
+        );
+        Timers.CreateTimer(PROC_FLASH_DURATION, () => {
+            ParticleManager.DestroyParticle(pfx, false);
+            ParticleManager.ReleaseParticleIndex(pfx);
+            return undefined;
+        });
+    }
+}
+
+/**
+ * R11 cast-time entry point. Rolls once for this cast, stashes the elements the
+ * hit pipeline must apply (keyed by the ability's entindex), flashes the caster
+ * on a proc, and returns the projectile skin (undefined = ability default).
+ * Called from every arrow ability's OnSpellStart for its `EffectName`.
+ */
+export function rollArrowVisualFor(caster: CDOTA_BaseNPC, ability: CDOTA_Ability_Lua): string | undefined {
+    const carried: string[] = [];
+    for (const visual of BOW_VISUALS) {
+        if (caster.FindItemInInventory(visual.itemName)) carried.push(visual.itemName);
+    }
+    const visual = winningBowVisual(carried);
+    if (!visual) {
+        arrowElementCharge.clear(ability.entindex());
+        return undefined;
+    }
+    const item = caster.FindItemInInventory(visual.itemName);
+    const procChance = item ? item.GetSpecialValueFor("proc_chance") : 0;
+    // Force a proc in showcase by rolling below any positive chance.
+    const procRoll = forceShowcaseProc() ? -1 : RandomFloat(0, 100);
+    const result = rollArrowVisual(visual, procRoll, procChance);
+    arrowElementCharge.set(ability.entindex(), result.elements);
+    if (result.elements.length > 0) spawnProcFlash(caster, result.elements);
+    return result.skin;
 }

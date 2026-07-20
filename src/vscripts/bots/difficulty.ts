@@ -116,6 +116,47 @@ export function difficultyFromConvar(value: number): DifficultyParams {
     return DIFFICULTY_TIERS[DIFFICULTY_ORDER[index]];
 }
 
+/**
+ * Showcase-only per-bot difficulty spread (spec 2026-07-14, `archer_wars_e2e_diffmix`).
+ * The nine non-Shadow foes fill these tiers in add-order — 2 easy, 3 medium,
+ * 2 hard, 2 unfair — so a single recorded match visibly contains every tier.
+ */
+export const SHOWCASE_FOE_TIERS: readonly BotDifficulty[] = [
+    "easy", "easy", "medium", "medium", "medium", "hard", "hard", "unfair", "unfair",
+];
+
+/**
+ * The difficulty a bot plays at in the Shadow-POV showcase match. The Shadow
+ * (Drow) bot is always `unfair` — active enough to reach kills so the POV stays
+ * watchable; every other bot draws its tier from `SHOWCASE_FOE_TIERS` by its
+ * position among the non-Shadow bots (`foeIndex`), wrapping if more than nine.
+ */
+export function showcaseTierForBot(isShadow: boolean, foeIndex: number): DifficultyParams {
+    if (isShadow) return DIFFICULTY_TIERS.unfair;
+    const tier = SHOWCASE_FOE_TIERS[foeIndex % SHOWCASE_FOE_TIERS.length];
+    return DIFFICULTY_TIERS[tier];
+}
+
+/**
+ * Star-POV foe spread (spec 2026-07-14 v2, `archer_wars_e2e_star`). Foes are
+ * capped at `hard` — the v1 showcase proved an unfair rival can out-farm the
+ * star (player 8 won 20-4), so no seat but the star plays unfair.
+ */
+export const STAR_FOE_TIERS: readonly BotDifficulty[] = [
+    "easy", "easy", "easy", "easy", "medium", "medium", "medium", "medium", "hard",
+];
+
+/**
+ * The difficulty a bot plays at in the star-POV showcase match. The star
+ * (player 0's piloted hero) is always `unfair`; every foe draws its tier from
+ * `STAR_FOE_TIERS` by add-order, wrapping if more than nine.
+ */
+export function starTierForBot(isStar: boolean, foeIndex: number): DifficultyParams {
+    if (isStar) return DIFFICULTY_TIERS.unfair;
+    const tier = STAR_FOE_TIERS[foeIndex % STAR_FOE_TIERS.length];
+    return DIFFICULTY_TIERS[tier];
+}
+
 /** Parses "-difficulty easy|medium|hard|unfair" (case/whitespace tolerant). */
 export function parseDifficultyCommand(text: string): BotDifficulty | undefined {
     const prefix = "-difficulty";

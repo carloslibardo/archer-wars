@@ -1,0 +1,4 @@
+
+## Implementation ledger
+
+- **Run 1 (2026-07-13, plan `2026-07-13-r11-feedback-batch.md`):** all 9 code tasks landed; 387 vitest pass; `bun run build` + `sync-mac.sh` pushed to the Mac client (verified in the addon copy: proc_chance 20/20/20 + fused 30, `all_proc_chance` gone, `hookTravelRope.lua` present, `rollArrowVisualFor`/`spawnProcFlash` compiled, wyvern/razor skins in place). **Phase B VM frame review still PENDING** — the frost (`wyvern_arctic_burn_attack`) and lightning (`razor_base_attack`) skins are provisional until confirmed legible at gameplay speed on VM frames; revert targets (`drow_frost_arrow` / `zuus_base_attack`) documented in `lib/elementalVisuals.ts`. Caster proc flash marks every proc regardless, so a revert is non-blocking. Awaiting Carlos's Mac playtest + a VM showcase run.

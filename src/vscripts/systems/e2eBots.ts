@@ -17,7 +17,9 @@
  *    1-human match is unranked by the backend gate anyway.
  *
  * The think loop ONLY ever drives fake clients — human heroes are never
- * order-driven, in either mode.
+ * order-driven, in either mode. ONE tools-only exception: star-POV mode
+ * (`archer_wars_e2e_star`) pilots the recording host's own hero (player 0)
+ * so the recorded video is a true first-person-HUD POV (spec 2026-07-14 v2).
  *
  * Convars:
  *   archer_wars_e2e        1 to engage the e2e harness (default 0, tools only)
@@ -38,7 +40,7 @@ import { ItemShowcase } from "./itemShowcase";
 import { QualityGate } from "./qualityGate/qualityGate";
 import { BotEngine } from "../bots/botEngine";
 import { MatchDirector } from "./matchDirector";
-import { DifficultyParams } from "../bots/difficulty";
+import { DifficultyParams, showcaseTierForBot, starTierForBot } from "../bots/difficulty";
 import { ALLOWED_ARCHER_HEROES, TIER_LOCKED_HERO_LIST } from "./heroPick";
 import { STIPEND_TICK_SECONDS, grantStipend, validationEnabled } from "./validationMode";
 import { validationLedger } from "./validationLedger";
@@ -70,6 +72,61 @@ function fillBotsEnabled(): boolean {
  */
 function engineDriveEnabled(): boolean {
     return (Convars.GetInt("archer_wars_e2e_engine_drive") ?? 0) > 0;
+}
+
+/** Shadow class = Drow (base hero name, OAA override — see systems/heroPick.ts). */
+const SHADOW_HERO = ALLOWED_ARCHER_HEROES[2];
+
+/**
+ * Showcase recording (spec 2026-07-14): mixed per-bot difficulty so ONE match
+ * visibly contains every tier. Off by default; engage with
+ * `+archer_wars_e2e_diffmix 1`.
+ */
+function diffmixEnabled(): boolean {
+    return IsInToolsMode() && (Convars.GetInt("archer_wars_e2e_diffmix") ?? 0) > 0;
+}
+
+/**
+ * Map each seated bot to its showcase difficulty. The Drow (Shadow) bot plays
+ * `unfair`; every other bot draws from the foe spread by add-order. Keyed on the
+ * live `GetUnitName()` — classes are already swapped by assignClassesForDrive
+ * (Timer(1)) before driveWithEngine (Timer(2)) runs, so the hero names are final.
+ */
+function buildDiffmixMap(roster: readonly PlayerID[]): Map<PlayerID, DifficultyParams> {
+    const map = new Map<PlayerID, DifficultyParams>();
+    let foeIndex = 0;
+    for (const playerId of roster) {
+        const hero = heroForPlayer(playerId);
+        const isShadow = hero !== undefined && hero.GetUnitName() === SHADOW_HERO;
+        map.set(playerId, showcaseTierForBot(isShadow, foeIndex));
+        if (!isShadow) foeIndex++;
+    }
+    return map;
+}
+
+/**
+ * Star-POV recording (spec 2026-07-14 v2): player 0's OWN hero is the star —
+ * forced to Drow, bot-piloted at unfair, foes capped at hard. Engage with
+ * `+archer_wars_e2e_star 1`. Takes precedence over diffmix when both are on.
+ */
+function starEnabled(): boolean {
+    return IsInToolsMode() && (Convars.GetInt("archer_wars_e2e_star") ?? 0) > 0;
+}
+
+/**
+ * Map each driven seat to its star-mode difficulty. Keyed on the SEAT (player
+ * 0 = the star), not the hero name — the validation round-robin can seat a
+ * second Drow elsewhere, and only the recorded seat gets the unfair tier.
+ */
+function buildStarMap(roster: readonly PlayerID[]): Map<PlayerID, DifficultyParams> {
+    const map = new Map<PlayerID, DifficultyParams>();
+    let foeIndex = 0;
+    for (const playerId of roster) {
+        const isStar = playerId === 0;
+        map.set(playerId, starTierForBot(isStar, foeIndex));
+        if (!isStar) foeIndex++;
+    }
+    return map;
 }
 
 /**
@@ -365,7 +422,11 @@ export class E2EBots {
         for (let id = 0; id < MAX_PLAYER_SLOTS; id++) {
             const playerId = id as PlayerID;
             if (!PlayerResource.IsValidPlayerID(playerId)) continue;
-            if (!PlayerResource.IsFakeClient(playerId)) continue; // never drive humans
+            // Never drive humans — with ONE tools-only exception: star-POV
+            // mode pilots the recording host's own hero (player 0) so the
+            // video is a true POV (spec 2026-07-14 v2).
+            const isStarSeat = starEnabled() && playerId === 0;
+            if (!PlayerResource.IsFakeClient(playerId) && !isStarSeat) continue;
             ids.push(playerId);
         }
         return ids;
@@ -379,7 +440,12 @@ export class E2EBots {
     private driveWithEngine(profileOverride?: DifficultyParams): void {
         const roster = this.botsToDrive();
         const validation = validationEnabled();
-        print(`[BotEngine] fill driver engaging ${roster.length} seated bot(s)${validation ? " [validation mode]" : ""}`);
+        const star = starEnabled();
+        const perBotDifficulty = star ? buildStarMap(roster) : diffmixEnabled() ? buildDiffmixMap(roster) : undefined;
+        print(
+            `[BotEngine] fill driver engaging ${roster.length} seated bot(s)` +
+                `${validation ? " [validation mode]" : ""}${star ? " [star]" : perBotDifficulty ? " [diffmix]" : ""}`,
+        );
         // Real matches + validation both route bot buys through the shared shop
         // handler (authentic path + elemental-bow fusion). Validation also forces
         // the broad "validation" build order so one of every item family surfaces.
@@ -394,6 +460,9 @@ export class E2EBots {
             // Validation designates the first seated bot as bow-carrier so the
             // elemental-bow fusion (all 3 bows on one hero) surfaces on video.
             validation ? roster[0] : undefined,
+            // Showcase recording: per-bot difficulty tiers (Shadow unfair, foes
+            // spread) so ONE match contains every tier. Undefined in real play.
+            perBotDifficulty,
         );
         for (const playerId of roster) {
             engine.addBot(playerId);
@@ -405,6 +474,22 @@ export class E2EBots {
         // arena-fill) is safe.
         new MatchDirector().start();
         if (validation) this.startValidationStipend(roster);
+        // Star probe: position/level/gold every 10s. A frozen position across
+        // ticks is the "spawned somewhere it can't path out of" tell that cost
+        // the 2026-07-14 run (star idled in a sealed tree pocket all match).
+        if (star) {
+            Timers.CreateTimer(10, () => {
+                const hero = heroForPlayer(0 as PlayerID);
+                if (hero !== undefined && !hero.IsNull()) {
+                    const p = hero.GetAbsOrigin();
+                    print(
+                        `[STAR] pos=(${math.floor(p.x)},${math.floor(p.y)}) alive=${hero.IsAlive()} ` +
+                            `level=${hero.GetLevel()} gold=${PlayerResource.GetGold(0 as PlayerID)}`,
+                    );
+                }
+                return 10;
+            });
+        }
     }
 
     /**
@@ -444,7 +529,10 @@ export class E2EBots {
         const classes: readonly string[] = [...ALLOWED_ARCHER_HEROES, ...TIER_LOCKED_HERO_LIST];
         const bots = this.botsToDrive();
         for (let i = 0; i < bots.length; i++) {
-            const heroName = classes[i % classes.length];
+            // Star mode: the recorded seat (player 0) always plays Shadow/Drow;
+            // the remaining seats keep the round-robin, so all 7 classes still
+            // appear (a duplicate class elsewhere in the wrap is fine in FFA).
+            const heroName = starEnabled() && bots[i] === 0 ? SHADOW_HERO : classes[i % classes.length];
             this.classSelect.forcePickForTest(bots[i], heroName);
             validationLedger.observeClass(bots[i], heroName, GameRules.GetGameTime());
         }

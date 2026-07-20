@@ -26,6 +26,11 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 [ -d "$G" ] || { echo "ERROR: game addon dir not found: $G"; exit 1; }
 [ -d "$C" ] || { echo "ERROR: content addon dir not found: $C"; exit 1; }
 
+# Retail macOS needs the chunk-scope expose shim in every compiled modifier
+# (see scripts/inject-modifier-globals.ts) — dev --watch bypasses the build
+# hook, so always inject before shipping lua to the client. Idempotent.
+bun "$ROOT/scripts/inject-modifier-globals.ts"
+
 rsync -a "$ROOT/game/scripts/"    "$G/scripts/"    && echo "synced game/scripts (lua + npc kv)"
 rsync -a "$ROOT/game/resource/"   "$G/resource/"   && echo "synced game/resource (loc / tooltips)"
 rsync -a "$ROOT/content/panorama/" "$C/panorama/"  && echo "synced content/panorama (shop, HUD, tooltips)"

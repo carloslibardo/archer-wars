@@ -1,5 +1,6 @@
 import { BaseAbility, registerAbility } from "../lib/dota_ts_adapter";
 import "../modifiers/modifier_grapple_pull";
+import { spawnHookTravelRope } from "./hookTravelRope";
 
 /**
  * Shadow's ultimate, "Grapple Volley" — DESIGN-FRESH. The dossier explicitly
@@ -47,6 +48,7 @@ export class archer_grapple_volley extends BaseAbility {
                 bProvidesVision: true,
                 iVisionRadius: 200,
             });
+            spawnHookTravelRope(caster, (origin + dir * 60) as Vector, dir, speed, range);
         }
         caster.EmitSound("Hero_Pudge.RotatingHook");
     }

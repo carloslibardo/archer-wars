@@ -4,7 +4,7 @@ import { arrowSpeedBuff } from "../lib/arrowSpeedBuff";
 import { trackArrowLaunch } from "../bots/threatRegistrySingleton";
 import { explosiveChargeRegistry } from "../lib/explosiveChargeRegistrySingleton";
 import { terrainLaunchAdjust } from "../lib/arenaManifest";
-import { arrowProjectileFor } from "../lib/elementalVisuals";
+import { rollArrowVisualFor } from "../lib/elementalVisuals";
 
 /**
  * Demolitionist's Explosive Arrow — dossier: "Ability1/2 = Explosive Arrow".
@@ -31,11 +31,12 @@ export class archer_explosive_arrow extends BaseAbility {
             speed: baseSpeed,
         });
 
+        // R11: one cast-time roll skins on proc + stashes the hit element(s).
+        const arrowSkin = rollArrowVisualFor(caster, this);
         ProjectileManager.CreateLinearProjectile({
             Ability: this,
             Source: caster,
-            // Spec 004: carried elemental bow skins the explosive arrow too.
-            EffectName: arrowProjectileFor(caster) ?? "particles/units/heroes/hero_mirana/mirana_spell_arrow.vpcf",
+            EffectName: arrowSkin ?? "particles/units/heroes/hero_mirana/mirana_spell_arrow.vpcf",
             vSpawnOrigin: (origin + dir * 60) as Vector,
             fDistance: adj.distance,
             fStartRadius: 65,

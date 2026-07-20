@@ -7,9 +7,8 @@
  * unleashes ONE random element — and sometimes ALL THREE at once.
  *
  * The engine halves live elsewhere: `systems/shopPurchase.ts` performs the
- * inventory swap after a buy, and `lib/arrowHitPipeline.ts` maps the elements
- * returned by `rollElementalProcs` onto the same burn/frost/lightning effects
- * the individual bows apply.
+ * inventory swap after a buy; `lib/elementalVisuals.ts` rolls each cast's
+ * elemental proc and `lib/arrowHitPipeline.ts` applies the rolled elements.
  */
 
 export const ELEMENTAL_BOW_COMPONENTS = [
@@ -28,26 +27,3 @@ export function shouldMergeElementalBow(ownedItemNames: readonly string[]): bool
     return ELEMENTAL_BOW_COMPONENTS.every(name => ownedItemNames.includes(name));
 }
 
-export interface ElementalRolls {
-    /** 0-100: compared against procChance — below it, the arrow procs. */
-    procRoll: number;
-    /** 0-100: compared against allChance — below it, ALL elements fire. */
-    allRoll: number;
-    /** 0-1: picks which single element fires when not an all-proc. */
-    pickRoll: number;
-}
-
-/**
- * Resolves one arrow hit's elemental outcome. Returns the elements to apply:
- * empty (no proc), a single random element, or all three.
- */
-export function rollElementalProcs(
-    rolls: ElementalRolls,
-    procChance: number,
-    allChance: number,
-): Element[] {
-    if (rolls.procRoll >= procChance) return [];
-    if (rolls.allRoll < allChance) return [...ALL_ELEMENTS];
-    const index = Math.min(ALL_ELEMENTS.length - 1, Math.floor(rolls.pickRoll * ALL_ELEMENTS.length));
-    return [ALL_ELEMENTS[index]];
-}

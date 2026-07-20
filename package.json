@@ -4,7 +4,7 @@
     "scripts": {
         "postinstall": "node scripts/install.js",
         "launch": "node scripts/launch.js",
-        "build": "run-p build:*",
+        "build": "run-p build:* && bun scripts/inject-modifier-globals.ts",
         "build:panorama": "tsc --project src/panorama/tsconfig.json",
         "build:vscripts": "tstl --project src/vscripts/tsconfig.json",
         "dev": "run-p dev:*",

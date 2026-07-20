@@ -88,6 +88,26 @@ export function pickFocus(
 }
 
 /**
+ * Follow-mode resolver (spec 2026-07-14, `archer_wars_e2e_follow`). When a
+ * follow target is supplied (its playerId — already resolved by the engine side
+ * to a hero that is alive and matches the follow name), it is framed
+ * unconditionally: no kill-snap, no cluster roam. That keeps the camera pinned
+ * on the chosen archer while it lives; `focusPoint` still widens the frame to
+ * the skirmish it's in. `undefined` (follow off, or the target dead/absent) →
+ * the ordinary roaming `pickFocus`. Pure so vitest covers both branches.
+ */
+export function resolveDirectorFocus(
+    followId: number | undefined,
+    heroes: readonly FocusHero[],
+    lastKill: LastKill | undefined,
+    now: number,
+    clusterRadius: number = CLUSTER_RADIUS,
+): number | undefined {
+    if (followId !== undefined) return followId;
+    return pickFocus(heroes, lastKill, now, clusterRadius);
+}
+
+/**
  * The look-at POINT for a chosen focus hero: the centroid of that hero and
  * every other hero within `clusterRadius` of it. Framing the whole local
  * skirmish (not one hero's exact spot) keeps the fight on screen even as
@@ -151,6 +171,35 @@ function directorEnabled(): boolean {
     return IsInToolsMode() && (Convars.GetInt("archer_wars_e2e_director") ?? 0) > 0;
 }
 
+/**
+ * The base unit name the camera should follow (spec 2026-07-14). Empty string
+ * (the default) means roam. For the Shadow-POV recording this is
+ * `npc_dota_hero_drow_ranger` — the BASE hero name, per the OAA invariant that
+ * `GetUnitName()` returns the base name even for overridden archer classes.
+ */
+function followName(): string {
+    return Convars.GetStr("archer_wars_e2e_follow") ?? "";
+}
+
+/**
+ * Resolve the follow convar to the playerId of an ALIVE bot whose hero base
+ * name matches. Returns undefined when follow is off, or the target is dead /
+ * not yet spawned (director then roams until it returns). Lowest playerId wins
+ * if the class round-robin happened to seat two heroes of the same name.
+ */
+function resolveFollowId(): number | undefined {
+    const name = followName();
+    if (name === "") return undefined;
+    for (let id = 0; id < MAX_PLAYER_SLOTS; id++) {
+        const playerId = id as PlayerID;
+        if (!PlayerResource.IsValidPlayerID(playerId)) continue;
+        if (!PlayerResource.IsFakeClient(playerId)) continue;
+        const hero = heroForPlayer(playerId);
+        if (hero !== undefined && hero.IsAlive() && hero.GetUnitName() === name) return id;
+    }
+    return undefined;
+}
+
 export class MatchDirector {
     private started = false;
     private lastKill: LastKill | undefined;
@@ -201,6 +250,12 @@ export class MatchDirector {
 
         this.lastKill = { playerId: owner, at: GameRules.GetGameTime() };
 
+        // Follow mode: while the followed archer is alive the camera stays on
+        // it (Shadow-centric POV) — do NOT snap away to a kill elsewhere. The
+        // snap resumes only once the follow target is dead/absent (resolveFollowId
+        // → undefined), which is exactly when the roam is wanted.
+        if (resolveFollowId() !== undefined) return;
+
         // Snap immediately so the recording cuts to the action without
         // waiting up to RETHINK_INTERVAL_S — the periodic timer takes over
         // from here (and re-confirms the killer is still alive next tick).
@@ -216,7 +271,10 @@ export class MatchDirector {
     private rethink(): number {
         const now = GameRules.GetGameTime();
         const heroes = this.aliveBotHeroFoci(now);
-        const focusId = pickFocus(heroes, this.lastKill, now);
+        // Follow mode pins the chosen archer (when alive); otherwise roam. The
+        // resolved id is always an alive bot present in `heroes`, so focusPoint
+        // still widens the frame to the skirmish it is in.
+        const focusId = resolveDirectorFocus(resolveFollowId(), heroes, this.lastKill, now);
         if (focusId !== undefined) {
             // Server-lock the host camera onto the focus hero (continuous follow),
             // AND publish the local-skirmish centroid point for client easing.

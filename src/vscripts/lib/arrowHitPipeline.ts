@@ -1,17 +1,8 @@
 import { HitCounterTracker } from "./arrowHitCounters";
 import { arrowSpeedBuff } from "./arrowSpeedBuff";
-import { ALL_ELEMENTS, ELEMENTAL_BOW_ITEM, rollElementalProcs, type Element } from "./elementalBow";
-
-/**
- * Showcase-only (spec 002 US3): force every on-hit bow proc so the burning /
- * frost / lightning arrow lands on the FIRST fired arrow, making the effect
- * watchable on camera instead of waiting on an 18%/15% roll. Gated on tools
- * mode + the `archer_wars_e2e_showcase` convar — the quality gate never sets
- * it, so its probabilistic `RandomFloat` proc paths (and pass=94) are unchanged.
- */
-function forceShowcaseProc(): boolean {
-    return IsInToolsMode() && (Convars.GetInt("archer_wars_e2e_showcase") ?? 0) > 0;
-}
+import { ELEMENTAL_BOW_ITEM, type Element } from "./elementalBow";
+import { arrowElementCharge } from "./arrowElementCharge";
+import { starAdjustedDamage } from "./starBoost";
 
 /**
  * Centralized "an arrow just hit a hero" resolution — every weapons_armor-tab
@@ -141,6 +132,17 @@ export function resolveArrowHit(params: ArrowHitParams): void {
         }
     }
 
+    // Star-POV showcase (spec 2026-07-14 v2): hidden bias so the recorded
+    // star (player 0's piloted hero) dominates. Tools + convar gated — real
+    // matches never enter this branch.
+    if (IsInToolsMode() && (Convars.GetInt("archer_wars_e2e_star") ?? 0) > 0) {
+        damage = starAdjustedDamage(
+            damage,
+            caster.GetPlayerOwnerID() === 0,
+            target.GetPlayerOwnerID() === 0,
+        );
+    }
+
     ApplyDamage({
         victim: target,
         attacker: caster,
@@ -167,47 +169,25 @@ export function resolveArrowHit(params: ArrowHitParams): void {
         }
     }
 
-    // Elemental Bow — the fused artifact (all 3 bows merged, see
-    // lib/elementalBow.ts): one proc roll per hit; on proc, one random element
-    // fires — or, on the all-roll, ALL THREE at once. Effect values come off
-    // the fused item's own KV (mirrors of the component bows' values).
-    const elementalBow = caster.FindItemInInventory(ELEMENTAL_BOW_ITEM);
-    if (elementalBow) {
-        // Showcase forces the all-proc so the fused arrow visibly fires every
-        // element at once ("Elemental Arrow"); normal play rolls per hit.
-        const elements = forceShowcaseProc()
-            ? [...ALL_ELEMENTS]
-            : rollElementalProcs(
-                  { procRoll: RandomFloat(0, 100), allRoll: RandomFloat(0, 100), pickRoll: RandomFloat(0, 1) },
-                  elementalBow.GetSpecialValueFor("proc_chance"),
-                  elementalBow.GetSpecialValueFor("all_proc_chance"),
-              );
-        for (const element of elements) {
-            applyElementalEffect(element, elementalBow, caster, target, ability);
+    // Elemental arrows (R11): the element(s) were decided at cast time
+    // (lib/elementalVisuals.ts#rollArrowVisualFor, stashed in arrowElementCharge)
+    // so the arrow's look and its effect always agree. Apply exactly those.
+    // The tuning values come off the fused bow when carried (its KV mirrors
+    // every component value), else off the matching single bow. The lightning
+    // element additionally grants the caster's next-arrow speed buff — handled
+    // inside applyElementalEffect via lib/arrowSpeedBuff.ts.
+    const chargedElements = arrowElementCharge.get(ability.entindex());
+    if (chargedElements.length > 0) {
+        const sourceItem =
+            caster.FindItemInInventory(ELEMENTAL_BOW_ITEM) ??
+            caster.FindItemInInventory("item_phoenix_shortbow") ??
+            caster.FindItemInInventory("item_jotnar_warbow") ??
+            caster.FindItemInInventory("item_raiju_longbow");
+        if (sourceItem) {
+            for (const element of chargedElements) {
+                applyElementalEffect(element, sourceItem, caster, target, ability);
+            }
         }
-    }
-
-    // Phoenix Shortbow — fire arrows: chance to apply burn DoT.
-    const phoenixBow = caster.FindItemInInventory("item_phoenix_shortbow");
-    if (phoenixBow && (forceShowcaseProc() || RandomFloat(0, 100) < phoenixBow.GetSpecialValueFor("proc_chance"))) {
-        applyElementalEffect("fire", phoenixBow, caster, target, ability);
-    }
-
-    // Jötnar's Warbow — frost arrows: chance to slow.
-    const frostBow = caster.FindItemInInventory("item_jotnar_warbow");
-    if (frostBow && (forceShowcaseProc() || RandomFloat(0, 100) < frostBow.GetSpecialValueFor("proc_chance"))) {
-        applyElementalEffect("frost", frostBow, caster, target, ability);
-    }
-
-    // Raiju's Longbow — lightning arrows: chance to reduce enemy armor AND speed
-    // up the caster's next fired arrow (dossier: "chance to speed arrow + reduce
-    // enemy armor"). The armor shred is an on-target debuff modifier; the speed
-    // half is a per-caster one-shot buff consumed by the next arrow ability's
-    // OnSpellStart (see lib/arrowSpeedBuff.ts) — it can't be a target modifier
-    // because it affects a future projectile the caster hasn't fired yet.
-    const lightningBow = caster.FindItemInInventory("item_raiju_longbow");
-    if (lightningBow && (forceShowcaseProc() || RandomFloat(0, 100) < lightningBow.GetSpecialValueFor("proc_chance"))) {
-        applyElementalEffect("lightning", lightningBow, caster, target, ability);
     }
 
     // Astral Compass — every 3rd hit, calls down a star for extra damage + mana regen.

@@ -1,5 +1,9 @@
 import { ARENA } from "../lib/arenaManifest";
-import { ringPosition } from "../lib/spawnRing";
+import { fallbackRadii, ringPosition } from "../lib/spawnRing";
+
+/** Inward step per fallback try, and the innermost radius worth trying. */
+const FALLBACK_STEP = 400;
+const FALLBACK_FLOOR = 1000;
 
 /**
  * Fixed per-team spawn slots on the arena ring (War3 Archer Wars layout).
@@ -26,7 +30,20 @@ export class SpawnPositions {
         const slot = this.ffaTeams.indexOf(unit.GetTeamNumber());
         if (slot < 0) return; // spectator/neutral oddity — leave it alone
 
-        const [x, y] = ringPosition(ARENA.center, ARENA.spawnRadius, slot, this.ffaTeams.length);
+        // Walk the slot's radius inward until GridNav can path from it to the
+        // arena center. Slot 0 (due east) at the full ring radius lands in a
+        // sealed tree pocket: the hero could cast but never move — every order
+        // no-oped for a whole match (star-POV run, 2026-07-14). A spawn the
+        // hero can't leave is worse than a slightly inboard one.
+        let [x, y] = ringPosition(ARENA.center, ARENA.spawnRadius, slot, this.ffaTeams.length);
+        for (const radius of fallbackRadii(ARENA.spawnRadius, FALLBACK_STEP, FALLBACK_FLOOR)) {
+            const [fx, fy] = ringPosition(ARENA.center, radius, slot, this.ffaTeams.length);
+            if (GridNav.CanFindPath(Vector(fx, fy, 0), Vector(ARENA.center[0], ARENA.center[1], 0))) {
+                if (radius !== ARENA.spawnRadius) print(`[SPAWN] slot ${slot} fell back to radius ${radius} (outer ring unreachable)`);
+                [x, y] = [fx, fy];
+                break;
+            }
+        }
         // Next frame: ReplaceHeroWith/CreateHeroForPlayer finish positioning
         // after npc_spawned fires — teleporting synchronously gets overridden.
         Timers.CreateTimer(0.03, () => {

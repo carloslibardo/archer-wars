@@ -48,6 +48,11 @@ export class BotEngine {
         // buys all 3 elemental bows first and the fusion surfaces on the recording.
         // Every other bot keeps its playerId rotation seed. Real matches unset.
         private readonly bowCarrierPlayerId?: PlayerID,
+        // Showcase recording only (spec 2026-07-14, archer_wars_e2e_diffmix): a
+        // per-playerId difficulty tier so ONE match contains every tier — the
+        // Shadow bot unfair, foes spread. Takes precedence over profileOverride
+        // and the convar for any bot present in the map. Real matches unset.
+        private readonly perBotDifficulty?: ReadonlyMap<PlayerID, DifficultyParams>,
     ) {}
 
     addBot(playerId: PlayerID): void {
@@ -66,7 +71,10 @@ export class BotEngine {
         // created via AddBotPlayerWithEntityScript, so the roster is human-free
         // by construction — the engine trusts its curated caller.
         if (this.agents.has(playerId)) return;
-        let params = this.profileOverride ?? difficultyFromConvar(Convars.GetInt("archer_wars_bot_difficulty") ?? 1);
+        let params =
+            this.perBotDifficulty?.get(playerId) ??
+            this.profileOverride ??
+            difficultyFromConvar(Convars.GetInt("archer_wars_bot_difficulty") ?? 1);
         if (this.shoppingTierOverride) params = { ...params, shoppingTier: this.shoppingTierOverride };
         if (this.locateRuleOverride) params = { ...params, locateRule: this.locateRuleOverride };
         const persona = personaFor(playerId);

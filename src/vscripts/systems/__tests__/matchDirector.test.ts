@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { focusPoint, pickFocus, COMBAT_ACTIVE_WINDOW_S, type FocusHero } from "../matchDirector";
+import {
+    focusPoint,
+    pickFocus,
+    resolveDirectorFocus,
+    COMBAT_ACTIVE_WINDOW_S,
+    type FocusHero,
+} from "../matchDirector";
 
 describe("pickFocus", () => {
     it("returns undefined for an empty roster", () => {
@@ -133,5 +139,28 @@ describe("pickFocus — combat activity", () => {
 
     it("exposes the active-window constant", () => {
         expect(COMBAT_ACTIVE_WINDOW_S).toBe(5);
+    });
+});
+
+describe("resolveDirectorFocus (follow mode, spec 2026-07-14)", () => {
+    it("returns the follow target verbatim, ignoring clusters and kills", () => {
+        const heroes: FocusHero[] = [
+            { playerId: 0, x: 0, y: 0 },
+            { playerId: 1, x: 100, y: 0 }, // 0 and 1 are the densest cluster
+            { playerId: 7, x: 9000, y: 9000 }, // lone follow target far away
+        ];
+        // Even with a fresh kill credited to someone else, follow wins.
+        expect(resolveDirectorFocus(7, heroes, { playerId: 0, at: 100 }, 100)).toBe(7);
+    });
+
+    it("falls back to pickFocus when no follow target (undefined)", () => {
+        const heroes: FocusHero[] = [
+            { playerId: 4, x: 0, y: 0 },
+            { playerId: 2, x: 5000, y: 0 },
+            { playerId: 3, x: 5100, y: 0 },
+        ];
+        expect(resolveDirectorFocus(undefined, heroes, undefined, 10)).toBe(
+            pickFocus(heroes, undefined, 10),
+        );
     });
 });

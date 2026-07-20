@@ -3,7 +3,7 @@ import { resolveArrowHit } from "../lib/arrowHitPipeline";
 import { arrowSpeedBuff } from "../lib/arrowSpeedBuff";
 import { trackArrowLaunch } from "../bots/threatRegistrySingleton";
 import { terrainLaunchAdjust } from "../lib/arenaManifest";
-import { arrowProjectileFor } from "../lib/elementalVisuals";
+import { rollArrowVisualFor } from "../lib/elementalVisuals";
 
 /**
  * Assault's Spread Shot — dossier: "3-arrow frontal cone" (Ability3 in the
@@ -36,6 +36,9 @@ export class archer_spread_shot extends BaseAbility {
         // once and shared across all 3 cone arrows of this single shot.
         const baseSpeed = this.GetSpecialValueFor("speed") * arrowSpeedBuff.consume(caster.entindex());
         const range = this.GetSpecialValueFor("range");
+        // R11: one shared roll for the whole cone — all 3 arrows get the same
+        // skin + the same stashed element(s), decided once here.
+        const arrowSkin = rollArrowVisualFor(caster, this);
 
         for (const angleDeg of SPREAD_ANGLES_DEGREES) {
             const dir = rotateFlatDirection(baseDir, angleDeg);
@@ -48,8 +51,7 @@ export class archer_spread_shot extends BaseAbility {
             ProjectileManager.CreateLinearProjectile({
                 Ability: this,
                 Source: caster,
-                // Spec 004: carried elemental bow skins every arrow of the cone.
-                EffectName: arrowProjectileFor(caster) ?? "particles/units/heroes/hero_windrunner/windrunner_spell_powershot.vpcf",
+                EffectName: arrowSkin ?? "particles/units/heroes/hero_windrunner/windrunner_spell_powershot.vpcf",
                 vSpawnOrigin: (origin + dir * 60) as Vector,
                 fDistance: adj.distance,
                 fStartRadius: 65,

@@ -108,6 +108,15 @@ export const registerModifier = (name?: string) => (modifier: new () => CDOTA_Mo
         base = base.____super;
     }
 
+    // Mirror the built class into _G unconditionally: on retail macOS the
+    // stack-walk above can't reach the engine's sandboxed chunk scope (no
+    // debug/getfenv), and the ____aw_expose closure injected by
+    // scripts/inject-modifier-globals.ts copies the class from _G into the
+    // chunk scope the engine actually reads. Without this mirror that
+    // closure finds nothing and every modifier dies with "failed to find
+    // class" on Mac clients (seen live 2026-07-13).
+    (_G as any)[name] = env[name];
+
     LinkLuaModifier(name, fileName, type);
 };
 

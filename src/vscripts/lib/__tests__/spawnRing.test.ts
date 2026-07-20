@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ringPosition } from "../spawnRing";
+import { fallbackRadii, ringPosition } from "../spawnRing";
 
 describe("ringPosition", () => {
     it("places slot 0 due east of center at the given radius", () => {
@@ -35,5 +35,19 @@ describe("ringPosition", () => {
             seen.add(`${Math.round(x)},${Math.round(y)}`);
         }
         expect(seen.size).toBe(10);
+    });
+});
+
+describe("fallbackRadii", () => {
+    it("starts at the full radius and steps inward to the floor", () => {
+        expect(fallbackRadii(3800, 400, 1000)).toEqual([3800, 3400, 3000, 2600, 2200, 1800, 1400, 1000]);
+    });
+
+    it("includes the floor even when the step overshoots it", () => {
+        expect(fallbackRadii(3000, 900, 1000)).toEqual([3000, 2100, 1200, 1000]);
+    });
+
+    it("returns just the radius when it already sits at the floor", () => {
+        expect(fallbackRadii(1000, 400, 1000)).toEqual([1000]);
     });
 });

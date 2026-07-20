@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { ELEMENTAL_BOW_COMPONENTS, ELEMENTAL_BOW_ITEM } from "../elementalBow";
-import { arrowProjectileForItems, BOW_VISUALS, VICTIM_FX } from "../elementalVisuals";
+import { ALL_ELEMENTS, ELEMENTAL_BOW_COMPONENTS, ELEMENTAL_BOW_ITEM } from "../elementalBow";
+import {
+    arrowProjectileForItems,
+    BOW_VISUALS,
+    rollArrowVisual,
+    VICTIM_FX,
+    winningBowVisual,
+} from "../elementalVisuals";
 
 describe("BOW_VISUALS catalog (spec 004 US1)", () => {
     it("has exactly the 4 bow items, with catalog-exact names", () => {
@@ -59,6 +65,53 @@ describe("arrowProjectileForItems precedence (spec 004 FR-002/FR-003)", () => {
         expect(arrowProjectileForItems(["item_elven_boots", "item_raiju_longbow", "item_pull_gem"])).toBe(
             projectileOf("item_raiju_longbow"),
         );
+    });
+});
+
+describe("winningBowVisual precedence (R11)", () => {
+    it("undefined when no bow carried", () => {
+        expect(winningBowVisual([])).toBeUndefined();
+        expect(winningBowVisual(["item_eagle_eye"])).toBeUndefined();
+    });
+
+    it("fused wins over any single", () => {
+        expect(winningBowVisual(["item_phoenix_shortbow", "item_elemental_bow"])!.element).toBe("fused");
+    });
+
+    it("among singles fire > frost > lightning", () => {
+        expect(winningBowVisual(["item_jotnar_warbow", "item_phoenix_shortbow"])!.element).toBe("fire");
+        expect(winningBowVisual(["item_raiju_longbow", "item_jotnar_warbow"])!.element).toBe("frost");
+        expect(winningBowVisual(["item_raiju_longbow"])!.element).toBe("lightning");
+    });
+});
+
+describe("rollArrowVisual (R11 cast-time proc)", () => {
+    const fused = winningBowVisual(["item_elemental_bow"])!;
+    const fire = winningBowVisual(["item_phoenix_shortbow"])!;
+    const lightning = winningBowVisual(["item_raiju_longbow"])!;
+
+    it("no bow → no skin, no elements", () => {
+        expect(rollArrowVisual(undefined, 0, 30)).toEqual({ elements: [] });
+    });
+
+    it("miss (roll >= chance) → no skin, no elements (strict <)", () => {
+        expect(rollArrowVisual(fire, 20, 20)).toEqual({ elements: [] });
+        expect(rollArrowVisual(fire, 99, 20)).toEqual({ elements: [] });
+    });
+
+    it("single proc → that bow's skin + its one element", () => {
+        expect(rollArrowVisual(fire, 0, 20)).toEqual({ skin: fire.projectile, elements: ["fire"] });
+        expect(rollArrowVisual(lightning, 19.9, 20)).toEqual({
+            skin: lightning.projectile,
+            elements: ["lightning"],
+        });
+    });
+
+    it("fused proc → fused skin + ALL THREE elements in parallel", () => {
+        expect(rollArrowVisual(fused, 0, 30)).toEqual({
+            skin: fused.projectile,
+            elements: [...ALL_ELEMENTS],
+        });
     });
 });
 

@@ -1,5 +1,6 @@
 import { BaseAbility, registerAbility } from "../lib/dota_ts_adapter";
 import "../modifiers/modifier_grapple_pull";
+import { spawnHookTravelRope } from "./hookTravelRope";
 
 /**
  * Shadow's Hook — dossier: "a point-target grapple/pull, not a damage nuke."
@@ -11,6 +12,8 @@ import "../modifiers/modifier_grapple_pull";
  */
 @registerAbility()
 export class archer_hook extends BaseAbility {
+    private travelRopeDestroy: (() => void) | undefined = undefined;
+
     OnSpellStart(): void {
         const caster = this.GetCaster();
         const origin = caster.GetAbsOrigin();
@@ -34,10 +37,21 @@ export class archer_hook extends BaseAbility {
             iVisionRadius: 200,
         });
         caster.EmitSound("Hero_Pudge.RotatingHook");
+        this.travelRopeDestroy = spawnHookTravelRope(
+            caster,
+            (origin + dir * 60) as Vector,
+            dir,
+            this.GetSpecialValueFor("speed"),
+            this.GetSpecialValueFor("range"),
+        );
         print("[GRAPPLE] hook cast — projectile launched");
     }
 
     OnProjectileHit(target: CDOTA_BaseNPC | undefined, _location: Vector): boolean {
+        if (this.travelRopeDestroy) {
+            this.travelRopeDestroy();
+            this.travelRopeDestroy = undefined;
+        }
         print(`[GRAPPLE] hook OnProjectileHit target=${target ? target.GetUnitName() : "nil"}`);
         if (!target) return true;
         const caster = this.GetCaster();

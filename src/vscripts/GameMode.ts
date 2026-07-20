@@ -158,6 +158,9 @@ export class GameMode {
         Convars.RegisterConvar("archer_wars_e2e_quality", "0", "e2e: run the publish quality gate (ability+item effect sweep, then a full match) instead of the match loop (0 = off)", ConVarFlags.NONE);
         Convars.RegisterConvar("archer_wars_e2e_demo", "0", "e2e: cinematic quality-gate run — camera follows each cast + dwell between steps for a watchable recording (0 = off)", ConVarFlags.NONE);
         Convars.RegisterConvar("archer_wars_e2e_director", "0", "e2e: roaming director camera follows the hottest fight for a watchable match recording (0 = off)", ConVarFlags.NONE);
+        Convars.RegisterConvar("archer_wars_e2e_follow", "", "e2e: director follows the alive bot whose BASE hero name matches (e.g. npc_dota_hero_drow_ranger for Shadow); empty = roam", ConVarFlags.NONE);
+        Convars.RegisterConvar("archer_wars_e2e_diffmix", "0", "e2e: mixed per-bot difficulty showcase — Shadow/Drow unfair, foes spread 2 easy/3 med/2 hard/2 unfair (0 = uniform)", ConVarFlags.NONE);
+        Convars.RegisterConvar("archer_wars_e2e_star", "0", "e2e: star-POV recording — player 0's hero forced to Drow, bot-piloted at unfair with a hidden combat edge, foes capped at hard (0 = off)", ConVarFlags.NONE);
         Convars.RegisterConvar("archer_wars_e2e_showcase", "0", "e2e: labelled per-class skill showcase — camera on the caster + on-screen class/ability/hotkey caption for every ability (0 = off)", ConVarFlags.NONE);
         Convars.RegisterConvar("archer_wars_e2e_hoveritems", "0", "e2e: grant player 0 a vanilla + custom item for the hover-tooltip sweep (0 = off)", ConVarFlags.NONE);
         Convars.RegisterConvar("archer_wars_validation", "0", "e2e: validation recording mode — all-7 classes + gold stipend + coverage ledger (tools only, 0 = off)", ConVarFlags.NONE);

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BotEngine } from "../botEngine";
-import { E2E_SMOKE_PROFILE } from "../difficulty";
+import { DIFFICULTY_TIERS, E2E_SMOKE_PROFILE, type DifficultyParams } from "../difficulty";
 import type { ShopZone } from "../../systems/shopZone";
 
 /**
@@ -51,5 +51,20 @@ describe("BotEngine.addBot roster registration", () => {
     engine.addBot(5 as PlayerID);
     engine.addBot(5 as PlayerID);
     expect(engine.driverCount).toBe(1);
+  });
+
+  it("prefers a per-bot difficulty map over the profile/convar (spec 2026-07-14)", () => {
+    const logs: string[] = [];
+    vi.stubGlobal("print", (m: string) => logs.push(m));
+    const perBot = new Map<PlayerID, DifficultyParams>([[3 as PlayerID, DIFFICULTY_TIERS.easy]]);
+    // profileOverride is unfair; the mapped bot must still play easy, the
+    // unmapped bot falls back to the profile.
+    const engine = new BotEngine(
+      shopZoneStub, E2E_SMOKE_PROFILE, undefined, undefined, undefined, undefined, perBot,
+    );
+    engine.addBot(3 as PlayerID);
+    engine.addBot(4 as PlayerID);
+    expect(logs.some(l => l.includes("player 3 difficulty easy"))).toBe(true);
+    expect(logs.some(l => l.includes("player 4 difficulty unfair"))).toBe(true);
   });
 });

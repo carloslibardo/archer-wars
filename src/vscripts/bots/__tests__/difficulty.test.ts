@@ -3,8 +3,12 @@ import {
   DIFFICULTY_ORDER,
   DIFFICULTY_TIERS,
   E2E_SMOKE_PROFILE,
+  SHOWCASE_FOE_TIERS,
+  STAR_FOE_TIERS,
   difficultyFromConvar,
   parseDifficultyCommand,
+  showcaseTierForBot,
+  starTierForBot,
 } from "../difficulty";
 
 describe("difficulty tiers", () => {
@@ -72,5 +76,56 @@ describe("difficulty tiers", () => {
 
   it("smoke profile hunts targets through fog deterministically", () => {
     expect(E2E_SMOKE_PROFILE.locateRule).toBe("hunting");
+  });
+});
+
+describe("showcase mixed difficulty (spec 2026-07-14)", () => {
+  it("puts the Shadow bot at unfair regardless of index", () => {
+    expect(showcaseTierForBot(true, 0).name).toBe("unfair");
+    expect(showcaseTierForBot(true, 5).name).toBe("unfair");
+  });
+
+  it("spreads the nine foes 2 easy / 3 medium / 2 hard / 2 unfair by add-order", () => {
+    const foes = Array.from({ length: 9 }, (_, i) => showcaseTierForBot(false, i).name);
+    expect(foes).toEqual([
+      "easy", "easy", "medium", "medium", "medium", "hard", "hard", "unfair", "unfair",
+    ]);
+  });
+
+  it("declares the foe table verbatim", () => {
+    expect(SHOWCASE_FOE_TIERS).toEqual([
+      "easy", "easy", "medium", "medium", "medium", "hard", "hard", "unfair", "unfair",
+    ]);
+  });
+
+  it("wraps the foe distribution past nine", () => {
+    expect(showcaseTierForBot(false, 9).name).toBe("easy");
+    expect(showcaseTierForBot(false, 11).name).toBe("medium");
+  });
+});
+
+describe("star-POV difficulty (spec 2026-07-14 v2)", () => {
+  it("puts the star at unfair regardless of index", () => {
+    expect(starTierForBot(true, 0).name).toBe("unfair");
+    expect(starTierForBot(true, 7).name).toBe("unfair");
+  });
+
+  it("caps the nine foes — 4 easy / 4 medium / 1 hard, no unfair rivals", () => {
+    const foes = Array.from({ length: 9 }, (_, i) => starTierForBot(false, i).name);
+    expect(foes).toEqual([
+      "easy", "easy", "easy", "easy", "medium", "medium", "medium", "medium", "hard",
+    ]);
+    expect(foes).not.toContain("unfair");
+  });
+
+  it("declares the foe table verbatim", () => {
+    expect(STAR_FOE_TIERS).toEqual([
+      "easy", "easy", "easy", "easy", "medium", "medium", "medium", "medium", "hard",
+    ]);
+  });
+
+  it("wraps the foe distribution past nine", () => {
+    expect(starTierForBot(false, 9).name).toBe("easy");
+    expect(starTierForBot(false, 13).name).toBe("medium");
   });
 });

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # archer-wars-dev Windows GPU VM control.
-# Usage: scripts/vm.sh {create|start|stop|ip|ssh|play|qgate|match|skills|showcase|buildmap}
+# Usage: scripts/vm.sh {create|start|stop|ip|ssh|play|qgate|match|realmatch|showmatch|skills|showcase|buildmap}
 #   play = sync+build then leave the VM up with an interactive launcher for hand-testing.
 set -euo pipefail
 P=<gcp-project-id>; Z=us-central1-a; VM=archer-wars-dev
@@ -182,8 +182,11 @@ case "${1:-}" in
     # script instead. Overwrites whatever `vm.sh qgate` last staged there;
     # alternating between qgate/match runs is fine since each run restages
     # its own script first.
-    echo "staging vm-match.ps1 to C:\\aw\\vm-qgate.ps1 (reusing aw_qgate task)..."
-    ssh "${SSH_OPTS[@]}" builder@localhost "Copy-Item $RVM\\scripts\\vm-match.ps1 C:\\aw\\vm-qgate.ps1 -Force"
+    # MATCH_SCRIPT lets `showmatch` reuse this whole pipeline with a different
+    # staged recorder (vm-showcase-match.ps1) — default is the plain real match.
+    MATCH_SCRIPT="${MATCH_SCRIPT:-vm-match.ps1}"
+    echo "staging $MATCH_SCRIPT to C:\\aw\\vm-qgate.ps1 (reusing aw_qgate task)..."
+    ssh "${SSH_OPTS[@]}" builder@localhost "Copy-Item $RVM\\scripts\\$MATCH_SCRIPT C:\\aw\\vm-qgate.ps1 -Force"
 
     # Validation flag (1 = coverage recording w/ stipend; 0 = real no-stipend
     # match proving organic buys). vm-match.ps1 reads C:\aw\match-validation.txt.
@@ -205,7 +208,9 @@ case "${1:-}" in
     done
 
     TS="$(date -u +%Y%m%dT%H%M%SZ)"
-    if [ "$VALIDATION" = "0" ]; then OUTDIR="artifacts/realmatch/$TS"; else OUTDIR="artifacts/match/$TS"; fi
+    if [ -n "$MATCH_OUTBASE" ]; then OUTDIR="$MATCH_OUTBASE/$TS";
+    elif [ "$VALIDATION" = "0" ]; then OUTDIR="artifacts/realmatch/$TS";
+    else OUTDIR="artifacts/match/$TS"; fi
     mkdir -p "$OUTDIR"
     scp -P 2222 -i "$KEY" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
       builder@localhost:C:/aw-match-result.txt "$OUTDIR/" 2>/dev/null || true
@@ -230,6 +235,13 @@ case "${1:-}" in
     # prove bots buy organically on the 150g/kill economy (shop-commit fix, not
     # gated). Re-execs match) with VALIDATION=0 → artifacts/realmatch/<ts>/.
     VALIDATION=0 exec "$0" match
+    ;;
+  showmatch)
+    # Shadow-POV showcase match (spec 2026-07-14): same pipeline as `match` but
+    # stages vm-showcase-match.ps1 (follow the Drow archer + mixed per-bot
+    # difficulty) and lands artifacts in artifacts/showmatch/<ts>/. validation
+    # stays on (Drow guaranteed + stipend surfaces items). Re-execs match).
+    MATCH_SCRIPT=vm-showcase-match.ps1 MATCH_OUTBASE=artifacts/showmatch VALIDATION=1 exec "$0" match
     ;;
   skills)
     # SkillsExercise recording (companion to `match`): drives one bot per class
