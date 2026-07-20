@@ -40,7 +40,11 @@
     <Panel hittest="false" class="MainHud">
         <!-- Always-visible leaderboard: all players by kills, descending. -->
         <Panel id="KillboardPanel" class="Killboard" hittest="false">
-            <Label id="KillboardTitle" class="Killboard__Title" text="KILLS TO WIN: 20" />
+            <!-- Title/kill-count text is written at runtime from the effective
+                 win threshold (archer_wars_rules net table -> killboard.ts /
+                 localHud.ts). No literal kill target in XML: the e2e convar
+                 archer_wars_e2e_kills can lower it, and a baked "20" lied. -->
+            <Label id="KillboardTitle" class="Killboard__Title" text="KILLS TO WIN" />
             <Panel id="KillboardRows" class="Killboard__Rows" hittest="false" />
         </Panel>
 
@@ -53,7 +57,7 @@
                 <DOTAHeroImage id="LocalHudHeroImage" class="LocalHud__HeroImage" heroimagestyle="icon" hittest="false" />
                 <Panel class="LocalHud__Info" hittest="false">
                     <Label id="LocalHudArcherName" class="LocalHud__ArcherName" text="Archer" hittest="false" />
-                    <Label id="LocalHudKills" class="LocalHud__Kills" text="0 / 20 kills" hittest="false" />
+                    <Label id="LocalHudKills" class="LocalHud__Kills" text="kills" hittest="false" />
                 </Panel>
             </Panel>
             <Panel class="LocalHud__Row" hittest="false">

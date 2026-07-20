@@ -1,9 +1,8 @@
 import { BaseAbility, registerAbility } from "../lib/dota_ts_adapter";
 import { resolveArrowHit } from "../lib/arrowHitPipeline";
-import { arrowSpeedBuff } from "../lib/arrowSpeedBuff";
-import { trackArrowLaunch } from "../bots/threatRegistrySingleton";
+import { arrowElementCharge } from "../lib/arrowElementCharge";
+import { arrowAimDirection, consumeArrowLaunchSpeed, fireArrow, resolveHitRadius } from "../lib/arrowLaunch";
 import { explosiveChargeRegistry } from "../lib/explosiveChargeRegistrySingleton";
-import { terrainLaunchAdjust } from "../lib/arenaManifest";
 import { rollArrowVisualFor } from "../lib/elementalVisuals";
 
 /**
@@ -12,43 +11,51 @@ import { rollArrowVisualFor } from "../lib/elementalVisuals";
  * every other basic arrow) and additionally plants a charge at the impact
  * point, to be detonated later by `archer_detonate`.
  */
+const DEFAULT_HIT_RADIUS = 65;
+
 @registerAbility()
 export class archer_explosive_arrow extends BaseAbility {
     OnSpellStart(): void {
         const caster = this.GetCaster();
         const origin = caster.GetAbsOrigin();
-        const target = this.GetCursorPosition();
-        const diff = (target - origin) as Vector;
-        diff.z = 0;
-        const dir = diff.Normalized();
+        const dir = arrowAimDirection(caster, this);
         // Raiju's Longbow's lightning proc may have sped up this arrow (consumed once per shot).
-        const baseSpeed = this.GetSpecialValueFor("speed") * arrowSpeedBuff.consume(caster.entindex());
-        const range = this.GetSpecialValueFor("range");
-        const adj = terrainLaunchAdjust({
-            origin: [origin.x, origin.y],
-            dir: [dir.x, dir.y],
-            range,
-            speed: baseSpeed,
-        });
-
+        const speed = consumeArrowLaunchSpeed(caster, this);
         // R11: one cast-time roll skins on proc + stashes the hit element(s).
-        const arrowSkin = rollArrowVisualFor(caster, this);
-        ProjectileManager.CreateLinearProjectile({
-            Ability: this,
-            Source: caster,
-            EffectName: arrowSkin ?? "particles/units/heroes/hero_mirana/mirana_spell_arrow.vpcf",
-            vSpawnOrigin: (origin + dir * 60) as Vector,
-            fDistance: adj.distance,
-            fStartRadius: 65,
-            fEndRadius: 65,
-            vVelocity: (dir * adj.speed) as Vector,
-            iUnitTargetTeam: UnitTargetTeam.ENEMY,
-            iUnitTargetType: UnitTargetType.HERO,
-            bProvidesVision: true,
-            iVisionRadius: 200,
+        const roll = rollArrowVisualFor(caster, this);
+        const projectile = fireArrow(caster, this, {
+            abilityName: "archer_explosive_arrow",
+            origin,
+            dir,
+            speed,
+            range: this.GetSpecialValueFor("range"),
+            radius: resolveHitRadius(this.GetSpecialValueFor("hit_radius"), DEFAULT_HIT_RADIUS),
+            effectName: roll.skin ?? "particles/units/heroes/hero_mirana/mirana_spell_arrow.vpcf",
+            visionRadius: 200,
         });
-        trackArrowLaunch({ ability: this, caster, abilityName: "archer_explosive_arrow", origin, dir, radius: 65, speed: adj.speed, distance: adj.distance });
+        arrowElementCharge.setForProjectile(projectile, roll.elements);
         caster.EmitSound("Hero_Clinkz.StrafeCast");
+    }
+
+    /** See archer_arrow.ts — handle variant keys the elemental charge per projectile. */
+    OnProjectileHitHandle(target: CDOTA_BaseNPC | undefined, location: Vector, handle: ProjectileID): boolean {
+        const caster = this.GetCaster();
+        explosiveChargeRegistry.plant(caster.entindex(), { x: location.x, y: location.y, z: location.z });
+
+        if (!target) {
+            arrowElementCharge.clearProjectile(handle);
+            return true;
+        }
+        resolveArrowHit({
+            ability: this,
+            caster,
+            target,
+            baseDamage: this.GetSpecialValueFor("damage"),
+            projectileId: handle,
+        });
+        // Cleared only after the hit resolved — the charge is read inside.
+        arrowElementCharge.clearProjectile(handle);
+        return true;
     }
 
     OnProjectileHit(target: CDOTA_BaseNPC | undefined, location: Vector): boolean {

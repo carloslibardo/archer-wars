@@ -1,8 +1,7 @@
 import { BaseAbility, registerAbility } from "../lib/dota_ts_adapter";
 import { resolveArrowHit } from "../lib/arrowHitPipeline";
-import { arrowSpeedBuff } from "../lib/arrowSpeedBuff";
-import { trackArrowLaunch } from "../bots/threatRegistrySingleton";
-import { terrainLaunchAdjust } from "../lib/arenaManifest";
+import { arrowElementCharge } from "../lib/arrowElementCharge";
+import { arrowAimDirection, consumeArrowLaunchSpeed, fireArrow, resolveHitRadius } from "../lib/arrowLaunch";
 import { rollArrowVisualFor } from "../lib/elementalVisuals";
 
 /**
@@ -14,6 +13,7 @@ import { rollArrowVisualFor } from "../lib/elementalVisuals";
  * separately recovered — flagged DESIGN-FRESH for exact balance.
  */
 const SPREAD_ANGLES_DEGREES = [-15, 0, 15];
+const DEFAULT_HIT_RADIUS = 65;
 
 /** Rotates a flat (z=0) direction vector around the vertical axis by `degrees`. */
 function rotateFlatDirection(dir: Vector, degrees: number): Vector {
@@ -28,43 +28,51 @@ export class archer_spread_shot extends BaseAbility {
     OnSpellStart(): void {
         const caster = this.GetCaster();
         const origin = caster.GetAbsOrigin();
-        const target = this.GetCursorPosition();
-        const baseDiff = (target - origin) as Vector;
-        baseDiff.z = 0;
-        const baseDir = baseDiff.Normalized();
+        const baseDir = arrowAimDirection(caster, this);
         // Raiju's Longbow's lightning proc may have sped up this cast — consumed
         // once and shared across all 3 cone arrows of this single shot.
-        const baseSpeed = this.GetSpecialValueFor("speed") * arrowSpeedBuff.consume(caster.entindex());
+        const speed = consumeArrowLaunchSpeed(caster, this);
         const range = this.GetSpecialValueFor("range");
+        const radius = resolveHitRadius(this.GetSpecialValueFor("hit_radius"), DEFAULT_HIT_RADIUS);
         // R11: one shared roll for the whole cone — all 3 arrows get the same
         // skin + the same stashed element(s), decided once here.
-        const arrowSkin = rollArrowVisualFor(caster, this);
+        const roll = rollArrowVisualFor(caster, this);
 
+        // fireArrow terrain-adjusts per call, i.e. per cone arrow: each heading
+        // meets different ruins/cliffs, so each must clamp on its own line.
         for (const angleDeg of SPREAD_ANGLES_DEGREES) {
             const dir = rotateFlatDirection(baseDir, angleDeg);
-            const adj = terrainLaunchAdjust({
-                origin: [origin.x, origin.y],
-                dir: [dir.x, dir.y],
+            const projectile = fireArrow(caster, this, {
+                abilityName: "archer_spread_shot",
+                origin,
+                dir,
+                speed,
                 range,
-                speed: baseSpeed,
+                radius,
+                effectName: roll.skin ?? "particles/units/heroes/hero_windrunner/windrunner_spell_powershot.vpcf",
+                visionRadius: 200,
             });
-            ProjectileManager.CreateLinearProjectile({
-                Ability: this,
-                Source: caster,
-                EffectName: arrowSkin ?? "particles/units/heroes/hero_windrunner/windrunner_spell_powershot.vpcf",
-                vSpawnOrigin: (origin + dir * 60) as Vector,
-                fDistance: adj.distance,
-                fStartRadius: 65,
-                fEndRadius: 65,
-                vVelocity: (dir * adj.speed) as Vector,
-                iUnitTargetTeam: UnitTargetTeam.ENEMY,
-                iUnitTargetType: UnitTargetType.HERO,
-                bProvidesVision: true,
-                iVisionRadius: 200,
-            });
-            trackArrowLaunch({ ability: this, caster, abilityName: "archer_spread_shot", origin, dir, radius: 65, speed: adj.speed, distance: adj.distance });
+            arrowElementCharge.setForProjectile(projectile, roll.elements);
         }
         caster.EmitSound("Hero_WindRunner.Powershot");
+    }
+
+    /** See archer_arrow.ts — handle variant keys the elemental charge per projectile. */
+    OnProjectileHitHandle(target: CDOTA_BaseNPC | undefined, _location: Vector, handle: ProjectileID): boolean {
+        if (!target) {
+            arrowElementCharge.clearProjectile(handle);
+            return true;
+        }
+        resolveArrowHit({
+            ability: this,
+            caster: this.GetCaster(),
+            target,
+            baseDamage: this.GetSpecialValueFor("damage"),
+            projectileId: handle,
+        });
+        // Cleared only after the hit resolved — the charge is read inside.
+        arrowElementCharge.clearProjectile(handle);
+        return true;
     }
 
     OnProjectileHit(target: CDOTA_BaseNPC | undefined, _location: Vector): boolean {

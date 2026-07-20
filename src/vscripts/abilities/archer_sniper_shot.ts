@@ -1,8 +1,7 @@
 import { BaseAbility, registerAbility } from "../lib/dota_ts_adapter";
 import { resolveArrowHit } from "../lib/arrowHitPipeline";
-import { arrowSpeedBuff } from "../lib/arrowSpeedBuff";
-import { trackArrowLaunch } from "../bots/threatRegistrySingleton";
-import { terrainLaunchAdjust } from "../lib/arenaManifest";
+import { arrowElementCharge } from "../lib/arrowElementCharge";
+import { arrowAimDirection, consumeArrowLaunchSpeed, fireArrow, resolveHitRadius } from "../lib/arrowLaunch";
 import { rollArrowVisualFor } from "../lib/elementalVisuals";
 
 /**
@@ -16,43 +15,48 @@ import { rollArrowVisualFor } from "../lib/elementalVisuals";
  * as a fixed-high-speed, long-range, high-damage single arrow instead. Noted
  * as a possible v2 enhancement in PLAN2-BUILD-TODO.md.
  */
+const DEFAULT_HIT_RADIUS = 60;
+
 @registerAbility()
 export class archer_sniper_shot extends BaseAbility {
     OnSpellStart(): void {
         const caster = this.GetCaster();
         const origin = caster.GetAbsOrigin();
-        const target = this.GetCursorPosition();
-        const diff = (target - origin) as Vector;
-        diff.z = 0;
-        const dir = diff.Normalized();
+        const dir = arrowAimDirection(caster, this);
         // Raiju's Longbow's lightning proc may have sped up this arrow (consumed once per shot).
-        const baseSpeed = this.GetSpecialValueFor("speed") * arrowSpeedBuff.consume(caster.entindex());
-        const range = this.GetSpecialValueFor("range");
-        const adj = terrainLaunchAdjust({
-            origin: [origin.x, origin.y],
-            dir: [dir.x, dir.y],
-            range,
-            speed: baseSpeed,
-        });
-
+        const speed = consumeArrowLaunchSpeed(caster, this);
         // R11: one cast-time roll skins on proc + stashes the hit element(s).
-        const arrowSkin = rollArrowVisualFor(caster, this);
-        ProjectileManager.CreateLinearProjectile({
-            Ability: this,
-            Source: caster,
-            EffectName: arrowSkin ?? "particles/units/heroes/hero_mirana/mirana_spell_arrow.vpcf",
-            vSpawnOrigin: (origin + dir * 60) as Vector,
-            fDistance: adj.distance,
-            fStartRadius: 60,
-            fEndRadius: 60,
-            vVelocity: (dir * adj.speed) as Vector,
-            iUnitTargetTeam: UnitTargetTeam.ENEMY,
-            iUnitTargetType: UnitTargetType.HERO,
-            bProvidesVision: true,
-            iVisionRadius: 300,
+        const roll = rollArrowVisualFor(caster, this);
+        const projectile = fireArrow(caster, this, {
+            abilityName: "archer_sniper_shot",
+            origin,
+            dir,
+            speed,
+            range: this.GetSpecialValueFor("range"),
+            radius: resolveHitRadius(this.GetSpecialValueFor("hit_radius"), DEFAULT_HIT_RADIUS),
+            effectName: roll.skin ?? "particles/units/heroes/hero_mirana/mirana_spell_arrow.vpcf",
+            visionRadius: 300,
         });
-        trackArrowLaunch({ ability: this, caster, abilityName: "archer_sniper_shot", origin, dir, radius: 60, speed: adj.speed, distance: adj.distance });
+        arrowElementCharge.setForProjectile(projectile, roll.elements);
         caster.EmitSound("Hero_Mirana.ArrowCast");
+    }
+
+    /** See archer_arrow.ts — handle variant keys the elemental charge per projectile. */
+    OnProjectileHitHandle(target: CDOTA_BaseNPC | undefined, _location: Vector, handle: ProjectileID): boolean {
+        if (!target) {
+            arrowElementCharge.clearProjectile(handle);
+            return true;
+        }
+        resolveArrowHit({
+            ability: this,
+            caster: this.GetCaster(),
+            target,
+            baseDamage: this.GetSpecialValueFor("damage"),
+            projectileId: handle,
+        });
+        // Cleared only after the hit resolved — the charge is read inside.
+        arrowElementCharge.clearProjectile(handle);
+        return true;
     }
 
     OnProjectileHit(target: CDOTA_BaseNPC | undefined, _location: Vector): boolean {

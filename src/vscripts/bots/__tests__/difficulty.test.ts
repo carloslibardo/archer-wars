@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  BOT_TUNING,
   DIFFICULTY_ORDER,
   DIFFICULTY_TIERS,
   E2E_SMOKE_PROFILE,
@@ -127,5 +128,31 @@ describe("star-POV difficulty (spec 2026-07-14 v2)", () => {
   it("wraps the foe distribution past nine", () => {
     expect(starTierForBot(false, 9).name).toBe("easy");
     expect(starTierForBot(false, 13).name).toBe("medium");
+  });
+});
+
+/**
+ * BOT_TUNING moved here verbatim from `bots/botAgent.ts` (review follow-up:
+ * difficulty.ts claims to hold every bot behavior knob). This locks the values
+ * so the relocation stays a relocation — changing any of them is a BALANCE
+ * change that needs a playtest, and it should fail here first.
+ */
+describe("BOT_TUNING (tier-independent knobs relocated from botAgent)", () => {
+  it("keeps the exact botAgent values", () => {
+    expect(BOT_TUNING).toEqual({
+      dodgeLockSeconds: 0.4,
+      castHoldSeconds: 0.9,
+      huntRange: 2500,
+      noContactRoamSeconds: 10,
+      orbitStepRadians: 0.45,
+      clusterRadius: 350,
+    });
+  });
+
+  it("is shared by every tier — no per-tier override exists yet (deliberate)", () => {
+    for (const tier of DIFFICULTY_ORDER) {
+      expect(Object.keys(DIFFICULTY_TIERS[tier])).not.toContain("castHoldSeconds");
+      expect(Object.keys(DIFFICULTY_TIERS[tier])).not.toContain("huntRange");
+    }
   });
 });

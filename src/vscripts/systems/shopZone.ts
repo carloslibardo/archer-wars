@@ -14,7 +14,7 @@
 // dimensions from the Hammer map (design spec Phase 7) — see
 // PLAN2-BUILD-TODO.md. It's now a constructor default rather than a hard-coded
 // constant so the map/tests can override it once the real brush size is known.
-import { shopPoints } from "../lib/arenaManifest";
+import { FALLBACK_ORIGIN_Z, SHOP_ZONE_ENTITY_NAME, resolveShopOrigins } from "../lib/shopOrigins";
 
 const POLL_INTERVAL_SECONDS = 0.25;
 const DEFAULT_SHOP_ZONE_RADIUS = 300;
@@ -28,11 +28,9 @@ const DEFAULT_SHOP_ZONE_RADIUS = 300;
 const VISION_REFRESH_SECONDS = 30;
 const VISION_VIEWER_DURATION = 35;
 const SHOP_VISION_RADIUS = 500;
-// Nominal z for the manifest-derived fallback origins — the whole interior is
-// flat field (Phase 3 flatten) at z=128, but GetGroundPosition snaps every
-// origin to the real surface before use anyway, so this is only a placeholder
-// that keeps the flat-distance FindUnitsInRadius check happy.
-const FALLBACK_ORIGIN_Z = 128;
+// FALLBACK_ORIGIN_Z and the entity-walk/manifest-fallback resolution itself now
+// live in lib/shopOrigins.ts — shared with bots/perception.ts, which needs the
+// exact same answer (a bot must path to a shop this system actually tracks).
 
 /**
  * The shop zones — design spec: "physical zone(s), always visible and exposed —
@@ -65,7 +63,7 @@ export class ShopZone {
     private lastVisionRefreshAt = -VISION_REFRESH_SECONDS;
 
     constructor(
-        private readonly triggerName: string = "archer_wars_shop_zone",
+        private readonly triggerName: string = SHOP_ZONE_ENTITY_NAME,
         private readonly radius: number = DEFAULT_SHOP_ZONE_RADIUS,
         /** Teams granted permanent shop vision (GameMode passes FFA_TEAMS). */
         private readonly visionTeams: readonly DotaTeam[] = [],
@@ -223,15 +221,13 @@ export class ShopZone {
     }
 
     private resolveShopOrigins(): Vector[] {
-        // Collect EVERY placed shop-zone entity (Hammer can drop more than one):
-        // Entities.FindByName chains from the previous handle to iterate.
-        const origins: Vector[] = [];
-        let handle = Entities.FindByName(undefined, this.triggerName);
-        while (handle) {
-            origins.push(handle.GetAbsOrigin());
-            handle = Entities.FindByName(handle, this.triggerName);
+        // Shared with bots/perception.ts (lib/shopOrigins.ts): every placed
+        // shop-zone entity, else the arena-manifest fallback. z is a placeholder
+        // either way — poll() runs GetGroundPosition on each origin before use.
+        const resolved = resolveShopOrigins(this.triggerName);
+        if (resolved.fromEntities) {
+            return resolved.origins.map(o => Vector(o.x, o.y, FALLBACK_ORIGIN_Z) as Vector);
         }
-        if (origins.length > 0) return origins;
 
         // Hammer entities not placed yet: instead of silently returning nothing
         // every tick (leaving the shop zones permanently empty and un-diagnosable),
@@ -245,7 +241,7 @@ export class ShopZone {
                     `real shop locations.`,
             );
         }
-        return shopPoints().map(p => Vector(p[0], p[1], FALLBACK_ORIGIN_Z) as Vector);
+        return resolved.origins.map(o => Vector(o.x, o.y, FALLBACK_ORIGIN_Z) as Vector);
     }
 
     private syncNetTable(playerId: PlayerID, insideShopZone: boolean): void {

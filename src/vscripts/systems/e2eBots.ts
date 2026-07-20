@@ -49,6 +49,12 @@ import { MAX_PLAYER_SLOTS } from "../lib/playerSlots";
 const SEARCH_RADIUS = 6000;
 /** Distinct classes to drive in the showcase — one bot per class (all 42 cells). */
 const SHOWCASE_CLASS_COUNT = 7;
+/**
+ * How often the engine-teardown watcher checks for match end. Coarse on
+ * purpose: it only needs to release timers/listeners some seconds after the
+ * winner is declared, and the post-game screen is the only thing still running.
+ */
+const ENGINE_TEARDOWN_POLL_SECONDS = 5;
 
 export function e2eEnabled(): boolean {
     return IsInToolsMode() && (Convars.GetInt("archer_wars_e2e") ?? 0) > 0;
@@ -188,6 +194,14 @@ export class E2EBots {
     // drive. Empty in e2e mode, where botsToDrive falls back to scanning for
     // the console-seated fake clients.
     private fillBotIds: PlayerID[] = [];
+    /**
+     * The bot driver started by driveWithEngine(), kept so the terminal path
+     * can release it. BotEngine self-halts once GameRules reaches POST_GAME,
+     * but only on the next fire of a timer it still owns — stopping it here
+     * drops the entity_hurt subscription and clears the roster deterministically
+     * at match end instead of leaning on that guard.
+     */
+    private engine: BotEngine | undefined;
 
     constructor(
         private readonly classSelect: ClassSelect,
@@ -476,6 +490,8 @@ export class E2EBots {
             engine.addBot(playerId);
         }
         engine.start();
+        this.engine = engine;
+        this.watchForMatchEnd();
         // Own guard (tools mode + archer_wars_e2e_director) makes this a
         // no-op for every run that doesn't opt in, so constructing it
         // unconditionally on both drive paths (e2e engine-drive and real
@@ -498,6 +514,27 @@ export class E2EBots {
                 return 10;
             });
         }
+    }
+
+    /**
+     * Terminal path for the engine-driven roster: once the match is over
+     * (POST_GAME) there is nothing left to drive, so stop the engine and let
+     * this watcher die with it. Cheap — one timer at ENGINE_TEARDOWN_POLL_SECONDS,
+     * and it stops rescheduling as soon as it fires the teardown.
+     */
+    private watchForMatchEnd(): void {
+        Timers.CreateTimer(ENGINE_TEARDOWN_POLL_SECONDS, () => {
+            if (GameRules.State_Get() < GameState.POST_GAME) return ENGINE_TEARDOWN_POLL_SECONDS;
+            this.stopEngine();
+            return undefined;
+        });
+    }
+
+    /** Releases the bot driver (timers + entity_hurt listener). Idempotent. */
+    public stopEngine(): void {
+        if (this.engine === undefined) return;
+        this.engine.stop();
+        this.engine = undefined;
     }
 
     /**

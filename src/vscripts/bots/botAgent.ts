@@ -2,7 +2,7 @@ import { heroForPlayer } from "../lib/heroResolve";
 import { canPurchase } from "../lib/shopEligibility";
 import { ShopZone } from "../systems/shopZone";
 import { applyAimError, interceptPoint } from "./aim";
-import { DifficultyParams } from "./difficulty";
+import { BOT_TUNING, DifficultyParams } from "./difficulty";
 import { DodgeAssessment, assessThreat, mostUrgent } from "./dodge";
 import { CanPath, ProgressTracker, pursuitDestination, rollHuntWaypoint, updateProgress } from "./huntNav";
 import { botDiagVerbose, combatDiag } from "./combatDiag";
@@ -22,23 +22,12 @@ import { Vec2, add, dist, len, normalize, perp, rotate, scale, sub, vec } from "
  */
 type BotState = "hunt" | "engage" | "retreat" | "shop";
 
-const DODGE_LOCK_SECONDS = 0.4;
-/**
- * How long ENGAGE holds all new orders after issuing a cast. Turning to face
- * the target plus the cast point (0.2-0.4s) exceeds the 0.25s think tick, so
- * re-issuing orbit-move + cast every tick cancels the windup forever — the
- * 2026-07-07 EngineDrive smoke: ~39 cast orders/s, zero arrows released,
- * zero kills in 10 min (arrowBlocked=0 proved the cooldown never started).
- * Expiry doubles as the stuck-cast timeout (target fled out of range).
- */
-const CAST_HOLD_SECONDS = 0.9;
+// Tier-independent behavior knobs (dodge lock, cast hold, hunt range, roam
+// timeout, orbit step, cluster radius) live in `bots/difficulty.ts`'s
+// BOT_TUNING — that file is the single place a tuner looks, and it documents
+// why they are not yet per-tier. Only knobs with no tuning story stay here.
 const WAYPOINT_REACHED = 200;
 const WAYPOINT_TIMEOUT_SECONDS = 5;
-const HUNT_RANGE = 2500;
-/** Nothing seen/heard this long → head for the field center (shop + action). */
-const NO_CONTACT_ROAM_SECONDS = 10;
-const ORBIT_STEP_RADIANS = 0.45;
-const CLUSTER_RADIUS = 350;
 const DETONATE_NEAR_TARGET = 300;
 /**
  * How long a target survives a brief excursion out of ENGAGE. Losing the id
@@ -197,7 +186,7 @@ export class BotAgent {
 
         if (this.rng() >= this.params.dodgeChance) return false;
         hero.MoveToPosition(this.groundVector(urgent.escape));
-        this.dodgeLockUntil = snap.now + DODGE_LOCK_SECONDS;
+        this.dodgeLockUntil = snap.now + BOT_TUNING.dodgeLockSeconds;
         return true;
     }
 
@@ -264,7 +253,7 @@ export class BotAgent {
 
         combatDiag.engageTicks++;
         // Let an in-flight cast finish: any move/cast order now would cancel
-        // the windup (see CAST_HOLD_SECONDS). GetCurrentActiveAbility clears
+        // the windup (see BOT_TUNING.castHoldSeconds). GetCurrentActiveAbility clears
         // once the cast completes or aborts, so this never over-holds — but on
         // the FIRST tick after the order the ability is not active YET (the
         // order is still queued), so that tick holds on the timer alone.
@@ -384,8 +373,8 @@ export class BotAgent {
                 selfPos: snap.selfPos,
                 rng: this.rng,
                 canPath: this.canPath,
-                huntRange: HUNT_RANGE,
-                preferCenter: snap.now - this.lastContactAt > NO_CONTACT_ROAM_SECONDS,
+                huntRange: BOT_TUNING.huntRange,
+                preferCenter: snap.now - this.lastContactAt > BOT_TUNING.noContactRoamSeconds,
             });
             this.waypointSetAt = snap.now;
             this.progress = undefined; // fresh destination, fresh watchdog window
@@ -445,7 +434,7 @@ export class BotAgent {
             return;
         }
         const toSelf = normalize(sub(snap.selfPos, enemy.pos));
-        const dest = add(enemy.pos, scale(rotate(toSelf, ORBIT_STEP_RADIANS * this.persona.orbitDir), preferred));
+        const dest = add(enemy.pos, scale(rotate(toSelf, BOT_TUNING.orbitStepRadians * this.persona.orbitDir), preferred));
         // A strafe point past the rim wall would no-op the order and freeze
         // the bot mid-fight — close on the target instead.
         hero.MoveToPosition(this.groundVector(this.canPath(snap.selfPos, dest) ? dest : enemy.pos));
@@ -468,7 +457,7 @@ export class BotAgent {
         }
         const withError = applyAimError(snap.selfPos, aimAt, this.params.aimErrorSigmaDeg, this.rng);
         hero.CastAbilityOnPosition(this.groundVector(withError), arrow, this.playerId);
-        this.castHoldUntil = snap.now + CAST_HOLD_SECONDS;
+        this.castHoldUntil = snap.now + BOT_TUNING.castHoldSeconds;
         this.castOrderPending = true;
         combatDiag.arrowCasts++;
         validationLedger.observeAbility(this.playerId, "archer_arrow", snap.now);
@@ -483,13 +472,13 @@ export class BotAgent {
         } else {
             hero.CastAbilityNoTarget(ability, this.playerId);
         }
-        this.castHoldUntil = snap.now + CAST_HOLD_SECONDS;
+        this.castHoldUntil = snap.now + BOT_TUNING.castHoldSeconds;
         this.castOrderPending = true;
         validationLedger.observeAbility(this.playerId, plan.abilityName, snap.now);
     }
 
     private kitContext(snap: BotSnapshot, enemy: EnemyInfo) {
-        const clusterCount = snap.enemies.filter(e => dist(e.pos, enemy.pos) <= CLUSTER_RADIUS).length;
+        const clusterCount = snap.enemies.filter(e => dist(e.pos, enemy.pos) <= BOT_TUNING.clusterRadius).length;
         // Charges arrive on the snapshot (perception owns every engine read);
         // the decision layer only measures them against the current target.
         const plantedCharges = snap.ownCharges.filter(c => dist(c, enemy.pos) <= DETONATE_NEAR_TARGET).length;

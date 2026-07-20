@@ -26,6 +26,9 @@
 			"damage"					"150 220 290 360"
 			"speed"						"1800"
 			"range"						"1500 1600 1700 1800"
+			// Linear-projectile hit radius (was a TS literal; KV so balance lives in one place).
+			// A missing/typo'd key reads 0, so the TS side falls back to this same number.
+			"hit_radius"				"70"
 		}
 	}
 
@@ -50,6 +53,9 @@
 			"damage"					"150 220 290 350"
 			"speed"						"1600"
 			"range"						"1200"
+			// Linear-projectile hit radius (was a TS literal; KV so balance lives in one place).
+			// A missing/typo'd key reads 0, so the TS side falls back to this same number.
+			"hit_radius"				"65"
 		}
 	}
 
@@ -74,6 +80,9 @@
 			"damage"					"200 300 400 500"
 			"speed"						"2200"
 			"range"						"2400"
+			// Linear-projectile hit radius (was a TS literal; KV so balance lives in one place).
+			// A missing/typo'd key reads 0, so the TS side falls back to this same number.
+			"hit_radius"				"60"
 		}
 	}
 
@@ -98,6 +107,9 @@
 			"damage"					"110 160 210 260"
 			"speed"						"1600"
 			"range"						"1100"
+			// Linear-projectile hit radius (was a TS literal; KV so balance lives in one place).
+			// A missing/typo'd key reads 0, so the TS side falls back to this same number.
+			"hit_radius"				"65"
 		}
 	}
 
@@ -121,6 +133,9 @@
 			"damage"					"240 360 480 600"
 			"speed"						"2600"
 			"range"						"3600"
+			// Linear-projectile hit radius (was a TS literal; KV so balance lives in one place).
+			// A missing/typo'd key reads 0, so the TS side falls back to this same number.
+			"hit_radius"				"60"
 		}
 	}
 
@@ -144,6 +159,9 @@
 		{
 			"speed"						"1400"
 			"range"						"1200"
+			// Linear-projectile hit radius (was a TS literal; KV so balance lives in one place).
+			// A missing/typo'd key reads 0, so the TS side falls back to this same number.
+			"hit_radius"				"50"
 			"pull_duration"				"0.8 0.9 1.0 1.1"
 			"damage"					"80 120 160 200"
 			"stun_duration"				"0.6"
@@ -173,6 +191,9 @@
 			"damage"					"140 210 280 350"
 			"speed"						"1700"
 			"range"						"1400"
+			// Linear-projectile hit radius (was a TS literal; KV so balance lives in one place).
+			// A missing/typo'd key reads 0, so the TS side falls back to this same number.
+			"hit_radius"				"65"
 		}
 	}
 
@@ -298,6 +319,9 @@
 		{
 			"speed"						"1500"
 			"range"						"1200"
+			// Linear-projectile hit radius (was a TS literal; KV so balance lives in one place).
+			// A missing/typo'd key reads 0, so the TS side falls back to this same number.
+			"hit_radius"				"60"
 			"pull_duration"				"1.4"
 			"damage"					"100"
 			"stun_duration"				"0.8"

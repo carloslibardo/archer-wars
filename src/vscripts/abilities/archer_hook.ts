@@ -1,6 +1,9 @@
 import { BaseAbility, registerAbility } from "../lib/dota_ts_adapter";
 import "../modifiers/modifier_grapple_pull";
 import { spawnHookTravelRope } from "./hookTravelRope";
+import { resolveHitRadius } from "../lib/arrowLaunch";
+
+const DEFAULT_HIT_RADIUS = 50;
 
 /**
  * Shadow's Hook — dossier: "a point-target grapple/pull, not a damage nuke."
@@ -21,6 +24,7 @@ export class archer_hook extends BaseAbility {
         const diff = (target - origin) as Vector;
         diff.z = 0;
         const dir = diff.Normalized();
+        const radius = resolveHitRadius(this.GetSpecialValueFor("hit_radius"), DEFAULT_HIT_RADIUS);
 
         ProjectileManager.CreateLinearProjectile({
             Ability: this,
@@ -28,8 +32,8 @@ export class archer_hook extends BaseAbility {
             EffectName: "particles/units/heroes/hero_pudge/pudge_meathook.vpcf",
             vSpawnOrigin: (origin + dir * 60) as Vector,
             fDistance: this.GetSpecialValueFor("range"),
-            fStartRadius: 50,
-            fEndRadius: 50,
+            fStartRadius: radius,
+            fEndRadius: radius,
             vVelocity: (dir * this.GetSpecialValueFor("speed")) as Vector,
             iUnitTargetTeam: UnitTargetTeam.ENEMY,
             iUnitTargetType: UnitTargetType.HERO,

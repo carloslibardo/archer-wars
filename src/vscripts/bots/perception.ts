@@ -1,5 +1,5 @@
-import { shopPoints } from "../lib/arenaManifest";
 import { heroForPlayer } from "../lib/heroResolve";
+import { resolveShopOrigins } from "../lib/shopOrigins";
 import { explosiveChargeRegistry } from "../lib/explosiveChargeRegistrySingleton";
 import { ThreatRecord, ThreatRegistry } from "./arrowTracker";
 import { perceivedThreats } from "./dodge";
@@ -41,7 +41,6 @@ export interface BotSnapshot {
 }
 
 const MAX_PLAYER_SLOTS = 24;
-const SHOP_ENTITY_NAME = "archer_wars_shop_zone";
 /**
  * Per-tick displacement above this implies a teleport/hook/swap, not running:
  * the fastest achievable hero move speed in Dota is 550 u/s, so 700 leaves
@@ -181,21 +180,13 @@ export class Perception {
         ) {
             return cached;
         }
-        const fromEntities = this.entityShopOrigins();
+        // Same entity-walk + manifest-fallback resolution systems/shopZone.ts
+        // uses (lib/shopOrigins.ts) — a bot must path to a shop the zone system
+        // actually tracks. Only the caching around it is Perception's own.
+        const resolved = resolveShopOrigins();
         this.shopOriginsCheckedAt = now;
-        this.shopOriginsFromEntities = fromEntities.length > 0;
-        this.shopOrigins = fromEntities.length > 0 ? fromEntities : shopPoints().map(p => vec(p[0], p[1]));
+        this.shopOriginsFromEntities = resolved.fromEntities;
+        this.shopOrigins = resolved.origins.map(o => vec(o.x, o.y));
         return this.shopOrigins;
-    }
-
-    private entityShopOrigins(): Vec2[] {
-        const origins: Vec2[] = [];
-        let handle = Entities.FindByName(undefined, SHOP_ENTITY_NAME);
-        while (handle) {
-            const o = handle.GetAbsOrigin();
-            origins.push(vec(o.x, o.y));
-            handle = Entities.FindByName(handle, SHOP_ENTITY_NAME);
-        }
-        return origins;
     }
 }

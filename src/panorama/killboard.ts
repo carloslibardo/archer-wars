@@ -2,7 +2,19 @@
 // highlighting the local player and the current leader, with progress
 // toward the 20-kill win condition (design spec §1).
 (function () {
-    const KILLS_TO_WIN = 20;
+    // Fallback only — must match GameMode.ts's KILLS_TO_WIN. The EFFECTIVE
+    // target arrives on the `archer_wars_rules` net table (e2e runs lower it via
+    // `archer_wars_e2e_kills`, and the HUD used to keep saying 20 while the match
+    // ended at 3). Panorama files load as plain scripts and cannot import the
+    // constant, so the value is plumbed through a net table instead.
+    const DEFAULT_KILLS_TO_WIN = 20;
+    let killsToWin = DEFAULT_KILLS_TO_WIN;
+
+    function readKillsToWin(): number {
+        const row = CustomNetTables.GetTableValue("archer_wars_rules", "match");
+        const value = row ? row.killsToWin : undefined;
+        return typeof value === "number" && value > 0 ? value : DEFAULT_KILLS_TO_WIN;
+    }
 
     const rowsContainer = $("#KillboardRows");
     const titleLabel = $("#KillboardTitle") as LabelPanel;
@@ -39,8 +51,8 @@
 
         titleLabel!.text =
             leaderKills > 0
-                ? `Leader: ${Players.GetPlayerName(sorted[0] as PlayerID)} (${leaderKills} / ${KILLS_TO_WIN})`
-                : `First to ${KILLS_TO_WIN} kills wins`;
+                ? `Leader: ${Players.GetPlayerName(sorted[0] as PlayerID)} (${leaderKills} / ${killsToWin})`
+                : `First to ${killsToWin} kills wins`;
 
         for (const playerId of sorted) {
             const kills = killsByPlayer[playerId] ?? 0;
@@ -72,9 +84,15 @@
 
             const killsLabel = $.CreatePanel("Label", row, "KillboardKills" + playerId);
             killsLabel.AddClass("Killboard__RowKills");
-            killsLabel.text = `${kills} / ${KILLS_TO_WIN}`;
+            killsLabel.text = `${kills} / ${killsToWin}`;
         }
     }
+
+    killsToWin = readKillsToWin();
+    CustomNetTables.SubscribeNetTableListener("archer_wars_rules", () => {
+        killsToWin = readKillsToWin();
+        render();
+    });
 
     // Initial paint from whatever the table already holds (covers a panel
     // that attaches after kills have already happened, e.g. on script_reload).

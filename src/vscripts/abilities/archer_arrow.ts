@@ -1,57 +1,67 @@
 import { BaseAbility, registerAbility } from "../lib/dota_ts_adapter";
 import { resolveArrowHit } from "../lib/arrowHitPipeline";
-import { arrowSpeedBuff } from "../lib/arrowSpeedBuff";
-import { trackArrowLaunch } from "../bots/threatRegistrySingleton";
-import { terrainLaunchAdjust } from "../lib/arenaManifest";
+import { arrowElementCharge } from "../lib/arrowElementCharge";
+import { arrowAimDirection, consumeArrowLaunchSpeed, fireArrow, resolveHitRadius } from "../lib/arrowLaunch";
 import { rollArrowVisualFor } from "../lib/elementalVisuals";
+
+const DEFAULT_HIT_RADIUS = 70;
 
 @registerAbility()
 export class archer_arrow extends BaseAbility {
     OnSpellStart(): void {
         const caster = this.GetCaster();
         const origin = caster.GetAbsOrigin();
-        const target = this.GetCursorPosition();
-        const diff = (target - origin) as Vector;
-        diff.z = 0;
-        const dir = diff.Normalized();
+        const dir = arrowAimDirection(caster, this);
         // Raiju's Longbow's lightning proc may have sped up this arrow (consumed once per shot).
-        const baseSpeed = this.GetSpecialValueFor("speed") * arrowSpeedBuff.consume(caster.entindex());
-        const range = this.GetSpecialValueFor("range");
-        const adj = terrainLaunchAdjust({
-            origin: [origin.x, origin.y],
-            dir: [dir.x, dir.y],
-            range,
-            speed: baseSpeed,
-        });
+        const speed = consumeArrowLaunchSpeed(caster, this);
         // R11: one cast-time roll skins this arrow only on a proc and stashes the
         // element(s) its hit will apply (lib/elementalVisuals.ts).
-        const arrowSkin = rollArrowVisualFor(caster, this);
-        ProjectileManager.CreateLinearProjectile({
-            Ability: this,
-            Source: caster,
-            EffectName: arrowSkin ?? "particles/units/heroes/hero_windrunner/windrunner_spell_powershot.vpcf",
-            vSpawnOrigin: (origin + dir * 60) as Vector,
-            fDistance: adj.distance,
-            fStartRadius: 70,
-            fEndRadius: 70,
-            vVelocity: (dir * adj.speed) as Vector,
-            iUnitTargetTeam: UnitTargetTeam.ENEMY,
-            iUnitTargetType: UnitTargetType.HERO,
-            bProvidesVision: true,
-            iVisionRadius: 200,
+        const roll = rollArrowVisualFor(caster, this);
+        const projectile = fireArrow(caster, this, {
+            abilityName: "archer_arrow",
+            origin,
+            dir,
+            speed,
+            range: this.GetSpecialValueFor("range"),
+            radius: resolveHitRadius(this.GetSpecialValueFor("hit_radius"), DEFAULT_HIT_RADIUS),
+            effectName: roll.skin ?? "particles/units/heroes/hero_windrunner/windrunner_spell_powershot.vpcf",
+            visionRadius: 200,
         });
-        trackArrowLaunch({ ability: this, caster, abilityName: "archer_arrow", origin, dir, radius: 70, speed: adj.speed, distance: adj.distance });
+        // Key the roll to THIS projectile so a follow-up cast cannot repaint it.
+        arrowElementCharge.setForProjectile(projectile, roll.elements);
         caster.EmitSound("Hero_WindRunner.Powershot");
     }
 
+    /**
+     * Preferred callback: it is the only projectile-hit hook that identifies the
+     * projectile, which is what keys the elemental charge. The engine calls
+     * exactly one of the two, so `OnProjectileHit` below stays as a safety net.
+     */
+    OnProjectileHitHandle(target: CDOTA_BaseNPC | undefined, _location: Vector, handle: ProjectileID): boolean {
+        if (!target) {
+            arrowElementCharge.clearProjectile(handle); // max distance reached
+            return true;
+        }
+        resolveArrowHit({
+            ability: this,
+            caster: this.GetCaster(),
+            target,
+            baseDamage: this.GetSpecialValueFor("damage"),
+            projectileId: handle,
+        });
+        // Cleared only after the hit resolved — the charge is read inside.
+        arrowElementCharge.clearProjectile(handle);
+        return true; // first hero hit consumes the arrow
+    }
+
     OnProjectileHit(target: CDOTA_BaseNPC | undefined, _location: Vector): boolean {
-        if (!target) return true; // max distance reached
+        if (!target) return true;
         resolveArrowHit({
             ability: this,
             caster: this.GetCaster(),
             target,
             baseDamage: this.GetSpecialValueFor("damage"),
         });
-        return true; // first hero hit consumes the arrow
+        return true;
     }
 }

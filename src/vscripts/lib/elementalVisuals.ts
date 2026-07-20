@@ -168,11 +168,16 @@ function spawnProcFlash(caster: CDOTA_BaseNPC, elements: Element[]): void {
 
 /**
  * R11 cast-time entry point. Rolls once for this cast, stashes the elements the
- * hit pipeline must apply (keyed by the ability's entindex), flashes the caster
- * on a proc, and returns the projectile skin (undefined = ability default).
- * Called from every arrow ability's OnSpellStart for its `EffectName`.
+ * hit pipeline must apply, flashes the caster on a proc, and returns the roll
+ * (`skin` undefined = ability default particle).
+ *
+ * The ability-entindex stash written here is the FALLBACK keying only (see
+ * lib/arrowElementCharge.ts): the caller is expected to re-stash the returned
+ * `elements` under each projectile id `CreateLinearProjectile` hands back, so
+ * overlapping casts cannot repaint an arrow that is already in flight.
+ * Called from every arrow ability's OnSpellStart.
  */
-export function rollArrowVisualFor(caster: CDOTA_BaseNPC, ability: CDOTA_Ability_Lua): string | undefined {
+export function rollArrowVisualFor(caster: CDOTA_BaseNPC, ability: CDOTA_Ability_Lua): ArrowVisualRoll {
     const carried: string[] = [];
     for (const visual of BOW_VISUALS) {
         if (caster.FindItemInInventory(visual.itemName)) carried.push(visual.itemName);
@@ -180,7 +185,7 @@ export function rollArrowVisualFor(caster: CDOTA_BaseNPC, ability: CDOTA_Ability
     const visual = winningBowVisual(carried);
     if (!visual) {
         arrowElementCharge.clear(ability.entindex());
-        return undefined;
+        return { elements: [] };
     }
     const item = caster.FindItemInInventory(visual.itemName);
     const procChance = item ? item.GetSpecialValueFor("proc_chance") : 0;
@@ -189,5 +194,5 @@ export function rollArrowVisualFor(caster: CDOTA_BaseNPC, ability: CDOTA_Ability
     const result = rollArrowVisual(visual, procRoll, procChance);
     arrowElementCharge.set(ability.entindex(), result.elements);
     if (result.elements.length > 0) spawnProcFlash(caster, result.elements);
-    return result.skin;
+    return result;
 }

@@ -281,6 +281,15 @@ export class QualityGate {
     private demo = false;
     /** Extra seconds added to every step delay when `demo` — 0 otherwise. */
     private dwell = 0;
+    /**
+     * The match-phase bot driver, kept so finish() can stop it. BotEngine
+     * self-halts at POST_GAME and a second construction retires the first, but
+     * the gate finishes BEFORE POST_GAME in the normal path (MATCH_KILL_PROOF)
+     * — without this the think timers and the entity_hurt listener would keep
+     * running past `[QGATE] done`, relying on those guards rather than on the
+     * gate's own teardown.
+     */
+    private matchEngine: BotEngine | undefined;
 
     constructor(
         private readonly roster: PlayerID[],
@@ -725,6 +734,7 @@ export class QualityGate {
         const engine = new BotEngine(this.shopZone, E2E_SMOKE_PROFILE);
         for (const playerId of this.roster) engine.addBot(playerId);
         engine.start();
+        this.matchEngine = engine;
 
         // Poll for accumulated kills — finish as soon as the match has clearly
         // produced combat (MATCH_KILL_PROOF kills), which happens well before
@@ -904,6 +914,13 @@ export class QualityGate {
     private finish(): undefined {
         if (this.finished) return undefined;
         this.finished = true;
+        // Release the match driver deterministically: think timers end on their
+        // next fire and the entity_hurt subscription is dropped now, instead of
+        // lingering until POST_GAME (or a later engine) happens to retire it.
+        if (this.matchEngine !== undefined) {
+            this.matchEngine.stop();
+            this.matchEngine = undefined;
+        }
         print(`[QGATE] SUMMARY pass=${this.passCount} fail=${this.failCount}`);
         print("[QGATE] done");
         return undefined;

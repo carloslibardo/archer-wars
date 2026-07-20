@@ -1,7 +1,16 @@
 // Always-visible local-player strip: kills / kills-to-win, current archer,
 // and a Locate cooldown readout (design spec §1's "innate radar").
 (function () {
-    const KILLS_TO_WIN = 20;
+    // Fallback only — the effective target comes from the `archer_wars_rules`
+    // net table (see killboard.ts for why it is plumbed rather than imported).
+    const DEFAULT_KILLS_TO_WIN = 20;
+    let killsToWin = DEFAULT_KILLS_TO_WIN;
+
+    function readKillsToWin(): number {
+        const row = CustomNetTables.GetTableValue("archer_wars_rules", "match");
+        const value = row ? row.killsToWin : undefined;
+        return typeof value === "number" && value > 0 ? value : DEFAULT_KILLS_TO_WIN;
+    }
     const POLL_SECONDS = 0.2;
     const LOCATE_ABILITY_NAME = "archer_locate"; // src/vscripts/abilities/archer_locate.ts
 
@@ -56,8 +65,14 @@
             locateTimeLabel.text = "—";
         }
 
-        killsLabel.text = `${kills} / ${KILLS_TO_WIN} kills`;
+        killsLabel.text = `${kills} / ${killsToWin} kills`;
     }
+
+    killsToWin = readKillsToWin();
+    CustomNetTables.SubscribeNetTableListener("archer_wars_rules", () => {
+        killsToWin = readKillsToWin();
+        tick();
+    });
 
     const initial = CustomNetTables.GetTableValue("archer_wars_score", localPlayerKey);
     if (initial) kills = initial.kills;

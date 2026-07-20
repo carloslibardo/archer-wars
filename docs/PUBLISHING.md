@@ -111,3 +111,38 @@ only after `scripts/publish.ps1` has succeeded manually at least once.
 | First Workshop publish | ⚠️ scriptable | `steamcmd +workshop_build_item` with `publishedfileid 0` |
 | Legal agreement + visibility flip | ❌ manual | steamcommunity.com, owning account |
 | Subsequent updates | ⚠️ self-hosted only | `publish.ps1` / `release.yml` |
+
+## Rotating the stats key
+
+`src/vscripts/lib/statsConfig.ts` holds `STATS_BASE_URL` + `STATS_SHARED_SECRET`
+in plaintext. That is deliberate: Valve hosts custom-game servers, there is no
+server-side env to read, and the value ships inside the addon either way — any
+downloader can read it out of the compiled Lua. It deters drive-by spam; it is
+**not** a trust boundary (the backend's ranked gate + idempotency are).
+
+The consequence, which is the part worth writing down: **rotating the key
+requires an addon republish.** There is no server-side-only rotation. Plan it
+with a release, not as a same-hour incident response.
+
+Procedure:
+
+1. Mint the new secret on the backend (`backend/`) and configure it there
+   *alongside* the current one, so both are accepted for the overlap window.
+2. Edit `STATS_SHARED_SECRET` (and `STATS_BASE_URL`, if the deployment moved)
+   in `src/vscripts/lib/statsConfig.ts`. Never commit the value anywhere else —
+   no scripts, no CI variables, no docs.
+3. `bun run build` — the secret is compiled into
+   `game/scripts/vscripts/lib/statsConfig.lua` (a gitignored build output).
+4. Republish the addon: `scripts/publish.ps1` on the Windows machine (see
+   "Updates after first publish" above). Nothing reaches players until this
+   lands and their client picks up the new Workshop revision.
+5. Wait out the overlap window — long enough for subscribed clients to update
+   (Steam updates Workshop items on next launch, so hours, not minutes).
+6. Invalidate the OLD secret server-side. Only now do stale clients stop being
+   accepted; until step 6 they keep writing with the old key.
+
+If the key must be killed immediately (abuse in progress), skip the overlap and
+invalidate first — accept that every un-updated client silently loses
+progression writes until step 4 propagates. The game itself still plays: all
+progression HTTP is fail-open, and an empty `STATS_BASE_URL` disables it
+entirely.

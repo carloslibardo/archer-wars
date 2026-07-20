@@ -264,6 +264,12 @@ export class GameMode {
         ListenToGameEvent("entity_killed", event => this.onEntityKilled(event), undefined);
         ListenToGameEvent("player_chat", event => this.onPlayerChat(event), undefined);
         this.publishShopCatalog();
+        // The EFFECTIVE win threshold, so the HUD stops hardcoding "20" — which
+        // lied on every e2e run, where `archer_wars_e2e_kills` lowers it.
+        // Panorama files load as plain scripts and cannot import the constant.
+        CustomNetTables.SetTableValue("archer_wars_rules", "match", {
+            killsToWin: e2eKillTarget(KILLS_TO_WIN),
+        });
     }
 
     // Dev/playtest convenience: typing "-gold" (optionally "-gold 50000") in

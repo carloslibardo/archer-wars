@@ -1,6 +1,8 @@
 /**
  * Single source of truth for bot difficulty (design spec §Difficulty model).
- * One parameter table per tier — every bot behavior knob reads from here.
+ * One parameter table per tier — every bot behavior knob reads from here:
+ * tier-varying knobs live in `DIFFICULTY_TIERS`, tier-independent ones in
+ * `BOT_TUNING` below it.
  * Selected via convar `archer_wars_bot_difficulty` (0-3, registered in
  * GameMode.Activate) or the host's `-difficulty <tier>` chat command
  * (systems/difficultyChat.ts).
@@ -110,6 +112,42 @@ export const E2E_SMOKE_PROFILE: DifficultyParams = {
     dynamicRetreat: false,
     useItemActives: false,
 };
+
+/**
+ * Shared bot behavior knobs — the tier-INDEPENDENT half of the difficulty
+ * model. Every bot plays with these regardless of `DifficultyParams`; they used
+ * to be file-local constants in `bots/botAgent.ts`, which made this file's
+ * "every bot behavior knob reads from here" claim false and left a tuner with
+ * two places to look. Values are unchanged from botAgent — this block is a
+ * relocation, not a retune.
+ *
+ * DELIBERATE FUTURE WORK: making any of these scale per difficulty tier (e.g.
+ * a slower `castHoldSeconds` on easy, a wider `huntRange` on unfair) is a
+ * BALANCE change and needs a playtest, so it is not done here. When it is, the
+ * knob moves into `DifficultyParams` and each tier gets its own value; until
+ * then all four tiers share these.
+ */
+export const BOT_TUNING = {
+    /** Reflex layer: how long a dodge step suppresses new macro orders. */
+    dodgeLockSeconds: 0.4,
+    /**
+     * How long ENGAGE holds all new orders after issuing a cast. Turning to face
+     * the target plus the cast point (0.2-0.4s) exceeds the 0.25s think tick, so
+     * re-issuing orbit-move + cast every tick cancels the windup forever — the
+     * 2026-07-07 EngineDrive smoke: ~39 cast orders/s, zero arrows released,
+     * zero kills in 10 min (arrowBlocked=0 proved the cooldown never started).
+     * Expiry doubles as the stuck-cast timeout (target fled out of range).
+     */
+    castHoldSeconds: 0.9,
+    /** Radius a HUNT waypoint may be rolled within. */
+    huntRange: 2500,
+    /** Nothing seen/heard this long → head for the field center (shop + action). */
+    noContactRoamSeconds: 10,
+    /** Per-tick strafe angle while orbiting an engaged target. */
+    orbitStepRadians: 0.45,
+    /** Enemies within this of the target count as a cluster (AoE preference). */
+    clusterRadius: 350,
+} as const;
 
 export function difficultyFromConvar(value: number): DifficultyParams {
     const index = Math.max(0, Math.min(DIFFICULTY_ORDER.length - 1, Math.floor(value)));

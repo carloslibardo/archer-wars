@@ -110,6 +110,13 @@ export interface ArrowHitParams {
     baseDamage: number;
     /** Set true for the "extra" arrow fired by Dual Arrows, to avoid infinite recursion. */
     isFollowUpArrow?: boolean;
+    /**
+     * Id of the projectile that landed this hit (from `OnProjectileHitHandle`).
+     * Selects THIS arrow's cast-time elemental roll instead of the ability-wide
+     * one, so an overlapping later cast cannot repaint an in-flight arrow.
+     * Omitted only on the handle-less fallback callback.
+     */
+    projectileId?: number;
 }
 
 export function resolveArrowHit(params: ArrowHitParams): void {
@@ -180,7 +187,9 @@ export function resolveArrowHit(params: ArrowHitParams): void {
     // every component value), else off the matching single bow. The lightning
     // element additionally grants the caster's next-arrow speed buff — handled
     // inside applyElementalEffect via lib/arrowSpeedBuff.ts.
-    const chargedElements = arrowElementCharge.get(ability.entindex());
+    // Resolved per PROJECTILE when the hit site could identify it (see
+    // lib/arrowElementCharge.ts), else by ability entindex as before.
+    const chargedElements = arrowElementCharge.resolve(ability.entindex(), params.projectileId);
     if (chargedElements.length > 0) {
         const sourceItem =
             caster.FindItemInInventory(ELEMENTAL_BOW_ITEM) ??
@@ -227,6 +236,9 @@ export function resolveArrowHit(params: ArrowHitParams): void {
                 target,
                 baseDamage: baseDamage * (dualArrows.GetSpecialValueFor("followup_damage_pct") / 100),
                 isFollowUpArrow: true,
+                // Same arrow, same charge — keeps the follow-up's elemental
+                // behavior identical to the pre-per-projectile-keying version.
+                projectileId: params.projectileId,
             });
         }
     }

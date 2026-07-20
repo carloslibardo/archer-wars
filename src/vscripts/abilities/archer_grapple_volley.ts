@@ -1,6 +1,7 @@
 import { BaseAbility, registerAbility } from "../lib/dota_ts_adapter";
 import "../modifiers/modifier_grapple_pull";
 import { spawnHookTravelRope } from "./hookTravelRope";
+import { resolveHitRadius } from "../lib/arrowLaunch";
 
 /**
  * Shadow's ultimate, "Grapple Volley" — DESIGN-FRESH. The dossier explicitly
@@ -12,6 +13,7 @@ import { spawnHookTravelRope } from "./hookTravelRope";
  * single-target `archer_hook`).
  */
 const VOLLEY_ANGLES_DEGREES = [-20, 0, 20];
+const DEFAULT_HIT_RADIUS = 60;
 
 function rotateFlatDirection(dir: Vector, degrees: number): Vector {
     const radians = (degrees * Math.PI) / 180;
@@ -40,6 +42,7 @@ export class archer_grapple_volley extends BaseAbility {
         const baseDir = baseDiff.Normalized();
         const speed = this.GetSpecialValueFor("speed");
         const range = this.GetSpecialValueFor("range");
+        const radius = resolveHitRadius(this.GetSpecialValueFor("hit_radius"), DEFAULT_HIT_RADIUS);
 
         // Drop any ropes still tracked from a previous cast before re-arming.
         for (const rope of this.travelRopes) rope.destroy();
@@ -54,8 +57,8 @@ export class archer_grapple_volley extends BaseAbility {
                 EffectName: "particles/units/heroes/hero_pudge/pudge_meathook.vpcf",
                 vSpawnOrigin: (origin + dir * 60) as Vector,
                 fDistance: range,
-                fStartRadius: 60,
-                fEndRadius: 60,
+                fStartRadius: radius,
+                fEndRadius: radius,
                 vVelocity: (dir * speed) as Vector,
                 iUnitTargetTeam: UnitTargetTeam.ENEMY,
                 iUnitTargetType: UnitTargetType.HERO,

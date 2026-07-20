@@ -78,6 +78,16 @@ interface CustomNetTableDeclarations {
      * shows the class/ability/hotkey label). `t` is server game time so the
      * client only acts on a fresh cast. Absent in normal play (mode inert).
      */
+    /**
+     * Singleton (key "match") match rules the HUD must not hardcode. `killsToWin`
+     * is the EFFECTIVE win threshold — `GameMode.ts`'s KILLS_TO_WIN unless the
+     * e2e convar `archer_wars_e2e_kills` lowers it — published once at Activate
+     * so `panorama/killboard.ts` / `panorama/localHud.ts` stop shipping their own
+     * copy of "20" (which lied during e2e runs). Panorama files are loaded as
+     * plain scripts and cannot import the constant, so this table is the plumbing.
+     */
+    archer_wars_rules: Record<string, { killsToWin: number }>;
+
     archer_wars_showcase: Record<
         string,
         { x: number; y: number; className: string; abilityName: string; hotkey: string; t: number }
