@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { ARENA, distFromCenter, angleOf, zoneAt, heightAt } from "../arenaManifest";
+import { ARENA, distFromCenter, angleOf, zoneAt, heightAt, roundForExport } from "../arenaManifest";
 import { arrowCliffImpact, terrainLaunchAdjust } from "../arenaManifest";
 import { shopPoints } from "../arenaManifest";
 import { MAX_PLAY_RADIUS, clampToArena, boxEdgeInset } from "../arenaManifest";
@@ -241,6 +241,8 @@ describe("arena.json export contract", () => {
 
   it("arena.json mirrors ARENA.ruins (single coordinate source for props + blockers)", () => {
     const j = JSON.parse(readFileSync(join(__dirname, "../../../../mapgen/arena.json"), "utf8"));
-    expect(j.ruins).toEqual(ARENA.ruins.map((r) => ({ x: r.x, y: r.y, radius: r.radius })));
+    expect(j.ruins).toEqual(
+      ARENA.ruins.map((r) => ({ x: roundForExport(r.x), y: roundForExport(r.y), radius: roundForExport(r.radius) })),
+    );
   });
 });

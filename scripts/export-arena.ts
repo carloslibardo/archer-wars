@@ -2,8 +2,12 @@
 // Run: bun run scripts/export-arena.ts
 import { writeFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { ARENA } from "../src/vscripts/lib/arenaManifest";
+import { ARENA, roundForExport } from "../src/vscripts/lib/arenaManifest";
 
 const out = resolve(import.meta.dir, "../mapgen/arena.json");
-writeFileSync(out, JSON.stringify(ARENA, null, 2) + "\n");
+// roundForExport (see arenaManifest.ts): ARM vs x64 libm trig differs by
+// 1 ULP, which tripped the CI drift gate on raw exports.
+const replacer = (_key: string, value: unknown) =>
+  typeof value === "number" ? roundForExport(value) : value;
+writeFileSync(out, JSON.stringify(ARENA, replacer, 2) + "\n");
 console.log(`wrote ${out}`);

@@ -235,3 +235,14 @@ export function terrainLaunchAdjust(params: {
   const distance = Math.min(range, cliff ?? range, ruin ?? range);
   return { speed, distance };
 }
+
+/**
+ * 4-decimal round shared by the arena.json exporter and its contract test.
+ * Ring-slot trig differs by 1 ULP between ARM libm (where arena.json gets
+ * committed) and CI's x64 libm — enough to trip the drift gate on values
+ * like -1456.2305898749055 vs ...057. 0.0001 Hammer units is far below any
+ * geometric tolerance, and rounding makes the export deterministic.
+ */
+export function roundForExport(value: number): number {
+  return Math.round(value * 1e4) / 1e4;
+}
