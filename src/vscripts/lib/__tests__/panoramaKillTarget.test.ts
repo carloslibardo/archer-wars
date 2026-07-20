@@ -67,4 +67,21 @@ describe("panorama kill target", () => {
         const kv = read(join(ROOT, "game", "scripts", "custom_net_tables.txt"));
         expect(kv).toContain('"archer_wars_rules"');
     });
+
+    // The two prose labels are NOT runtime-driven: the loading screen has no
+    // net table yet and the class-select subtitle is flavour text, not a score
+    // readout. They still state the win condition, so raising KILLS_TO_WIN
+    // without touching them ships a menu that lies about the rules. Rather than
+    // plumb a net table into prose, pin the number: change KILLS_TO_WIN and this
+    // test names the exact lines to update.
+    it("static prose stating the win condition matches KILLS_TO_WIN", () => {
+        const target = serverKillsToWin();
+        const xml = read(HUD_XML);
+        const prose = xml.split("\n").filter(line => /First to \d+ kills/.test(line));
+        expect(prose.length, "expected the ClassSelect subtitle + LoadingScreen tagline").toBe(2);
+        for (const line of prose) {
+            const stated = Number(/First to (\d+) kills/.exec(line)![1]);
+            expect(stated, `hud.xml prose says ${stated}, GameMode.ts says ${target}`).toBe(target);
+        }
+    });
 });
