@@ -1,8 +1,10 @@
 # Publishing Archer Wars to the Steam Workshop
 
 This addon is a **fresh remake**. The original Workshop item (`358561265`) was
-removed by Valve moderation, so there is **no existing item to update** — the
-first publish must create a brand-new Workshop item.
+removed by Valve moderation, so there was no existing item to update: a
+brand-new one had to be created. That happened on 2026-07-19; the resulting ID
+lives in `workshop/archer_wars.vdf` (`publishedfileid`) and in `.env`, and every
+subsequent publish updates it rather than creating another.
 
 ## What "publish" actually is
 
@@ -13,8 +15,8 @@ For a Dota 2 custom game, publishing is two steps done by the Workshop Tools:
    compiled Lua/JS under `game/dota_addons/archer_wars`.
 2. **Upload** — push the cooked addon to Steam UGC under a Workshop item ID.
 
-Valve ships **no headless/CLI publish** — only the in-tool GUI "Publish" button
-drives both steps. That is the ceiling on automation (see below).
+Both steps are scriptable, **including the first upload that creates the item**.
+This document said the opposite until 2026-07-19 — see "First publish" below.
 
 ## Terrain must be baked before every publish
 
@@ -31,18 +33,47 @@ published Workshop item cooks whatever map is currently sitting in
 - Steam logged in on that machine (Steam Guard / 2FA satisfied).
 - Repo built locally: `bun install && bun run build`.
 
-## First publish (manual GUI — required, cannot be automated)
+## First publish (scriptable — corrected 2026-07-19)
 
-1. `bun run launch` → Dota opens with `-tools -addon archer_wars`.
-2. Tools menu → **Asset Publisher** (or the custom-game **Publish** flow).
-3. Select the `archer_wars` addon, fill title / description / preview image
-   (a preview image already lives in the repo — see the `(#6)` commit), set
-   visibility, agree to the Workshop Legal Agreement.
-4. Click **Publish**. Steam creates the item and returns a **published file ID**.
-5. Record that ID in `workshop/archer_wars.vdf` (`publishedfileid`) and in
-   `.env` as `ARCHER_WARS_WORKSHOP_ID` — this unlocks scripted updates.
+**This section used to say the first publish required the GUI and could not be
+automated.** That was inherited from Valve's documentation and repeated
+community advice, and it is wrong. On 2026-07-19 the first publish of this addon
+was performed **entirely via steamcmd over SSH**, with no GUI anywhere in the
+loop.
 
-## Updates after first publish (semi-automatable)
+A `.vdf` whose `publishedfileid` is `0` tells steamcmd to **create** a new item
+and return its ID:
+
+```powershell
+# On the VM, tunnel up (scripts/vm.sh ssh):
+#   1. build the map:      scripts/vm-buildmap.ps1
+#   2. compile:            tstl + tsc  (see scripts/vm.sh)
+#   3. cook:               resourcecompiler.exe -game <...>\game\dota `
+#                            -i <...>\content\dota_addons\archer_wars\* -r
+#   4. resolve the vdf template into an absolute-path copy, then:
+steamcmd +login <account> +workshop_build_item C:\path\to\archer_wars_publish.vdf +quit
+```
+
+Record the returned ID in `workshop/archer_wars.vdf` (`publishedfileid`) and in
+`.env` as `ARCHER_WARS_WORKSHOP_ID`. Every later run then **updates** that item
+instead of creating a duplicate.
+
+### What is genuinely still manual
+
+- **A Steam-Guard-approved session** on the machine running steamcmd. Do it once
+  interactively; after that the cached login works non-interactively over SSH.
+- **The Workshop Legal Agreement**, confirmed on steamcommunity.com under the
+  owning account.
+- **The visibility flip.** Publish with `"visibility" "2"` (hidden), verify the
+  item, then make it public deliberately. Note that the public Steam Web API
+  returns result 9 (`FileNotFound`) for anonymous queries against a hidden item —
+  that is expected, not an error.
+
+The GUI Publish flow (`bun run launch` → Tools → **Asset Publisher**) still
+works and remains a fine fallback. It is simply no longer the only way to create
+an item.
+
+## Updates after first publish (same command)
 
 Once the item ID exists, `scripts/publish.ps1` can rebuild + re-cook + re-upload
 to that same ID without the GUI:
@@ -55,10 +86,11 @@ pwsh scripts/publish.ps1 -WorkshopId 1234567890
 The script: `bun run build` → compile maps via `resourcecompiler.exe` →
 `steamcmd +workshop_build_item workshop/archer_wars.vdf`.
 
-> The steamcmd upload path for Dota custom games is community-validated, not
-> Valve-documented. **Validate one manual run before trusting it in CI.** If the
-> upload misbehaves, fall back to the GUI Publish button — the build+cook steps
-> the script runs are still useful on their own.
+> The steamcmd path for Dota custom games is community-validated, not
+> Valve-documented — that was true when it was only the update path, and it
+> remains true now that it is also the creation path. **Validate one manual run
+> before trusting it in CI.** If it misbehaves, fall back to the GUI Publish
+> button; the build+cook steps the script runs are still useful on their own.
 
 ## Tag → pipeline release (self-hosted runner only)
 
@@ -74,7 +106,8 @@ only after `scripts/publish.ps1` has succeeded manually at least once.
 | Step | Automated? | Where |
 |------|-----------|-------|
 | Build TS→Lua + panorama | ✅ | `bun run build`, CI on every push |
-| Unit tests (117) | ✅ | vitest, CI on every push |
+| Unit tests (375) | ✅ | vitest, CI on every push |
 | Map cook + addon assembly | ⚠️ scriptable | `scripts/publish.ps1` (Windows) |
-| First Workshop publish | ❌ manual | Dota Workshop Tools GUI |
+| First Workshop publish | ⚠️ scriptable | `steamcmd +workshop_build_item` with `publishedfileid 0` |
+| Legal agreement + visibility flip | ❌ manual | steamcommunity.com, owning account |
 | Subsequent updates | ⚠️ self-hosted only | `publish.ps1` / `release.yml` |
