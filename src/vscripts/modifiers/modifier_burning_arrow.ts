@@ -4,8 +4,7 @@ import { VICTIM_FX } from "../lib/elementalVisuals";
 /**
  * Phoenix Shortbow proc — dossier: "Passive chance to apply burn DoT."
  * Applied directly to the arrow's victim by `lib/arrowHitPipeline.ts` on a
- * successful chance roll; ticks damage on an interval, matching the
- * `modifier_panic` interval-think pattern already used in this repo.
+ * successful chance roll; ticks damage on a `StartIntervalThink` schedule.
  */
 @registerModifier()
 export class modifier_burning_arrow extends BaseModifier {

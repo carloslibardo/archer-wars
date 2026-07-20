@@ -59,9 +59,21 @@ export class ThreatRegistry {
         while (this.threats.length > MAX_TRACKED_THREATS) this.threats.shift();
     }
 
-    /** Live (non-expired) records; prunes as a side effect so memory stays bounded. */
-    live(now: number): ThreatRecord[] {
+    /**
+     * Drops expired records so memory stays bounded. Called ONCE per engine
+     * tick (Perception.updateTracks) instead of once per reader — with nine
+     * bots the old per-`live()` filter rebuilt the array nine times a tick.
+     */
+    prune(now: number): void {
         this.threats = this.threats.filter(t => !threatExpired(t, now));
+    }
+
+    /**
+     * The tracked records, as a stable reference (no copy, no filter). Readers
+     * must still tolerate a record that expired since the last prune —
+     * `dodge.perceivedThreats` re-checks `threatExpired` per bot anyway.
+     */
+    live(): ThreatRecord[] {
         return this.threats;
     }
 }

@@ -1,4 +1,5 @@
 import { DIFFICULTY_ORDER, parseDifficultyCommand } from "../bots/difficulty";
+import { firstHumanSeat } from "../lib/playerSlots";
 
 /**
  * War3-style host command: "-difficulty easy|medium|hard|unfair" in all-chat
@@ -7,8 +8,6 @@ import { DIFFICULTY_ORDER, parseDifficultyCommand } from "../bots/difficulty";
  * window where the command can still take effect. Host = first connected
  * human (design spec §Difficulty model).
  */
-const MAX_PLAYER_SLOTS = 24;
-
 export class DifficultyChat {
     constructor() {
         ListenToGameEvent("player_chat", event => this.onChat(event), undefined);
@@ -27,14 +26,12 @@ export class DifficultyChat {
         print(`[BOTS] difficulty set to ${tier} by host (player ${event.playerid})`);
     }
 
-    /** First connected human PlayerID. */
+    /** First connected human PlayerID (shared scan: lib/playerSlots.ts). */
     private hostPlayerId(): PlayerID | undefined {
-        for (let id = 0; id < MAX_PLAYER_SLOTS; id++) {
-            const playerId = id as PlayerID;
-            if (!PlayerResource.IsValidPlayerID(playerId)) continue;
-            if (PlayerResource.IsFakeClient(playerId)) continue;
-            return playerId;
-        }
-        return undefined;
+        const seat = firstHumanSeat(
+            id => PlayerResource.IsValidPlayerID(id as PlayerID),
+            id => PlayerResource.IsFakeClient(id as PlayerID),
+        );
+        return seat === undefined ? undefined : (seat as PlayerID);
     }
 }

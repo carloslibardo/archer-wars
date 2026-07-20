@@ -13,7 +13,9 @@
 "DOTAAbilities"
 {
 	//=================================================================================================================
-	// Ward — consumables tab, 100g — "Placeable, gives sight, lasts 5 minutes"
+	// Ward — consumables tab, 100g — placeable, gives sight, lasts 120s (the
+	// dossier's "5 minutes" was cut to 2 minutes for this map's pace; the
+	// duration AbilityValue below is the source of truth).
 	//=================================================================================================================
 	"item_archer_ward"
 	{

@@ -58,6 +58,10 @@ export class archer_locate extends BaseAbility {
             );
         }
 
-        caster.EmitSound("Hero_SlayerLocket.Activate");
+        // "Hero_SlayerLocket.Activate" is not a real Dota soundevent (no such
+        // hero/prefix) — swapped for the stock Dust of Appearance activate,
+        // which matches the reveal fantasy.
+        // TODO(vm): verify soundevent fires — no local validation possible
+        caster.EmitSound("DOTA_Item.Dust.Activate");
     }
 }

@@ -17,6 +17,9 @@
 		// Scout Hawk unit (portrait showed raw "#NPC_ARCHER_SCOUT_BIRD",
 		// 2026-07-08 R9 feedback item 2)
 		"npc_archer_scout_bird"		"Scout Hawk"
+		// Placed ward unit (item_archer_ward spawns it; selecting/attacking it
+		// showed the raw "#NPC_ARCHER_WARD" token)
+		"npc_archer_ward"		"Archer Ward"
 
 		// Archers (each overrides a base hero in place — loc key is the base name)
 		"npc_dota_hero_windrunner"		"Assault"
@@ -78,6 +81,8 @@
 		"DOTA_Tooltip_ability_archer_hook_range"			"RANGE:"
 		"DOTA_Tooltip_ability_archer_hook_speed"			"HOOK SPEED:"
 		"DOTA_Tooltip_ability_archer_hook_pull_duration"		"PULL DURATION:"
+		"DOTA_Tooltip_ability_archer_hook_damage"			"DAMAGE:"
+		"DOTA_Tooltip_ability_archer_hook_stun_duration"		"STUN DURATION:"
 		"DOTA_Tooltip_ability_archer_explosive_arrow_damage"		"DAMAGE:"
 		"DOTA_Tooltip_ability_archer_explosive_arrow_range"		"RANGE:"
 		"DOTA_Tooltip_ability_archer_explosive_arrow_speed"		"ARROW SPEED:"
@@ -94,6 +99,8 @@
 		"DOTA_Tooltip_ability_archer_grapple_volley_range"		"RANGE:"
 		"DOTA_Tooltip_ability_archer_grapple_volley_speed"		"HOOK SPEED:"
 		"DOTA_Tooltip_ability_archer_grapple_volley_pull_duration"	"PULL DURATION:"
+		"DOTA_Tooltip_ability_archer_grapple_volley_damage"		"DAMAGE:"
+		"DOTA_Tooltip_ability_archer_grapple_volley_stun_duration"	"STUN DURATION:"
 
 		// Shop items
 		"DOTA_Tooltip_ability_item_archer_ward"			"Archer Ward"

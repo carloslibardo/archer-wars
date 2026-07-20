@@ -1,7 +1,17 @@
 // 7-class archer roster (design spec sec. 1 + sec. 3 tier classes). All share
 // identical base stats: 480 HP, 100 mana, 290 MS, 5 HP regen, 10 mana regen,
-// and NO right-click at all (DOTA_UNIT_CAP_NO_ATTACK) — all damage comes from
-// abilities.
+// 18/18/18 attributes with 2.2 gains, and NO right-click at all
+// (DOTA_UNIT_CAP_NO_ATTACK) — all damage comes from abilities.
+//
+// "Identical" only holds for keys explicitly listed in EVERY block: anything
+// omitted is inherited from the base hero being overridden. That is why the
+// attribute block is repeated verbatim per class rather than stated once here.
+//
+// STILL INHERITED (not pinned, known gap): the base heroes' stock TALENT slots
+// (Ability10–Ability17 by Dota convention) point at stock spells that these
+// classes do not have. Blanking them needs the slot indices verified against a
+// stock npc_heroes.txt, which is only readable from a Dota install — not
+// present on the dev Mac. Verify in-VM and blank there.
 //
 // IMPORTANT (2026-07-05): each class OVERRIDES A BASE HERO IN PLACE — the KV
 // key IS the base hero name. A prior design used new `_custom` keys with
@@ -42,6 +52,20 @@
 		"StatusManaRegen"		"10.0"
 		"MovementSpeed"			"290"
 		"AttributePrimary"		"DOTA_ATTRIBUTE_AGILITY"
+		// Attributes are NOT covered by the StatusHealth/StatusMana overrides
+		// above — an unlisted attribute key is INHERITED from the base hero, so
+		// each class was silently shipping windrunner/mirana/drow/... spreads
+		// (different armor, different attack speed, different HP/mana growth per
+		// level). Pinned identically on all 7 blocks so "all classes share
+		// identical base stats" is actually true. DESIGN-FRESH: the dossier
+		// records HP/mana/MS/regen but no attribute numbers, so this is a
+		// neutral 18/18/18 + 2.2 gains chosen to be equal across classes.
+		"AttributeBaseStrength"		"18"
+		"AttributeStrengthGain"		"2.2"
+		"AttributeBaseAgility"		"18"
+		"AttributeAgilityGain"		"2.2"
+		"AttributeBaseIntelligence"	"18"
+		"AttributeIntelligenceGain"	"2.2"
 	}
 
 	//=================================================================================================================
@@ -64,6 +88,20 @@
 		"StatusManaRegen"		"10.0"
 		"MovementSpeed"			"290"
 		"AttributePrimary"		"DOTA_ATTRIBUTE_AGILITY"
+		// Attributes are NOT covered by the StatusHealth/StatusMana overrides
+		// above — an unlisted attribute key is INHERITED from the base hero, so
+		// each class was silently shipping windrunner/mirana/drow/... spreads
+		// (different armor, different attack speed, different HP/mana growth per
+		// level). Pinned identically on all 7 blocks so "all classes share
+		// identical base stats" is actually true. DESIGN-FRESH: the dossier
+		// records HP/mana/MS/regen but no attribute numbers, so this is a
+		// neutral 18/18/18 + 2.2 gains chosen to be equal across classes.
+		"AttributeBaseStrength"		"18"
+		"AttributeStrengthGain"		"2.2"
+		"AttributeBaseAgility"		"18"
+		"AttributeAgilityGain"		"2.2"
+		"AttributeBaseIntelligence"	"18"
+		"AttributeIntelligenceGain"	"2.2"
 	}
 
 	//=================================================================================================================
@@ -86,6 +124,20 @@
 		"StatusManaRegen"		"10.0"
 		"MovementSpeed"			"290"
 		"AttributePrimary"		"DOTA_ATTRIBUTE_AGILITY"
+		// Attributes are NOT covered by the StatusHealth/StatusMana overrides
+		// above — an unlisted attribute key is INHERITED from the base hero, so
+		// each class was silently shipping windrunner/mirana/drow/... spreads
+		// (different armor, different attack speed, different HP/mana growth per
+		// level). Pinned identically on all 7 blocks so "all classes share
+		// identical base stats" is actually true. DESIGN-FRESH: the dossier
+		// records HP/mana/MS/regen but no attribute numbers, so this is a
+		// neutral 18/18/18 + 2.2 gains chosen to be equal across classes.
+		"AttributeBaseStrength"		"18"
+		"AttributeStrengthGain"		"2.2"
+		"AttributeBaseAgility"		"18"
+		"AttributeAgilityGain"		"2.2"
+		"AttributeBaseIntelligence"	"18"
+		"AttributeIntelligenceGain"	"2.2"
 	}
 
 	//=================================================================================================================
@@ -108,6 +160,20 @@
 		"StatusManaRegen"		"10.0"
 		"MovementSpeed"			"290"
 		"AttributePrimary"		"DOTA_ATTRIBUTE_AGILITY"
+		// Attributes are NOT covered by the StatusHealth/StatusMana overrides
+		// above — an unlisted attribute key is INHERITED from the base hero, so
+		// each class was silently shipping windrunner/mirana/drow/... spreads
+		// (different armor, different attack speed, different HP/mana growth per
+		// level). Pinned identically on all 7 blocks so "all classes share
+		// identical base stats" is actually true. DESIGN-FRESH: the dossier
+		// records HP/mana/MS/regen but no attribute numbers, so this is a
+		// neutral 18/18/18 + 2.2 gains chosen to be equal across classes.
+		"AttributeBaseStrength"		"18"
+		"AttributeStrengthGain"		"2.2"
+		"AttributeBaseAgility"		"18"
+		"AttributeAgilityGain"		"2.2"
+		"AttributeBaseIntelligence"	"18"
+		"AttributeIntelligenceGain"	"2.2"
 	}
 
 	//=================================================================================================================
@@ -131,6 +197,20 @@
 		"StatusManaRegen"		"10.0"
 		"MovementSpeed"			"290"
 		"AttributePrimary"		"DOTA_ATTRIBUTE_AGILITY"
+		// Attributes are NOT covered by the StatusHealth/StatusMana overrides
+		// above — an unlisted attribute key is INHERITED from the base hero, so
+		// each class was silently shipping windrunner/mirana/drow/... spreads
+		// (different armor, different attack speed, different HP/mana growth per
+		// level). Pinned identically on all 7 blocks so "all classes share
+		// identical base stats" is actually true. DESIGN-FRESH: the dossier
+		// records HP/mana/MS/regen but no attribute numbers, so this is a
+		// neutral 18/18/18 + 2.2 gains chosen to be equal across classes.
+		"AttributeBaseStrength"		"18"
+		"AttributeStrengthGain"		"2.2"
+		"AttributeBaseAgility"		"18"
+		"AttributeAgilityGain"		"2.2"
+		"AttributeBaseIntelligence"	"18"
+		"AttributeIntelligenceGain"	"2.2"
 	}
 
 	//=================================================================================================================
@@ -155,6 +235,20 @@
 		"StatusManaRegen"		"10.0"
 		"MovementSpeed"			"290"
 		"AttributePrimary"		"DOTA_ATTRIBUTE_AGILITY"
+		// Attributes are NOT covered by the StatusHealth/StatusMana overrides
+		// above — an unlisted attribute key is INHERITED from the base hero, so
+		// each class was silently shipping windrunner/mirana/drow/... spreads
+		// (different armor, different attack speed, different HP/mana growth per
+		// level). Pinned identically on all 7 blocks so "all classes share
+		// identical base stats" is actually true. DESIGN-FRESH: the dossier
+		// records HP/mana/MS/regen but no attribute numbers, so this is a
+		// neutral 18/18/18 + 2.2 gains chosen to be equal across classes.
+		"AttributeBaseStrength"		"18"
+		"AttributeStrengthGain"		"2.2"
+		"AttributeBaseAgility"		"18"
+		"AttributeAgilityGain"		"2.2"
+		"AttributeBaseIntelligence"	"18"
+		"AttributeIntelligenceGain"	"2.2"
 	}
 
 	//=================================================================================================================
@@ -178,5 +272,19 @@
 		"StatusManaRegen"		"10.0"
 		"MovementSpeed"			"290"
 		"AttributePrimary"		"DOTA_ATTRIBUTE_AGILITY"
+		// Attributes are NOT covered by the StatusHealth/StatusMana overrides
+		// above — an unlisted attribute key is INHERITED from the base hero, so
+		// each class was silently shipping windrunner/mirana/drow/... spreads
+		// (different armor, different attack speed, different HP/mana growth per
+		// level). Pinned identically on all 7 blocks so "all classes share
+		// identical base stats" is actually true. DESIGN-FRESH: the dossier
+		// records HP/mana/MS/regen but no attribute numbers, so this is a
+		// neutral 18/18/18 + 2.2 gains chosen to be equal across classes.
+		"AttributeBaseStrength"		"18"
+		"AttributeStrengthGain"		"2.2"
+		"AttributeBaseAgility"		"18"
+		"AttributeAgilityGain"		"2.2"
+		"AttributeBaseIntelligence"	"18"
+		"AttributeIntelligenceGain"	"2.2"
 	}
 }

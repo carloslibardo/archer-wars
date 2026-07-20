@@ -62,7 +62,7 @@ export class archer_spread_shot extends BaseAbility {
                 bProvidesVision: true,
                 iVisionRadius: 200,
             });
-            trackArrowLaunch({ ability: this, caster, abilityName: "archer_spread_shot", origin, dir, radius: 65, speed: adj.speed });
+            trackArrowLaunch({ ability: this, caster, abilityName: "archer_spread_shot", origin, dir, radius: 65, speed: adj.speed, distance: adj.distance });
         }
         caster.EmitSound("Hero_WindRunner.Powershot");
     }

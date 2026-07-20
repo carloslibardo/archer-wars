@@ -18,6 +18,13 @@ export function trackArrowLaunch(opts: {
     radius: number;
     /** Actual launch speed when it differs from the ability's "speed" special (e.g. Raiju boost). */
     speed?: number;
+    /**
+     * Actual flight distance when it differs from the ability's "range" special
+     * — every launch site runs `terrainLaunchAdjust`, which SHORTENS the flight
+     * into ruins/cliffs. Passing the nominal range instead made bots dodge
+     * arrows that stop at a wall (phantom threats behind cover).
+     */
+    distance?: number;
 }): void {
     threatRegistry.track({
         kind: "arrow",
@@ -26,7 +33,7 @@ export function trackArrowLaunch(opts: {
         origin: { x: opts.origin.x + opts.dir.x * 60, y: opts.origin.y + opts.dir.y * 60 },
         dir: { x: opts.dir.x, y: opts.dir.y },
         speed: opts.speed !== undefined ? opts.speed : opts.ability.GetSpecialValueFor("speed"),
-        distance: opts.ability.GetSpecialValueFor("range"),
+        distance: opts.distance !== undefined ? opts.distance : opts.ability.GetSpecialValueFor("range"),
         radius: opts.radius,
         firedAt: GameRules.GetGameTime(),
     });

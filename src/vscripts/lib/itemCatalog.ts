@@ -48,11 +48,34 @@ export const SHOP_ITEMS: readonly ShopItem[] = [
     { internalName: "item_raiju_longbow", displayName: "Raiju's Longbow", tab: "artifacts", cost: 1000, recipeCost: 250, notes: "Lightning arrows: passive chance to speed arrow + reduce enemy armor." },
 ] as const;
 
+/**
+ * Upgrade tiers of a catalog item: separately purchasable KV entries
+ * (npc_items_custom.txt, listed in scripts/shops.txt) that the dossier counts
+ * as ONE item with 3 tiers, so they are NOT part of the "exactly 19" list.
+ *
+ * They still must resolve by name: without them ShopPurchaseGuard's
+ * `resolvePurchasedShopItem` returned undefined for tier 2/3 buys and the
+ * shop-zone rule never fired — the two most expensive weapons in the game were
+ * buyable from anywhere on the map (adversarial review, 2026-07).
+ *
+ * Kept out of SHOP_ITEMS because that list is also the "one showcase/quality
+ * gate/bot-build entry per item" contract (lib/showcaseLabels.ts,
+ * systems/qualityGate/itemChecks.ts, bots/shopBrain.ts) — a tier is the same
+ * item, demonstrated once.
+ */
+export const UPGRADE_TIER_ITEMS: readonly ShopItem[] = [
+    { internalName: "item_marksmans_luck_2", displayName: "Marksman's Luck (Tier 2)", tab: "weapons_armor", cost: 1200, recipeCost: 600, notes: "Upgrade tier 2: higher crit chance + crit damage. Builds from Marksman's Luck + 600g recipe." },
+    { internalName: "item_marksmans_luck_3", displayName: "Marksman's Luck (Tier 3)", tab: "weapons_armor", cost: 1800, recipeCost: 600, notes: "Upgrade tier 3: highest crit chance + crit damage. Builds from tier 2 + 600g recipe." },
+] as const;
+
+/** Everything a player can actually buy = catalog items + their upgrade tiers. */
+export const ALL_PURCHASABLE_ITEMS: readonly ShopItem[] = [...SHOP_ITEMS, ...UPGRADE_TIER_ITEMS];
+
 /** Items with full localization in the leaked source but never wired into the shop KV — must stay excluded. */
 export const CUT_ITEMS = ["item_health_amulet", "item_mana_talisman", "item_suduko_blade"] as const;
 
 export function findShopItem(internalName: string): ShopItem | undefined {
-    return SHOP_ITEMS.find(i => i.internalName === internalName);
+    return ALL_PURCHASABLE_ITEMS.find(i => i.internalName === internalName);
 }
 
 /**

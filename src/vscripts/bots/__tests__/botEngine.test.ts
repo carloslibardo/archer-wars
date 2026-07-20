@@ -68,3 +68,85 @@ describe("BotEngine.addBot roster registration", () => {
     expect(logs.some(l => l.includes("player 4 difficulty unfair"))).toBe(true);
   });
 });
+
+/**
+ * Lifecycle: an engine that is never stopped keeps its think timers and its
+ * entity_hurt subscription alive forever — so a second engine (quality gate
+ * after an e2e run, a re-hosted match) would double every bot's order stream.
+ */
+describe("BotEngine lifecycle", () => {
+  const shopZoneStub = {} as ShopZone;
+  let timers: Array<() => number | undefined>;
+  let stopListening: ReturnType<typeof vi.fn>;
+  let state: number;
+
+  beforeEach(() => {
+    timers = [];
+    stopListening = vi.fn();
+    state = 4; // GAME_IN_PROGRESS
+    vi.stubGlobal("print", () => undefined);
+    vi.stubGlobal("Timers", {
+      CreateTimer: (_delay: number, cb: () => number | undefined) => {
+        timers.push(cb);
+        return "timer";
+      },
+    });
+    vi.stubGlobal("GameState", { POST_GAME: 6 });
+    vi.stubGlobal("GameRules", { State_Get: () => state, GetGameTime: () => 0 });
+    vi.stubGlobal("ListenToGameEvent", () => 77);
+    vi.stubGlobal("StopListeningToGameEvent", stopListening);
+    vi.stubGlobal("pcall", (fn: () => void) => {
+      fn();
+      return [true, undefined];
+    });
+  });
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("stop() drops the roster, the listener and every timer", () => {
+    const engine = new BotEngine(shopZoneStub, E2E_SMOKE_PROFILE);
+    engine.addBot(1 as PlayerID);
+    engine.start();
+    expect(timers.length).toBeGreaterThan(0);
+
+    engine.stop();
+
+    expect(engine.driverCount).toBe(0);
+    expect(stopListening).toHaveBeenCalledWith(77);
+    // timers.lua only re-inserts a timer that returns a number — every
+    // callback must now bow out with undefined.
+    for (const cb of timers) expect(cb()).toBeUndefined();
+  });
+
+  it("is idempotent and never restarts once stopped", () => {
+    const engine = new BotEngine(shopZoneStub, E2E_SMOKE_PROFILE);
+    engine.start();
+    engine.stop();
+    engine.stop();
+    expect(stopListening).toHaveBeenCalledTimes(1);
+    const before = timers.length;
+    engine.start();
+    expect(timers.length).toBe(before);
+  });
+
+  it("halts itself at POST_GAME", () => {
+    const engine = new BotEngine(shopZoneStub, E2E_SMOKE_PROFILE);
+    engine.addBot(1 as PlayerID);
+    engine.start();
+
+    state = 6; // POST_GAME
+    for (const cb of timers) expect(cb()).toBeUndefined();
+    expect(engine.driverCount).toBe(0);
+  });
+
+  it("a second engine retires the first instead of double-driving bots", () => {
+    const first = new BotEngine(shopZoneStub, E2E_SMOKE_PROFILE);
+    first.addBot(1 as PlayerID);
+    first.start();
+
+    new BotEngine(shopZoneStub, E2E_SMOKE_PROFILE);
+
+    expect(first.driverCount).toBe(0);
+    expect(stopListening).toHaveBeenCalledWith(77);
+  });
+});

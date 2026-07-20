@@ -66,6 +66,9 @@ export class archer_scout_bird extends BaseAbility {
             });
         }
 
-        caster.EmitSound("Hero_Skywrath_Mage.ArcaneBolt.Target");
+        // Stock soundevent prefix is "Hero_SkywrathMage" (no underscores in the
+        // hero token) — the underscored name never resolved.
+        // TODO(vm): verify soundevent fires — no local validation possible
+        caster.EmitSound("Hero_SkywrathMage.ArcaneBolt.Target");
     }
 }

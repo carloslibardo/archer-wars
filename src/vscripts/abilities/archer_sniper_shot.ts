@@ -51,7 +51,7 @@ export class archer_sniper_shot extends BaseAbility {
             bProvidesVision: true,
             iVisionRadius: 300,
         });
-        trackArrowLaunch({ ability: this, caster, abilityName: "archer_sniper_shot", origin, dir, radius: 60, speed: adj.speed });
+        trackArrowLaunch({ ability: this, caster, abilityName: "archer_sniper_shot", origin, dir, radius: 60, speed: adj.speed, distance: adj.distance });
         caster.EmitSound("Hero_Mirana.ArrowCast");
     }
 

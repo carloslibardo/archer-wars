@@ -3,11 +3,19 @@ import { BaseModifier, registerModifier } from "../lib/dota_ts_adapter";
 /** Jötnar's Warbow proc — dossier: "Passive chance to slow." */
 @registerModifier()
 export class modifier_frost_arrow extends BaseModifier {
-    private slowPct = 0;
-
+    // The slow magnitude is carried in the STACK COUNT, not a plain field.
+    // OnCreated params only exist server-side, so a field set from them reads
+    // as 0 on the client and the local player mispredicts their own movement
+    // (they keep running at full speed until the server corrects). The usual
+    // fix — reading the value off GetAbility() like modifier_burst does — does
+    // NOT work here: `lib/arrowHitPipeline.ts` applies this modifier with the
+    // ARROW ability as the source (the bow is only the value donor), and
+    // `archer_arrow` has no "slow_pct" AbilityValue. Stack count is networked,
+    // so it is the one magnitude channel both realms can read.
     OnCreated(params: { slowPct: number; duration?: number }): void {
-        this.slowPct = params.slowPct ?? 0;
-        if (IsServer() && params.duration) {
+        if (!IsServer()) return;
+        this.SetStackCount(Math.floor(params.slowPct ?? 0));
+        if (params.duration) {
             this.SetDuration(params.duration, true);
         }
     }
@@ -17,7 +25,7 @@ export class modifier_frost_arrow extends BaseModifier {
     }
 
     GetModifierMoveSpeedBonus_Percentage(): number {
-        return -this.slowPct;
+        return -this.GetStackCount();
     }
 
     // Visible cold cloud on the slowed enemy — the "ice bow" tell that was

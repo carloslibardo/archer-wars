@@ -151,17 +151,21 @@
                     <Label class="ClassSelect__Blurb" text="Volley — wide fan of arrows. Scout Bird recon. Holy Arrow comet ultimate." hittest="false" />
                     <Label class="ClassSelect__Kit" text="Q Arrow | W Volley: wide arrow fan | E Locate | D Fade | F Scout Bird | R Holy Arrow" hittest="false" />
                     <Panel class="ClassSelect__LockOverlay" hittest="false">
-                        <Label class="ClassSelect__LockText" text="Unlock at Bronze — 25 lifetime kills" hittest="false" />
+                        <Label id="ClassCardRangerLock" class="ClassSelect__LockText" text="Unlock at Bronze — 25 lifetime kills" hittest="false" />
                         <Label id="ClassCardRangerProgress" class="ClassSelect__LockProgress" text="" hittest="false" />
                     </Panel>
                 </Panel>
                 <Panel id="ClassCardTrapper" class="ClassSelect__Card ClassSelect__Card_Tier" hittest="true">
-                    <DOTAHeroImage class="ClassSelect__Portrait" heroname="npc_dota_hero_clinkz" heroimagestyle="landscape" hittest="false" />
+                    <!-- medusa, NOT clinkz: Trapper was moved off clinkz when
+                         Demolitionist took that base (npc_heroes_custom.txt),
+                         and classSelect.ts sends npc_dota_hero_medusa — the
+                         card portrait was showing the wrong archer. -->
+                    <DOTAHeroImage class="ClassSelect__Portrait" heroname="npc_dota_hero_medusa" heroimagestyle="landscape" hittest="false" />
                     <Label class="ClassSelect__Name" text="Trapper" hittest="false" />
                     <Label class="ClassSelect__Blurb" text="Mine fields + remote Detonate + Grapple Volley. Area-denial archer." hittest="false" />
                     <Label class="ClassSelect__Kit" text="Q Arrow | W Explosive Arrow: mines | E Locate | D Fade | F Detonate | R Grapple Volley" hittest="false" />
                     <Panel class="ClassSelect__LockOverlay" hittest="false">
-                        <Label class="ClassSelect__LockText" text="Unlock at Gold — 200 lifetime kills" hittest="false" />
+                        <Label id="ClassCardTrapperLock" class="ClassSelect__LockText" text="Unlock at Gold — 200 lifetime kills" hittest="false" />
                         <Label id="ClassCardTrapperProgress" class="ClassSelect__LockProgress" text="" hittest="false" />
                     </Panel>
                 </Panel>
@@ -171,7 +175,7 @@
                     <Label class="ClassSelect__Blurb" text="Extreme-range arrow — strike from beyond the fog. Diamond-tier marksman." hittest="false" />
                     <Label class="ClassSelect__Kit" text="Q Arrow | W Deadeye Snipe: extreme range | E Locate | D Fade | F Scout Bird | R Holy Arrow" hittest="false" />
                     <Panel class="ClassSelect__LockOverlay" hittest="false">
-                        <Label class="ClassSelect__LockText" text="Unlock at Diamond — 500 lifetime kills" hittest="false" />
+                        <Label id="ClassCardDeadeyeLock" class="ClassSelect__LockText" text="Unlock at Diamond — 500 lifetime kills" hittest="false" />
                         <Label id="ClassCardDeadeyeProgress" class="ClassSelect__LockProgress" text="" hittest="false" />
                     </Panel>
                 </Panel>

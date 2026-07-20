@@ -18,6 +18,9 @@
 		// Scout Hawk unit (portrait showed raw "#NPC_ARCHER_SCOUT_BIRD",
 		// 2026-07-08 R9 feedback item 2)
 		"npc_archer_scout_bird"		"Falcão Batedor"
+		// Sentinela colocada pelo item_archer_ward (mostrava o token cru
+		// "#NPC_ARCHER_WARD")
+		"npc_archer_ward"		"Sentinela do Arqueiro"
 
 		"npc_dota_hero_windrunner"		"Assault"
 		"npc_dota_hero_mirana"			"Sniper"
@@ -78,6 +81,8 @@
 		"DOTA_Tooltip_ability_archer_hook_range"			"ALCANCE:"
 		"DOTA_Tooltip_ability_archer_hook_speed"			"VELOCIDADE DO GANCHO:"
 		"DOTA_Tooltip_ability_archer_hook_pull_duration"		"DURAÇÃO DO PUXÃO:"
+		"DOTA_Tooltip_ability_archer_hook_damage"			"DANO:"
+		"DOTA_Tooltip_ability_archer_hook_stun_duration"		"DURAÇÃO DO ATORDOAMENTO:"
 		"DOTA_Tooltip_ability_archer_explosive_arrow_damage"		"DANO:"
 		"DOTA_Tooltip_ability_archer_explosive_arrow_range"		"ALCANCE:"
 		"DOTA_Tooltip_ability_archer_explosive_arrow_speed"		"VELOCIDADE DA FLECHA:"
@@ -94,6 +99,8 @@
 		"DOTA_Tooltip_ability_archer_grapple_volley_range"		"ALCANCE:"
 		"DOTA_Tooltip_ability_archer_grapple_volley_speed"		"VELOCIDADE DO GANCHO:"
 		"DOTA_Tooltip_ability_archer_grapple_volley_pull_duration"	"DURAÇÃO DO PUXÃO:"
+		"DOTA_Tooltip_ability_archer_grapple_volley_damage"		"DANO:"
+		"DOTA_Tooltip_ability_archer_grapple_volley_stun_duration"	"DURAÇÃO DO ATORDOAMENTO:"
 
 		// Shop items (proper nouns — kept as in English)
 		"DOTA_Tooltip_ability_item_archer_ward"			"Archer Ward"

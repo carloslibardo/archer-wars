@@ -7,7 +7,8 @@ import { Vec2, dist } from "./vec";
  * no human would.
  */
 export interface TargetCandidate {
-    id: number;
+    /** Same field name EnemyInfo uses, so a perception snapshot passes straight in. */
+    playerId: number;
     pos: Vec2;
     hpPct: number;
 }
@@ -28,10 +29,10 @@ export function selectTarget(
     for (const c of candidates) {
         let score = -dist(selfPos, c.pos) * DISTANCE_WEIGHT + (1 - c.hpPct) * LOW_HP_WEIGHT;
         if (c.hpPct <= FINISHER_HP_PCT) score += FINISHER_BONUS;
-        if (c.id === currentTargetId) score += STICKINESS_BONUS;
+        if (c.playerId === currentTargetId) score += STICKINESS_BONUS;
         if (score > bestScore) {
             bestScore = score;
-            bestId = c.id;
+            bestId = c.playerId;
         }
     }
     return bestId;

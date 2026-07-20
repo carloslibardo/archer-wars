@@ -10,11 +10,16 @@ import { VICTIM_FX } from "../lib/elementalVisuals";
  */
 @registerModifier()
 export class modifier_lightning_arrow extends BaseModifier {
-    private armorReduction = 0;
-
+    // Armor shred is carried in the STACK COUNT — see the same note on
+    // `modifier_frost_arrow`: OnCreated params are server-only, so a plain
+    // field reads 0 on the client and the armor number in the victim's HUD
+    // never moves. GetAbility() is the ARROW ability here (applied from
+    // `lib/arrowHitPipeline.ts`), not the bow, so it has no "armor_reduction"
+    // AbilityValue to read; the networked stack count is the portable channel.
     OnCreated(params: { armorReduction: number; duration?: number }): void {
-        this.armorReduction = params.armorReduction ?? 0;
-        if (IsServer() && params.duration) {
+        if (!IsServer()) return;
+        this.SetStackCount(Math.floor(params.armorReduction ?? 0));
+        if (params.duration) {
             this.SetDuration(params.duration, true);
         }
     }
@@ -24,7 +29,7 @@ export class modifier_lightning_arrow extends BaseModifier {
     }
 
     GetModifierPhysicalArmorBonus(): number {
-        return -this.armorReduction;
+        return -this.GetStackCount();
     }
 
     // Visible electric strikes on the shocked victim (spec 004 US2). Engine

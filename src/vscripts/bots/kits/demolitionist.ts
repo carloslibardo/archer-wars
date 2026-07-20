@@ -7,6 +7,13 @@ import { AbilityState, CastPlan, KitContext, isCastable } from "./kitContext";
  */
 const DETONATE_MIN_CHARGES = 2;
 
+/**
+ * Shared by Demolitionist (base clinkz) and the tier-locked Medusa class,
+ * whose signature slots carry the exact same two abilities (only the ult
+ * differs, and ults are decided in kitAdvisor).
+ */
+export const DEMOLITIONIST_ABILITIES: readonly string[] = ["archer_explosive_arrow", "archer_detonate"];
+
 export function adviseDemolitionist(ctx: KitContext, abilities: AbilityState[]): CastPlan | undefined {
     const t = ctx.target;
     if (!t) return undefined;

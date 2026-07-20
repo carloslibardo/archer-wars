@@ -1,6 +1,7 @@
 import { ALLOWED_ARCHER_HEROES } from "./heroPick";
 import { TIER_LOCKED_HEROES } from "../common/progression";
 import type { Progression } from "./progression";
+import { heroForPlayer } from "../lib/heroResolve";
 
 /**
  * War3-legacy class selection (original Archer Wars flow): the Dota
@@ -48,8 +49,14 @@ export class ClassSelect {
         // fail with "unit ... is invalid" (map-load PrecacheUnitByNameSync is
         // not sufficient; verified live in smokes 8-9, 2026-07-05).
         PrecacheUnitByNameAsync(heroName, () => {
-            const current = PlayerResource.GetSelectedHeroEntity(playerId);
-            if (!current) {
+            // heroForPlayer, not GetSelectedHeroEntity: force-spawned and
+            // bot-assigned players have a hero the SELECTED accessor never
+            // returns, so this took the "heroless" branch for them and spawned
+            // a SECOND hero via CreateHeroForPlayer (losing the player's gold
+            // and leaving an orphan archer). Only spawn when neither accessor
+            // nor the HeroList scan finds a hero (lib/heroResolve.ts).
+            const current = heroForPlayer(playerId);
+            if (!current || current.IsNull()) {
                 // Late joiners have NO hero to replace: the instant grid skip
                 // (SetCustomGameForceHero + 0s selection) closes hero assignment
                 // before bot fill (`dota_bot_populate` at GAME_IN_PROGRESS) seats
@@ -115,7 +122,7 @@ export class ClassSelect {
             if (PlayerResource.IsFakeClient(playerId)) continue; // fake clients have no overlay
             if (this.locked.has(playerId)) continue;
             this.locked.add(playerId);
-            const hero = PlayerResource.GetSelectedHeroEntity(playerId);
+            const hero = heroForPlayer(playerId);
             const heroName = hero ? hero.GetUnitName() : ALLOWED_ARCHER_HEROES[0];
             CustomNetTables.SetTableValue("archer_wars_class", tostring(playerId), { heroName });
             const player = PlayerResource.GetPlayer(playerId);

@@ -77,6 +77,14 @@ export class ShopZone {
 
     stop(): void {
         if (this.timerName) Timers.RemoveTimer(this.timerName);
+        // Ground rings are CUSTOMORIGIN particles with no parent entity — they
+        // outlive the system unless explicitly destroyed AND released.
+        for (const particle of this.markerParticles) {
+            if (particle === undefined) continue;
+            ParticleManager.DestroyParticle(particle, false);
+            ParticleManager.ReleaseParticleIndex(particle);
+        }
+        this.markerParticles = [];
         for (const structure of this.structures) {
             if (structure !== undefined && !structure.IsNull()) structure.RemoveSelf();
         }
@@ -129,7 +137,11 @@ export class ShopZone {
             // A player inside ANY zone counts as inside — the union across zones.
             for (const unit of units) {
                 if (!unit.IsRealHero()) continue;
-                nowInside.add(unit.GetPlayerOwnerID());
+                // Owner-less heroes (illusions/spawned units) would net-table
+                // under key "-1" and grant shop access to a non-player.
+                const ownerId = unit.GetPlayerOwnerID();
+                if (ownerId < 0) continue;
+                nowInside.add(ownerId);
             }
         }
 

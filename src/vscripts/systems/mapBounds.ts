@@ -1,4 +1,6 @@
-import { MAX_PLAY_RADIUS, clampToArena } from "../lib/arenaManifest";
+import { clampToArena } from "../lib/arenaManifest";
+import { heroForPlayer } from "../lib/heroResolve";
+import { MAX_PLAYER_SLOTS } from "../lib/playerSlots";
 
 /**
  * Hard movement leash. The arena's blocking rim lives only in the generated
@@ -8,7 +10,6 @@ import { MAX_PLAY_RADIUS, clampToArena } from "../lib/arenaManifest";
  * onto the boundary circle — engine-side, independent of GridNav.
  */
 const TICK = 0.25;
-const MAX_PLAYER_SLOTS = 24;
 
 export class MapBounds {
     constructor() {
@@ -20,7 +21,10 @@ export class MapBounds {
         for (let id = 0; id < MAX_PLAYER_SLOTS; id++) {
             const playerId = id as PlayerID;
             if (!PlayerResource.IsValidPlayerID(playerId)) continue;
-            const hero = PlayerResource.GetSelectedHeroEntity(playerId);
+            // heroForPlayer, not GetSelectedHeroEntity: bots and re-classed
+            // players have an ASSIGNED-but-not-SELECTED hero, so the leash
+            // no-opped for exactly the units that camp the void (lib/heroResolve.ts).
+            const hero = heroForPlayer(playerId);
             if (!hero || hero.IsNull() || !hero.IsAlive()) continue;
             const origin = hero.GetAbsOrigin();
             const clamp = clampToArena([origin.x, origin.y]);

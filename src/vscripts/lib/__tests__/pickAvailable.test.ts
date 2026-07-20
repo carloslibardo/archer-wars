@@ -36,3 +36,13 @@ describe("pickAvailable", () => {
         expect(pickAvailable([2, 3], [99], -1)).toEqual([2, 3]);
     });
 });
+
+describe("pickAvailable boundaries", () => {
+  it("requesting 0 picks nothing even when entries are free", () => {
+    expect(pickAvailable(["a", "b", "c"], [], 0)).toEqual([]);
+  });
+
+  it("requesting 0 with nothing free is still empty", () => {
+    expect(pickAvailable(["a"], ["a"], 0)).toEqual([]);
+  });
+});

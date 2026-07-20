@@ -1,12 +1,9 @@
 import { ScoreTracker } from "../lib/score";
 import { computeCatchupXpForAll } from "../lib/comebackXp";
+import { heroForPlayer } from "../lib/heroResolve";
+import { MAX_PLAYER_SLOTS } from "../lib/playerSlots";
 
 const CATCHUP_TICK_SECONDS = 10;
-// 10-slot FFA (see GameMode.ts's FFA_TEAMS) — max player index is 9. Kept as a
-// literal rather than a dota-lua-types constant since the exact constant name
-// (DOTA_MAX_PLAYERS vs DOTA_MAX_TEAM_PLAYERS vs similar) isn't verified here —
-// see PLAN2-BUILD-TODO.md.
-const MAX_PLAYER_SLOTS = 10;
 
 /**
  * Comeback economy — dossier/design spec: "no gold lost on death" (already
@@ -41,7 +38,9 @@ export class Comeback {
             // `PlayerResource.IsValidPlayerID`. `computeCatchupXpForAll` stays
             // framework-agnostic (plain `number` keys) so it's testable in
             // isolation from the engine's `PlayerID` type.
-            const hero = PlayerResource.GetSelectedHeroEntity(playerId as PlayerID);
+            // heroForPlayer, not GetSelectedHeroEntity: bots / re-classed players
+            // have an assigned-but-not-selected hero and were silently skipped.
+            const hero = heroForPlayer(playerId as PlayerID);
             if (hero && !hero.IsNull()) {
                 // applyBotDifficultyScaling=false (no bots in FFA); incrementTotal=true
                 // (catch-up XP should count toward total-earned-XP stats); cloneCount=0

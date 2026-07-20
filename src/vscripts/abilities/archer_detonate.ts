@@ -43,8 +43,13 @@ export class archer_detonate extends BaseAbility {
                 undefined,
             );
             ParticleManager.SetParticleControl(fx, 0, point);
+            // One particle index is created per charge — release it right after
+            // the last control point is set or the index pool leaks on every
+            // Detonate (same pattern as archer_holy_arrow.ts:63-64).
+            ParticleManager.ReleaseParticleIndex(fx);
         }
 
+        // TODO(vm): verify soundevent fires — no local validation possible
         caster.EmitSound("Hero_Clinkz.Strafe");
     }
 }

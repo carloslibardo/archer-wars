@@ -5,10 +5,25 @@
 // no panel-specific logic.
 $.Msg("Archer Wars Hud loaded");
 
+// ---------------------------------------------------------------------------
+// DEBUG INSTRUMENTATION GATE
+//
+// Everything below (AW-DIAG / AW-TIPDUMP / AW-TIPCHAIN / AW-HOVER / AW-ENTTIP)
+// is forensic tooling kept deliberately in-tree: it is what diagnosed the
+// 2026-07-08 loc-dictionary and native-tooltip outages and is the only probe
+// available for the headless smoke. It is NOT free for players — it walks up
+// to 4000 panels several times, dispatches real tooltip show/hide events into
+// the live HUD, and polls the cursor every 2s for 4 minutes. Restricted to
+// tools mode so retail clients pay nothing; the headless smoke on the VM runs
+// with -tools, so the smoke log keeps every probe it had.
+// ---------------------------------------------------------------------------
+const AW_DEBUG_INSTRUMENTATION = Game.IsInToolsMode();
+
 // Localization + hero-handle diagnostics, readable in the headless smoke's
 // console log (2026-07-08 "empty skills card / empty item tooltip" report).
 // Kept cheap: two probes at load, one delayed re-probe once heroes exist.
 (function () {
+    if (!AW_DEBUG_INSTRUMENTATION) return;
     function probe(tag: string): void {
         const bare = $.Localize("DOTA_Tooltip_ability_archer_arrow");
         const hashed = $.Localize("#DOTA_Tooltip_ability_archer_arrow");
@@ -28,6 +43,7 @@ $.Msg("Archer Wars Hud loaded");
 // renders, (c) whether an ABILITY tooltip renders for our custom ability vs a
 // vanilla one. That splits "layer dead" from "our data breaks it".
 (function () {
+    if (!AW_DEBUG_INSTRUMENTATION) return;
     const MAX_NODES = 4000;
 
     function rootPanel(): Panel {

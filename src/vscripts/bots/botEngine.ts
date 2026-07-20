@@ -25,10 +25,23 @@ interface AgentEntry {
     interval: number;
 }
 
+/**
+ * The engine currently allowed to drive bots. Two live engines would double
+ * every think tick (two order streams per bot, jittering each other's casts)
+ * and double the entity_hurt listener — so a second construction retires the
+ * first instead of quietly stacking on top of it. Construction sites are
+ * systems/e2eBots.driveWithEngine and systems/qualityGate (never both in one
+ * run, by design; this is the tripwire if that ever changes).
+ */
+let activeEngine: BotEngine | undefined;
+
 export class BotEngine {
     private readonly perception = new Perception(threatRegistry);
     private readonly agents = new Map<PlayerID, AgentEntry>();
     private started = false;
+    private stopped = false;
+    /** entity_hurt subscription, kept so stop() can unsubscribe. */
+    private hurtListener?: EventListenerID;
 
     constructor(
         private readonly shopZone: ShopZone,
@@ -53,7 +66,13 @@ export class BotEngine {
         // Shadow bot unfair, foes spread. Takes precedence over profileOverride
         // and the convar for any bot present in the map. Real matches unset.
         private readonly perBotDifficulty?: ReadonlyMap<PlayerID, DifficultyParams>,
-    ) {}
+    ) {
+        if (activeEngine !== undefined && activeEngine !== this) {
+            print("[BotEngine] WARNING: a second engine was constructed — retiring the previous one");
+            activeEngine.stop();
+        }
+        activeEngine = this;
+    }
 
     addBot(playerId: PlayerID): void {
         // NO IsFakeClient gate here. Real-match fill bots are seated via
@@ -104,14 +123,15 @@ export class BotEngine {
         return this.agents.size;
     }
 
-    /** Starts all think timers. Idempotent. */
+    /** Starts all think timers. Idempotent; a stopped engine never restarts. */
     start(): void {
-        if (this.started) return;
+        if (this.started || this.stopped) return;
         this.started = true;
         // Shared velocity tracks tick once per base interval, before agents.
         // Guarded (see startAgentTimer): a throw here would drop this timer and
         // freeze velocity tracking for every bot.
         Timers.CreateTimer(BASE_THINK_INTERVAL, () => {
+            if (this.halted()) return undefined; // timers.lua drops a timer that returns nil
             const [ok, err] = pcall(() => this.perception.updateTracks());
             if (!ok) print(`[BotEngine] perception tick error: ${tostring(err)}`);
             return BASE_THINK_INTERVAL;
@@ -119,7 +139,7 @@ export class BotEngine {
         // Being hit reveals the attacker's direction (BotAgent.onDamaged) —
         // without this, a bot sniped from beyond its vision never reacts
         // until its retreat threshold.
-        ListenToGameEvent("entity_hurt", event => this.onEntityHurt(event), undefined);
+        this.hurtListener = ListenToGameEvent("entity_hurt", event => this.onEntityHurt(event), undefined);
         for (const [playerId, entry] of this.agents) {
             this.startAgentTimer(playerId, entry);
         }
@@ -140,6 +160,7 @@ export class BotEngine {
      */
     private startHeartbeat(): void {
         Timers.CreateTimer(HEARTBEAT_INTERVAL, () => {
+            if (this.halted()) return undefined;
             let alive = 0;
             let seenPairs = 0;
             let arrowsReady = 0;
@@ -175,7 +196,9 @@ export class BotEngine {
 
     private onEntityHurt(event: EntityHurtEvent): void {
         const victim = EntIndexToHScript(event.entindex_killed) as CDOTA_BaseNPC | undefined;
-        if (!victim || !victim.IsRealHero()) return;
+        // IsNull() before any method call: the handle can already be freed by
+        // the time the event fires (same guard the attacker below has had).
+        if (!victim || victim.IsNull() || !victim.IsRealHero()) return;
         const entry = this.agents.get(victim.GetPlayerOwnerID());
         if (!entry) return; // humans / undriven players
         const attacker = EntIndexToHScript(event.entindex_attacker) as CDOTA_BaseNPC | undefined;
@@ -185,8 +208,40 @@ export class BotEngine {
         entry.agent.onDamaged({ x: pos.x, y: pos.y });
     }
 
+    /**
+     * Stops driving: cancels every timer (they end by returning nil on their
+     * next fire — timers.lua only re-inserts on a numeric return), drops the
+     * entity_hurt subscription and clears the roster. Idempotent.
+     */
+    stop(): void {
+        if (this.stopped) return;
+        this.stopped = true;
+        if (this.hurtListener !== undefined) {
+            StopListeningToGameEvent(this.hurtListener);
+            this.hurtListener = undefined;
+        }
+        this.agents.clear();
+        if (activeEngine === this) activeEngine = undefined;
+        print("[BotEngine] stopped");
+    }
+
+    /**
+     * True once the engine is stopped OR the match is over: after POST_GAME
+     * there is nothing to drive, and thinking on into the post-game freeze just
+     * burns ticks (and spams orders at heroes the engine no longer controls).
+     */
+    private halted(): boolean {
+        if (this.stopped) return true;
+        if (GameRules.State_Get() >= GameState.POST_GAME) {
+            this.stop();
+            return true;
+        }
+        return false;
+    }
+
     private startAgentTimer(playerId: PlayerID, entry: AgentEntry): void {
         Timers.CreateTimer(entry.interval + 0.01 * playerId, () => {
+            if (this.halted()) return undefined;
             // timers.lua DROPS a timer whose callback throws — it only
             // re-inserts on success (see ExecuteTimers). So a single nil-index
             // in one think() would permanently kill that bot's loop: no

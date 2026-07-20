@@ -44,8 +44,8 @@ import { DifficultyParams, showcaseTierForBot, starTierForBot } from "../bots/di
 import { ALLOWED_ARCHER_HEROES, TIER_LOCKED_HERO_LIST } from "./heroPick";
 import { STIPEND_TICK_SECONDS, grantStipend, validationEnabled } from "./validationMode";
 import { validationLedger } from "./validationLedger";
+import { MAX_PLAYER_SLOTS } from "../lib/playerSlots";
 
-const MAX_PLAYER_SLOTS = 24;
 const SEARCH_RADIUS = 6000;
 /** Distinct classes to drive in the showcase — one bot per class (all 42 cells). */
 const SHOWCASE_CLASS_COUNT = 7;
@@ -399,7 +399,15 @@ export class E2EBots {
                 false,
             );
             if (hero) {
-                this.fillBotIds.push(hero.GetPlayerOwnerID());
+                // A seated bot with no owner id (-1) would poison every
+                // botsToDrive() consumer (class assignment, engine drive),
+                // so drop it loudly instead of driving a bogus seat.
+                const ownerId = hero.GetPlayerOwnerID();
+                if (ownerId >= 0) {
+                    this.fillBotIds.push(ownerId);
+                } else {
+                    print(`[BOTS] seated bot on team ${teams[i]} has no player owner (-1) — not driving it`);
+                }
             } else {
                 print(`[BOTS] AddBotPlayerWithEntityScript returned nothing for team ${teams[i]}`);
             }

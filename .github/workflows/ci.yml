@@ -9,11 +9,25 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
+        with:
+          # Pinned: "latest" silently moves the toolchain under CI and a bun
+          # release has broken the tstl build before. Bump deliberately.
+          bun-version: 1.3.14
       - run: bun install --frozen-lockfile
       - run: bunx tsc --noEmit -p src/vscripts/tsconfig.json
       - run: bunx tsc --noEmit -p src/panorama/tsconfig.json
       - run: bun run build
-      - run: bunx vitest run --passWithNoTests
+      # No --passWithNoTests: an empty/mis-globbed suite must fail CI loudly
+      # rather than report green.
+      - run: bunx vitest run
+      # mapgen is the Python vmap transformer (arena terrain + spawn ring); its
+      # pytest suite is the only coverage those generators have.
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+      - run: pip install pytest
+      - name: mapgen python tests
+        run: python -m pytest mapgen -q
       # arena.json is the hand-consumed terrain-generator contract — fail if a
       # balance-knob edit to ARENA left the committed JSON stale.
       - name: arena.json in sync with ARENA manifest

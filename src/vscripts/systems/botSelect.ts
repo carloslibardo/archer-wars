@@ -1,4 +1,6 @@
 import { DIFFICULTY_ORDER } from "../bots/difficulty";
+import { MAX_PLAYER_SLOTS, firstHumanSeat } from "../lib/playerSlots";
+import { normalizeFlag } from "../lib/wireFlags";
 
 /**
  * Host-only pre-game bot-selection panel backend. The host picks (1) whether to
@@ -22,7 +24,6 @@ import { DIFFICULTY_ORDER } from "../bots/difficulty";
  * durable state, unlike fire-once events). The row also carries hostPlayerId so
  * the panel can hide itself for non-hosts.
  */
-const MAX_PLAYER_SLOTS = 24;
 const FFA_SLOTS = 10;
 /** Host occupies one FFA slot, so at most FFA_SLOTS - 1 bots can be seated. */
 const MAX_BOT_COUNT = FFA_SLOTS - 1;
@@ -73,9 +74,10 @@ export class BotSelect {
 
     private onSetFill(playerId: PlayerID, enabled: boolean | 0 | 1): void {
         if (!this.authorize(playerId)) return;
-        // NetworkedData turns the wire boolean into 0|1 server-side; `enabled ? 1 : 0`
-        // normalises either form.
-        const on = enabled ? 1 : 0;
+        // NetworkedData turns the wire boolean into 0|1 server-side, and in Lua
+        // `0` is TRUTHY — `enabled ? 1 : 0` wrote 1 for an explicit "off".
+        // lib/wireFlags.ts#normalizeFlag handles either form correctly.
+        const on = normalizeFlag(enabled);
         Convars.SetInt("archer_wars_fill_bots", on);
         print(`[BOTS] host set fill = ${on} (player ${playerId})`);
         this.publishConfig();
@@ -91,7 +93,7 @@ export class BotSelect {
         CustomNetTables.SetTableValue(BOT_CONFIG_TABLE, BOT_CONFIG_KEY, {
             count: Convars.GetInt("archer_wars_bot_count") ?? -1,
             difficulty: Convars.GetInt("archer_wars_bot_difficulty") ?? 1,
-            fill: fillOn ? 1 : 0,
+            fill: normalizeFlag(fillOn),
             hostPlayerId: host === undefined ? -1 : host,
         });
     }
@@ -107,15 +109,13 @@ export class BotSelect {
         return true;
     }
 
-    /** First connected human PlayerID (verbatim from systems/difficultyChat.ts). */
+    /** First connected human PlayerID (shared scan: lib/playerSlots.ts). */
     private hostPlayerId(): PlayerID | undefined {
-        for (let id = 0; id < MAX_PLAYER_SLOTS; id++) {
-            const playerId = id as PlayerID;
-            if (!PlayerResource.IsValidPlayerID(playerId)) continue;
-            if (PlayerResource.IsFakeClient(playerId)) continue;
-            return playerId;
-        }
-        return undefined;
+        const seat = firstHumanSeat(
+            id => PlayerResource.IsValidPlayerID(id as PlayerID),
+            id => PlayerResource.IsFakeClient(id as PlayerID),
+        );
+        return seat === undefined ? undefined : (seat as PlayerID);
     }
 
     /** Empty FFA slots = total FFA slots minus currently connected humans. */

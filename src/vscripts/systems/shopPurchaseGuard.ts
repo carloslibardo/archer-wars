@@ -1,5 +1,6 @@
 import { resolvePurchasedShopItem } from "../lib/itemCatalog";
 import { heroForPlayer } from "../lib/heroResolve";
+import { refundDecision } from "../lib/shopRefund";
 import { ShopZone } from "./shopZone";
 
 /**
@@ -38,14 +39,23 @@ export class ShopPurchaseGuard {
         const hero = heroForPlayer(event.PlayerID);
         if (!hero || hero.IsNull()) return;
 
-        const purchasedItem = hero.FindItemInInventory(event.itemname);
-        if (purchasedItem) hero.RemoveItem(purchasedItem);
+        // A recipe purchase has ALREADY combined by the time this event fires:
+        // the recipe name is gone from the inventory and the BUILT item is
+        // there instead, so looking up event.itemname found nothing and the
+        // player kept the upgrade plus the refund. lib/shopRefund.ts decides
+        // which name to pull.
+        const decision = refundDecision(event.itemname, resolved, false);
+        if (decision.removeItemName !== undefined) {
+            const purchasedItem = hero.FindItemInInventory(decision.removeItemName);
+            if (purchasedItem) hero.RemoveItem(purchasedItem);
+        }
 
-        PlayerResource.ModifyGold(event.PlayerID, resolved.cost, true, ModifyGoldReason.UNSPECIFIED);
+        PlayerResource.ModifyGold(event.PlayerID, decision.refundGold, true, ModifyGoldReason.UNSPECIFIED);
 
         print(
             `ShopPurchaseGuard: denied out-of-zone purchase of '${event.itemname}' ` +
-                `(${resolved.item.displayName}) for player ${event.PlayerID}, refunded ${resolved.cost}g`,
+                `(${resolved.item.displayName}) for player ${event.PlayerID}, removed ` +
+                `'${decision.removeItemName}', refunded ${decision.refundGold}g`,
         );
     }
 }

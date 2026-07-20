@@ -47,7 +47,7 @@ export class archer_explosive_arrow extends BaseAbility {
             bProvidesVision: true,
             iVisionRadius: 200,
         });
-        trackArrowLaunch({ ability: this, caster, abilityName: "archer_explosive_arrow", origin, dir, radius: 65, speed: adj.speed });
+        trackArrowLaunch({ ability: this, caster, abilityName: "archer_explosive_arrow", origin, dir, radius: 65, speed: adj.speed, distance: adj.distance });
         caster.EmitSound("Hero_Clinkz.StrafeCast");
     }
 

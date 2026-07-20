@@ -16,6 +16,28 @@ export const combatDiag = {
     arrowCasts: 0,
 };
 
+/**
+ * Verbose per-bot diagnostics (currently the BotAgent FSM transition log).
+ * Off by default: with ten bots those prints are per-transition console spam in
+ * a retail match, while the counters above already summarize the same activity
+ * once per heartbeat. Tools mode + `archer_wars_bot_diag 1` turns them on.
+ *
+ * Read once and cached — a convar lookup per bot per tick is pure overhead, and
+ * the typeof guards keep the pure-vitest environment (no Dota globals) working.
+ */
+let verboseCached: boolean | undefined;
+
+export function botDiagVerbose(): boolean {
+    if (verboseCached === undefined) {
+        verboseCached =
+            typeof IsInToolsMode !== "undefined" &&
+            IsInToolsMode() &&
+            typeof Convars !== "undefined" &&
+            (Convars.GetInt("archer_wars_bot_diag") ?? 0) > 0;
+    }
+    return verboseCached;
+}
+
 export function drainCombatDiag(): string {
     const d = combatDiag;
     const line =

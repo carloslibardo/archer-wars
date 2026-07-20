@@ -37,7 +37,7 @@ const astralCompassCounter = new HitCounterTracker();
  * an unrelated arrow and the item's own verify sees only base damage. No-op
  * for any other item. Not used in normal play.
  */
-export function primeCounterForTest(itemName: string, entindex: number, hitsNeeded: number): void {
+export function primeCounterForTest(itemName: string, casterEntIndex: number, hitsNeeded: number): void {
     const counter =
         itemName === "item_dual_arrows"
             ? dualArrowCounter
@@ -45,8 +45,12 @@ export function primeCounterForTest(itemName: string, entindex: number, hitsNeed
               ? astralCompassCounter
               : undefined;
     if (!counter || hitsNeeded < 1) return;
-    counter.reset(entindex);
-    for (let i = 0; i < hitsNeeded - 1; i++) counter.recordHit(entindex, hitsNeeded);
+    // Counters are keyed by PLAYER id, not entity index (see resolveArrowHit) —
+    // callers hand us the caster entindex, so resolve it the same way.
+    const caster = EntIndexToHScript(casterEntIndex as EntityIndex) as CDOTA_BaseNPC | undefined;
+    const key = caster !== undefined && !caster.IsNull() ? caster.GetPlayerOwnerID() : casterEntIndex;
+    counter.reset(key);
+    for (let i = 0; i < hitsNeeded - 1; i++) counter.recordHit(key, hitsNeeded);
 }
 
 /**
@@ -190,11 +194,17 @@ export function resolveArrowHit(params: ArrowHitParams): void {
         }
     }
 
+    // Every-Nth counters are keyed by the caster's PLAYER id, not its entity
+    // index: a class swap (ClassSelect's ReplaceHeroWith) gives the same player
+    // a brand-new hero entity, which reset the progress and leaked/recycled the
+    // old entindex key. The player id is stable for the whole match.
+    const counterKey = caster.GetPlayerOwnerID();
+
     // Astral Compass — every 3rd hit, calls down a star for extra damage + mana regen.
     const astralCompass = caster.FindItemInInventory("item_astral_compass");
     if (astralCompass && !params.isFollowUpArrow) {
         const every = astralCompass.GetSpecialValueFor("hits_needed");
-        if (astralCompassCounter.recordHit(caster.entindex(), every)) {
+        if (astralCompassCounter.recordHit(counterKey, every)) {
             ApplyDamage({
                 victim: target,
                 attacker: caster,
@@ -210,7 +220,7 @@ export function resolveArrowHit(params: ArrowHitParams): void {
     const dualArrows = caster.FindItemInInventory("item_dual_arrows");
     if (dualArrows && !params.isFollowUpArrow) {
         const every = dualArrows.GetSpecialValueFor("hits_needed");
-        if (dualArrowCounter.recordHit(caster.entindex(), every)) {
+        if (dualArrowCounter.recordHit(counterKey, every)) {
             resolveArrowHit({
                 ability,
                 caster,

@@ -1,9 +1,8 @@
-import { TIER_LOCKED_HEROES, nextTierProgress, tierForKills } from "../common/progression";
+import { TIER_LOCKED_HEROES, nextTierProgress } from "../common/progression";
 import { postJson } from "../lib/httpJson";
 import { ScoreTracker } from "../lib/score";
 import { e2eEnabled } from "./e2eBots";
-
-const MAX_PLAYER_SLOTS = 24;
+import { MAX_PLAYER_SLOTS } from "../lib/playerSlots";
 
 interface Profile {
     steamId: string;
@@ -51,7 +50,14 @@ export class Progression {
         const steamIds = humans.map(h => h.steamId);
         postJson("/profiles", { steamIds }, result => {
             const profiles = (result as { profiles?: Profile[] } | undefined)?.profiles;
-            if (!profiles) return; // fail-open: everyone stays zeroed
+            if (!profiles) {
+                // Fail-open: everyone stays zeroed, but re-arm the one-shot so
+                // the GAME_IN_PROGRESS call actually retries (the flag used to
+                // stay set on the CUSTOM_GAME_SETUP failure, permanently
+                // locking every human out of their tier-locked classes).
+                this.fetched = false;
+                return;
+            }
             for (const human of humans) {
                 for (const profile of profiles) {
                     if (profile.steamId !== human.steamId) continue;

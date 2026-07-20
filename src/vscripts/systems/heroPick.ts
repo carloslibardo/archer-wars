@@ -55,8 +55,12 @@ export class HeroPick {
         // sufficient; verified live in smokes 8-9, 2026-07-05).
         const fallbackHero = this.fallbackHero;
         PrecacheUnitByNameAsync(fallbackHero, () => {
+            // Carry the player's gold across the swap, exactly like a real
+            // class pick does (systems/classSelect.ts) — passing 0 here wiped
+            // the shop economy of anyone this safety net caught.
+            const gold = PlayerResource.GetGold(playerId);
             print(`HeroPick: precached '${fallbackHero}', replacing for player ${playerId}`);
-            PlayerResource.ReplaceHeroWith(playerId, fallbackHero, 0, 0);
+            PlayerResource.ReplaceHeroWith(playerId, fallbackHero, gold, 0);
         }, playerId);
 
         const player = PlayerResource.GetPlayer(playerId);

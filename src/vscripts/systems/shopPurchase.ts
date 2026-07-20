@@ -66,8 +66,15 @@ export class ShopPurchase {
         });
         if (!eligible) return;
 
+        // Grant FIRST, charge only on success: AddItemByName returns nil when
+        // the hero has no free inventory slot, and the old order charged the
+        // gold anyway (silent loss, no item, no message).
+        const granted = hero.AddItemByName(item.internalName);
+        if (!granted || granted.IsNull()) {
+            GameRules.SendCustomMessage("No free inventory slot — purchase cancelled.", hero.GetTeamNumber(), 0);
+            return;
+        }
         PlayerResource.SpendGold(playerId, item.cost, ModifyGoldReason.PURCHASE_ITEM);
-        hero.AddItemByName(item.internalName);
 
         // Purchase confirmation — many custom items are passive procs
         // (Dual Arrows, Mana Siphon, the elemental bows, ...) whose only other

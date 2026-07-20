@@ -1,13 +1,12 @@
 import { heroForPlayer } from "../lib/heroResolve";
 import { canPurchase } from "../lib/shopEligibility";
-import { explosiveChargeRegistry } from "../lib/explosiveChargeRegistrySingleton";
 import { ShopZone } from "../systems/shopZone";
 import { applyAimError, interceptPoint } from "./aim";
 import { DifficultyParams } from "./difficulty";
 import { DodgeAssessment, assessThreat, mostUrgent } from "./dodge";
 import { CanPath, ProgressTracker, pursuitDestination, rollHuntWaypoint, updateProgress } from "./huntNav";
-import { combatDiag } from "./combatDiag";
-import { AbilityState, CastPlan, adviseKit } from "./kits/kitAdvisor";
+import { botDiagVerbose, combatDiag } from "./combatDiag";
+import { AbilityState, CastPlan, adviseKit, isSniperBandHero, kitAbilityNames, preferredEngageBand } from "./kits/kitAdvisor";
 import { BotSnapshot, EnemyInfo, Perception } from "./perception";
 import { BotPersona } from "./persona";
 import { PlannedPurchase, nextPurchase, shouldCommitToShop, shouldShop } from "./shopBrain";
@@ -23,9 +22,6 @@ import { Vec2, add, dist, len, normalize, perp, rotate, scale, sub, vec } from "
  */
 type BotState = "hunt" | "engage" | "retreat" | "shop";
 
-const ENGAGE_BAND = 900;
-const SNIPER_BAND = 1400;
-const SNIPER_HERO = "npc_dota_hero_mirana"; // Sniper class overrides base mirana in place
 const DODGE_LOCK_SECONDS = 0.4;
 /**
  * How long ENGAGE holds all new orders after issuing a cast. Turning to face
@@ -44,15 +40,13 @@ const NO_CONTACT_ROAM_SECONDS = 10;
 const ORBIT_STEP_RADIANS = 0.45;
 const CLUSTER_RADIUS = 350;
 const DETONATE_NEAR_TARGET = 300;
-const KIT_ABILITY_NAMES = [
-    "archer_spread_shot",
-    "archer_sniper_shot",
-    "archer_hook",
-    "archer_explosive_arrow",
-    "archer_detonate",
-    "archer_holy_arrow",
-    "archer_scout_bird",
-];
+/**
+ * How long a target survives a brief excursion out of ENGAGE. Losing the id
+ * the instant a bot dips into HUNT/RETREAT (fog flicker, one dodge step) threw
+ * away selectTarget's stickiness bonus, so re-engaging picked a "new" target
+ * and paid the 200-400 ms target-switch hold-fire again — churn no human has.
+ */
+const TARGET_MEMORY_SECONDS = 3;
 
 export class BotAgent {
     public params: DifficultyParams;
@@ -62,6 +56,16 @@ export class BotAgent {
     private holdFireUntil = 0;
     /** No new engage orders before this while a cast order is in flight. */
     private castHoldUntil = 0;
+    /**
+     * True for the first tick after a cast order: the order can still be queued
+     * (turn not started), so GetCurrentActiveAbility() is legitimately empty
+     * and probing it would cancel the cast we just issued.
+     */
+    private castOrderPending = false;
+    /** Last tick spent in ENGAGE — feeds TARGET_MEMORY_SECONDS. */
+    private lastEngageAt = -1e9;
+    /** Reused across reflex() calls: one array instead of one per tick per bot. */
+    private readonly assessmentScratch: DodgeAssessment[] = [];
     private waypoint?: Vec2;
     private waypointSetAt = 0;
     private lastSeenEnemyPos?: Vec2;
@@ -142,11 +146,20 @@ export class BotAgent {
         if (snap.enemies.length > 0 || this.lastSeenEnemyPos) this.lastContactAt = snap.now;
         if (this.reflex(hero, snap)) return;
 
+        // ONE inventory scan + build-order lookup per tick, threaded into both
+        // readers (nextState's gold gate and shop()'s purchase) — they used to
+        // recompute the identical answer twice on every shop-eligible tick.
+        // ("none" never buys, so skip the inventory scan entirely for that tier.)
+        const next =
+            this.params.shoppingTier === "none"
+                ? undefined
+                : nextPurchase(this.ownedItems(hero), this.params.shoppingTier, this.shopRotate);
+
         const prevState = this.state;
-        this.state = this.nextState(hero, snap);
-        if (this.state !== prevState) {
-            // Transition log (low-volume): makes combat liveness visible in the
-            // console — pairs with the [BotEngine] heartbeat diagnostics.
+        this.state = this.nextState(snap, next);
+        if (this.state !== prevState && botDiagVerbose()) {
+            // Transition log (low-volume, diagnostics-gated): makes combat
+            // liveness visible — pairs with the [BotEngine] heartbeat counters.
             print(
                 `[BotAgent] p${this.playerId} ${prevState} -> ${this.state}` +
                     ` (${snap.enemies.length} enemy visible)`,
@@ -156,14 +169,16 @@ export class BotAgent {
         this.tryLocate(hero, snap, this.state);
         if (this.state === "engage") this.engage(hero, snap);
         else if (this.state === "retreat") this.retreat(hero, snap);
-        else if (this.state === "shop") this.shop(hero, snap);
+        else if (this.state === "shop") this.shop(hero, snap, next);
         else this.hunt(hero, snap);
     }
 
     // ---- reflex layer -------------------------------------------------
 
     private reflex(hero: CDOTA_BaseNPC_Hero, snap: BotSnapshot): boolean {
-        const assessments: DodgeAssessment[] = [];
+        if (snap.threats.length === 0) return false; // nothing in the air — skip the whole layer
+        const assessments = this.assessmentScratch;
+        assessments.length = 0; // reused buffer: no per-tick allocation
         for (const t of snap.threats) {
             const a = assessThreat(t, snap.selfPos, snap.now);
             if (a) assessments.push(a);
@@ -201,14 +216,13 @@ export class BotAgent {
 
     // ---- macro FSM -----------------------------------------------------
 
-    private nextState(hero: CDOTA_BaseNPC_Hero, snap: BotSnapshot): BotState {
+    private nextState(snap: BotSnapshot, next: PlannedPurchase | undefined): BotState {
         let threshold = this.params.retreatHpPct;
         if (this.params.dynamicRetreat && snap.enemies.length >= 2) {
             threshold = Math.min(0.5, threshold + 0.1); // outnumbered → leave earlier
         }
         if (snap.selfHpPct <= threshold && snap.enemies.length > 0) return "retreat";
 
-        const next = nextPurchase(this.ownedItems(hero), this.params.shoppingTier, this.shopRotate);
         const hasGold = shouldShop(snap.gold, next);
         // enemies are sorted nearest-first (perception); undefined = none visible.
         const nearestEnemyDist = snap.enemies.length > 0 ? snap.enemies[0].distance : undefined;
@@ -232,12 +246,12 @@ export class BotAgent {
     }
 
     private engage(hero: CDOTA_BaseNPC_Hero, snap: BotSnapshot): void {
-        const targetId = selectTarget(
-            snap.selfPos,
-            snap.enemies.map(e => ({ id: e.playerId, pos: e.pos, hpPct: e.hpPct })),
-            this.currentTargetId,
-        ) as PlayerID | undefined;
+        this.forgetStaleTarget(snap.now); // memory expires on elapsed time, not on FSM path
+        // EnemyInfo IS a TargetCandidate (same `playerId`/`pos`/`hpPct` fields),
+        // so the snapshot array passes straight through — no per-tick re-map.
+        const targetId = selectTarget(snap.selfPos, snap.enemies, this.currentTargetId) as PlayerID | undefined;
         if (targetId === undefined) return this.hunt(hero, snap);
+        this.lastEngageAt = snap.now;
 
         if (targetId !== this.currentTargetId) {
             this.currentTargetId = targetId;
@@ -251,8 +265,11 @@ export class BotAgent {
         combatDiag.engageTicks++;
         // Let an in-flight cast finish: any move/cast order now would cancel
         // the windup (see CAST_HOLD_SECONDS). GetCurrentActiveAbility clears
-        // once the cast completes or aborts, so this never over-holds.
-        if (snap.now < this.castHoldUntil && hero.GetCurrentActiveAbility() !== undefined) {
+        // once the cast completes or aborts, so this never over-holds — but on
+        // the FIRST tick after the order the ability is not active YET (the
+        // order is still queued), so that tick holds on the timer alone.
+        if (snap.now < this.castHoldUntil && (this.castOrderPending || hero.GetCurrentActiveAbility() !== undefined)) {
+            this.castOrderPending = false; // only the tick right after the order
             combatDiag.windupHolds++;
             return;
         }
@@ -262,16 +279,22 @@ export class BotAgent {
             return;
         }
 
-        const plan = adviseKit(hero.GetUnitName(), this.kitContext(hero, snap, enemy), this.abilityStates(hero));
-        if (plan) {
-            combatDiag.kitPlans++;
-            return this.executeCast(hero, snap, plan);
+        // kitTier 0 = basic arrow only: adviseKit would return undefined anyway,
+        // so skip building the ability states (one FindAbilityByName per kit
+        // ability) entirely on the tier that can never use them.
+        if (this.params.kitTier >= 1) {
+            const heroName = hero.GetUnitName();
+            const plan = adviseKit(heroName, this.kitContext(snap, enemy), this.abilityStates(hero, heroName));
+            if (plan) {
+                combatDiag.kitPlans++;
+                return this.executeCast(hero, snap, plan);
+            }
         }
         this.fireArrow(hero, snap, enemy);
     }
 
     private retreat(hero: CDOTA_BaseNPC_Hero, snap: BotSnapshot): void {
-        this.currentTargetId = undefined;
+        this.forgetStaleTarget(snap.now);
         let away = vec(0, 0);
         for (const e of snap.enemies) away = add(away, normalize(sub(snap.selfPos, e.pos)));
         // Straight-away can point past the rim wall (unpathable = frozen bot);
@@ -303,11 +326,13 @@ export class BotAgent {
         }
     }
 
-    private shop(hero: CDOTA_BaseNPC_Hero, snap: BotSnapshot): void {
-        const next = nextPurchase(this.ownedItems(hero), this.params.shoppingTier, this.shopRotate);
+    private shop(hero: CDOTA_BaseNPC_Hero, snap: BotSnapshot, next: PlannedPurchase | undefined): void {
         if (!next) return this.hunt(hero, snap);
         if (!snap.insideShopZone) {
-            if (snap.shopPos) hero.MoveToPosition(this.groundVector(snap.shopPos));
+            // No shop on this map at all → nothing to walk to; hunt instead of
+            // standing still (nearestShopPos returns undefined for no origins).
+            if (!snap.shopPos) return this.hunt(hero, snap);
+            hero.MoveToPosition(this.groundVector(snap.shopPos));
             return;
         }
         // Same rule humans face (systems/shopPurchase.ts): in zone + enough gold.
@@ -322,7 +347,7 @@ export class BotAgent {
     }
 
     private hunt(hero: CDOTA_BaseNPC_Hero, snap: BotSnapshot): void {
-        this.currentTargetId = undefined;
+        this.forgetStaleTarget(snap.now);
 
         // Stuck watchdog: an active destination with no ground covered means
         // the move order silently no-op'd (unpathable point, wall-pinned
@@ -368,6 +393,16 @@ export class BotAgent {
         hero.MoveToPosition(this.groundVector(this.waypoint));
     }
 
+    /**
+     * Drops the engage target only once the excursion out of ENGAGE stops
+     * being brief (TARGET_MEMORY_SECONDS) — a one-tick dip into HUNT/RETREAT
+     * keeps it, so re-engaging the same enemy keeps selectTarget's stickiness
+     * bonus and doesn't re-trigger the target-switch hold-fire.
+     */
+    private forgetStaleTarget(now: number): void {
+        if (now - this.lastEngageAt > TARGET_MEMORY_SECONDS) this.currentTargetId = undefined;
+    }
+
     // ---- locate (shared across all states, see tryLocate rules) --------
 
     /**
@@ -394,12 +429,16 @@ export class BotAgent {
 
     /** Strafe-orbit: move to a point rotated around the target at the preferred band. */
     private orbit(hero: CDOTA_BaseNPC_Hero, snap: BotSnapshot, enemy: EnemyInfo): void {
-        const band = hero.GetUnitName() === SNIPER_HERO ? SNIPER_BAND : ENGAGE_BAND;
+        // Band comes from the kit table (kits/kitAdvisor), the single home for
+        // the snipe range — and it covers BOTH snipe classes, including the
+        // tier-locked Deadeye on base hero npc_dota_hero_sniper.
+        const heroName = hero.GetUnitName();
+        const band = preferredEngageBand(heroName);
         // Clamp inside archer_arrow's 1500 cast range even for max-persona snipers.
         const preferred = Math.min((band + this.persona.rangeOffset) * (2 - this.persona.aggression), 1350);
         // Sniper Take Aim: hold still in band when nothing threatens.
         if (
-            hero.GetUnitName() === SNIPER_HERO &&
+            isSniperBandHero(heroName) &&
             snap.threats.length === 0 &&
             Math.abs(enemy.distance - preferred) < 150
         ) {
@@ -430,6 +469,7 @@ export class BotAgent {
         const withError = applyAimError(snap.selfPos, aimAt, this.params.aimErrorSigmaDeg, this.rng);
         hero.CastAbilityOnPosition(this.groundVector(withError), arrow, this.playerId);
         this.castHoldUntil = snap.now + CAST_HOLD_SECONDS;
+        this.castOrderPending = true;
         combatDiag.arrowCasts++;
         validationLedger.observeAbility(this.playerId, "archer_arrow", snap.now);
     }
@@ -444,14 +484,15 @@ export class BotAgent {
             hero.CastAbilityNoTarget(ability, this.playerId);
         }
         this.castHoldUntil = snap.now + CAST_HOLD_SECONDS;
+        this.castOrderPending = true;
         validationLedger.observeAbility(this.playerId, plan.abilityName, snap.now);
     }
 
-    private kitContext(hero: CDOTA_BaseNPC_Hero, snap: BotSnapshot, enemy: EnemyInfo) {
+    private kitContext(snap: BotSnapshot, enemy: EnemyInfo) {
         const clusterCount = snap.enemies.filter(e => dist(e.pos, enemy.pos) <= CLUSTER_RADIUS).length;
-        const plantedCharges = explosiveChargeRegistry
-            .peek(hero.entindex())
-            .filter(c => dist(vec(c.x, c.y), enemy.pos) <= DETONATE_NEAR_TARGET).length;
+        // Charges arrive on the snapshot (perception owns every engine read);
+        // the decision layer only measures them against the current target.
+        const plantedCharges = snap.ownCharges.filter(c => dist(c, enemy.pos) <= DETONATE_NEAR_TARGET).length;
         return {
             selfHpPct: snap.selfHpPct,
             target: {
@@ -466,8 +507,12 @@ export class BotAgent {
         };
     }
 
-    private abilityStates(hero: CDOTA_BaseNPC_Hero): AbilityState[] {
-        return KIT_ABILITY_NAMES.map(name => {
+    /**
+     * Castability probe for exactly the abilities this hero's kit can name
+     * (derived from the kit table, so a new class can never drift out of it).
+     */
+    private abilityStates(hero: CDOTA_BaseNPC_Hero, heroName: string): AbilityState[] {
+        return kitAbilityNames(heroName).map(name => {
             const ability = hero.FindAbilityByName(name);
             return { name, castable: ability != null && ability.IsFullyCastable() };
         });

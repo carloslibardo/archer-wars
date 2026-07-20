@@ -1,6 +1,6 @@
 import { reloadable } from "./lib/tstl-utils";
 import { ScoreTracker } from "./lib/score";
-import { SHOP_ITEMS } from "./lib/itemCatalog";
+import { ALL_PURCHASABLE_ITEMS } from "./lib/itemCatalog";
 import { HeroPick, ALLOWED_ARCHER_HEROES, TIER_LOCKED_HERO_LIST } from "./systems/heroPick";
 import { ClassSelect } from "./systems/classSelect";
 import { Progression } from "./systems/progression";
@@ -18,6 +18,8 @@ import { MapBounds } from "./systems/mapBounds";
 import { ARENA } from "./lib/arenaManifest";
 import { parseGoldCommand } from "./lib/goldCommand";
 import { PROJECTILE_BY_ELEMENT, VICTIM_FX } from "./lib/elementalVisuals";
+import { heroForPlayer } from "./lib/heroResolve";
+import { resolveKillCredit } from "./lib/killCredit";
 
 // Abilities (imported for side-effect registration — TSTL only emits files
 // that are transitively reachable from the entry point).
@@ -83,6 +85,8 @@ const RESPAWN_SECONDS = 5;
 // rather than relying on Dota's implicit, untuned default hero bounty.
 const KILL_BOUNTY_GOLD = 150;
 const KILL_BOUNTY_XP = 160;
+/** Bounded retries for the tools-only hover-item seeding timer (5s apart). */
+const HOVER_ITEM_MAX_RETRIES = 10;
 const FFA_TEAMS = [
     DotaTeam.GOODGUYS, DotaTeam.BADGUYS,
     DotaTeam.CUSTOM_1, DotaTeam.CUSTOM_2, DotaTeam.CUSTOM_3, DotaTeam.CUSTOM_4,
@@ -129,11 +133,22 @@ export class GameMode {
         PrecacheResource("particle", VICTIM_FX.frost.effect, context);
         PrecacheResource("particle", VICTIM_FX.lightning.effect, context);
         PrecacheResource("particle", "particles/status_fx/status_effect_frost.vpcf", context);
+        // Hook/grapple rope + its end-of-pull stun overhead FX
+        // (abilities/archer_hook.ts, abilities/hookTravelRope.ts,
+        // modifiers/modifier_grapple_stun.ts).
+        PrecacheResource("particle", "particles/units/heroes/hero_pudge/pudge_meathook.vpcf", context);
+        PrecacheResource("particle", "particles/generic_gameplay/generic_stunned.vpcf", context);
+        // Frost element's on-hit ice burst (lib/arrowHitPipeline.ts#applyElementalEffect).
+        PrecacheResource("particle", "particles/units/heroes/hero_crystalmaiden/maiden_crystal_nova_explosion.vpcf", context);
         // Shop-zone ground ring marker (systems/shopZone.ts#ensureMarker).
         PrecacheResource("particle", "particles/ui_mouseactions/range_display.vpcf", context);
         // Shop centrepiece unit spawned at runtime (systems/shopZone.ts#ensureStructure).
         // Precaching the unit pulls in its Model; belt-and-suspenders the model too.
         PrecacheUnitByNameSync("npc_archer_shop", context);
+        // Runtime-spawned ability units (items/item_archer_ward.ts,
+        // abilities/archer_scout_bird.ts).
+        PrecacheUnitByNameSync("npc_archer_ward", context);
+        PrecacheUnitByNameSync("npc_archer_scout_bird", context);
         PrecacheResource("model", "models/props_structures/tower_good.vmdl", context);
 
         // Custom heroes are never the map's forced hero, so the engine won't
@@ -167,6 +182,7 @@ export class GameMode {
         Convars.RegisterConvar("archer_wars_fill_bots", "1", "Fill empty FFA slots with bots in real matches (1 = on)", ConVarFlags.NONE);
         Convars.RegisterConvar("archer_wars_bot_difficulty", "1", "Bot difficulty: 0 easy, 1 medium, 2 hard, 3 unfair", ConVarFlags.NONE);
         Convars.RegisterConvar("archer_wars_bot_count", "-1", "Host-chosen bot count (-1 = fill all empty FFA slots, 0 = none)", ConVarFlags.NONE);
+        Convars.RegisterConvar("archer_wars_bot_diag", "0", "Verbose per-bot FSM transition logs (tools only, 0 = off)", ConVarFlags.NONE);
         // When the addon activates, create a new instance of this GameMode class.
         GameRules.Addon = new GameMode();
     }
@@ -236,8 +252,7 @@ export class GameMode {
         // dossier: "no gold lost on death" — GetGoldTickTime(999) above already
         // suppresses passive gold ticks; SetLoseGoldOnDeath is the other half
         // (Dota's default death-gold-loss uses a percentage of current gold,
-        // vs. XP, which we don't want here). Name/signature unverified by a
-        // real compile — see PLAN2-BUILD-TODO.md.
+        // vs. XP, which we don't want here).
         mode.SetLoseGoldOnDeath(false);
         // Native item store (scripts/shops.txt lists the 19 custom items):
         // universal shop mode delivers purchases straight to the inventory
@@ -262,11 +277,12 @@ export class GameMode {
         print(`[GOLD] granted ${amount} to player ${event.playerid}`);
     }
 
-    // Mirrors `lib/itemCatalog.ts#SHOP_ITEMS` into a net table once at game
+    // Mirrors `lib/itemCatalog.ts#ALL_PURCHASABLE_ITEMS` (the 19 catalog items
+    // plus the Marksman's Luck upgrade tiers) into a net table once at game
     // start so the Panorama shop panel (design spec Phase 8) has a single
     // source of truth for names/costs instead of hand-duplicating the list.
     private publishShopCatalog(): void {
-        for (const item of SHOP_ITEMS) {
+        for (const item of ALL_PURCHASABLE_ITEMS) {
             CustomNetTables.SetTableValue("archer_wars_shop_catalog", item.internalName, {
                 displayName: item.displayName,
                 tab: item.tab,
@@ -322,9 +338,21 @@ export class GameMode {
             // dead" apart from "only our custom data breaks them". Tools-only
             // convar; inert in real matches.
             if (IsInToolsMode() && Convars.GetInt("archer_wars_e2e_hoveritems") === 1) {
+                let hoverItemRetries = HOVER_ITEM_MAX_RETRIES;
                 Timers.CreateTimer(30, () => {
-                    const hero = PlayerResource.GetSelectedHeroEntity(0 as PlayerID);
-                    if (!hero || hero.IsNull()) return 5;
+                    // heroForPlayer: player 0 is force-spawned/re-classed, so
+                    // the SELECTED accessor can be nil forever — and the retry
+                    // is bounded so a genuinely heroless run stops re-arming
+                    // this timer for the rest of the match.
+                    const hero = heroForPlayer(0 as PlayerID);
+                    if (!hero || hero.IsNull()) {
+                        hoverItemRetries -= 1;
+                        if (hoverItemRetries <= 0) {
+                            print("[HOVERITEMS] gave up: no hero for player 0");
+                            return undefined;
+                        }
+                        return 5;
+                    }
                     hero.AddItemByName("item_blink");
                     hero.AddItemByName("item_dual_arrows");
                     print("[HOVERITEMS] granted item_blink + item_dual_arrows to player 0");
@@ -378,7 +406,17 @@ export class GameMode {
 
         const attacker = EntIndexToHScript(event.entindex_attacker) as CDOTA_BaseNPC | undefined;
         const owner = attacker?.GetPlayerOwnerID();
-        if (owner === undefined || owner === -1 || owner === killed.GetPlayerOwnerID()) return; // no self-kill credit
+        // No self-kill credit, and nothing at all once the match is decided:
+        // ScoreTracker refuses to score post-win and reports total 0, which
+        // used to be written straight over the killer's score net-table row
+        // (wiping the final scoreboard) while the bounty was still paid.
+        // The WINNING kill itself still runs — the winner is set BY it.
+        const { credit } = resolveKillCredit({
+            attackerOwner: owner,
+            victimOwner: killed.GetPlayerOwnerID(),
+            alreadyWon: this.score.winner !== undefined,
+        });
+        if (!credit || owner === undefined) return; // owner check also narrows the type for TS
 
         // Fund the shop economy + hero leveling explicitly (see KILL_BOUNTY_* /
         // in-match leveling design). XP drives the auto-level system; gold the shop.

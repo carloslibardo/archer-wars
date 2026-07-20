@@ -44,3 +44,18 @@ describe("plannedAbilityLevels", () => {
     expect(SLOT_PRIORITY.length).toBe(totalMax);
   });
 });
+
+describe("plannedAbilityLevels boundaries", () => {
+  it("levels nothing at hero level 0", () => {
+    expect(plannedAbilityLevels(0)).toEqual([0, 0, 0, 0, 0, 0]);
+  });
+
+  it("clamps far past the end of the priority list to the full build", () => {
+    expect(plannedAbilityLevels(99)).toEqual(plannedAbilityLevels(SLOT_PRIORITY.length));
+    expect(plannedAbilityLevels(99)).toEqual([...SLOT_MAX_LEVELS]);
+  });
+
+  it("treats a negative hero level as 0 rather than throwing", () => {
+    expect(plannedAbilityLevels(-3)).toEqual([0, 0, 0, 0, 0, 0]);
+  });
+});

@@ -8,8 +8,15 @@
 export class HitCounterTracker {
     private counts = new Map<number, number>();
 
-    /** Records a hit for `id`; returns true and resets the counter when it reaches `every`. */
+    /**
+     * Records a hit for `id`; returns true and resets the counter when it
+     * reaches `every`. A non-positive `every` (a missing/zero KV value read
+     * through GetSpecialValueFor) would otherwise make EVERY hit a trigger —
+     * refuse instead, so a KV typo degrades to "item does nothing" rather than
+     * "item procs on every arrow".
+     */
     recordHit(id: number, every: number): boolean {
+        if (every < 1) return false;
         const next = (this.counts.get(id) ?? 0) + 1;
         if (next >= every) {
             this.counts.set(id, 0);

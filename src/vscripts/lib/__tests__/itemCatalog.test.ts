@@ -1,9 +1,30 @@
 import { describe, expect, it } from "vitest";
-import { CUT_ITEMS, findShopItem, resolvePurchasedShopItem, SHOP_ITEMS } from "../itemCatalog";
+import {
+  ALL_PURCHASABLE_ITEMS,
+  CUT_ITEMS,
+  findShopItem,
+  resolvePurchasedShopItem,
+  SHOP_ITEMS,
+  UPGRADE_TIER_ITEMS,
+} from "../itemCatalog";
 
 describe("SHOP_ITEMS", () => {
   it("has exactly 19 entries, matching the dossier's '19 unique items' claim", () => {
+    // Upgrade TIERS (Marksman's Luck 2/3) live in UPGRADE_TIER_ITEMS, not here:
+    // the dossier counts them as one item, and SHOP_ITEMS doubles as the
+    // "demonstrate each item once" contract for the showcase / quality gate /
+    // bot validation build.
     expect(SHOP_ITEMS.length).toBe(19);
+  });
+
+  it("exposes the purchasable Marksman's Luck tiers at their KV costs (600/1200/1800)", () => {
+    // Regression lock: tiers 2/3 ship in shops.txt but had no catalog entry, so
+    // resolvePurchasedShopItem returned undefined and ShopPurchaseGuard never
+    // refunded an out-of-zone buy of them.
+    expect(ALL_PURCHASABLE_ITEMS.length).toBe(SHOP_ITEMS.length + UPGRADE_TIER_ITEMS.length);
+    expect(findShopItem("item_marksmans_luck")!.cost).toBe(600);
+    expect(findShopItem("item_marksmans_luck_2")!.cost).toBe(1200);
+    expect(findShopItem("item_marksmans_luck_3")!.cost).toBe(1800);
   });
 
   it("has unique internal names", () => {
@@ -58,13 +79,22 @@ describe("resolvePurchasedShopItem", () => {
   });
 
   it("resolves every recipeCost-bearing item's recipe name", () => {
-    for (const item of SHOP_ITEMS) {
+    for (const item of ALL_PURCHASABLE_ITEMS) {
       if (item.recipeCost === undefined) continue;
       const recipeName = "item_recipe_" + item.internalName.slice("item_".length);
       const resolved = resolvePurchasedShopItem(recipeName);
       expect(resolved?.item.internalName).toBe(item.internalName);
       expect(resolved?.cost).toBe(item.recipeCost);
     }
+  });
+
+  it("resolves the Marksman's Luck tier recipes to their built item at recipe cost", () => {
+    const t2 = resolvePurchasedShopItem("item_recipe_marksmans_luck_2");
+    expect(t2?.item.internalName).toBe("item_marksmans_luck_2");
+    expect(t2?.cost).toBe(600);
+    const t3 = resolvePurchasedShopItem("item_recipe_marksmans_luck_3");
+    expect(t3?.item.internalName).toBe("item_marksmans_luck_3");
+    expect(t3?.cost).toBe(600);
   });
 
   it("returns undefined for unrelated / stock items", () => {

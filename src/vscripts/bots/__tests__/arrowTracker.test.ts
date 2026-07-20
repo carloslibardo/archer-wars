@@ -49,13 +49,25 @@ describe("arrowTracker", () => {
     expect(threatExpired(zone, 2.1)).toBe(true);
   });
 
-  it("live() prunes expired records", () => {
+  // prune() replaced the old live(now) side-effect filter: pruning is engine-tick
+  // work (Perception.updateTracks) done once for all bots, and live() now just
+  // hands back the stable array — readers re-check expiry themselves
+  // (dodge.perceivedThreats), so a record expiring between prunes is still safe.
+  it("prune() drops expired records", () => {
     const registry = new ThreatRegistry();
     registry.track(arrow({ firedAt: 0 }));
     registry.track(arrow({ firedAt: 5 }));
-    const live = registry.live(5.1);
+    registry.prune(5.1);
+    const live = registry.live();
     expect(live.length).toBe(1);
     expect(live[0].firedAt).toBe(5);
+  });
+
+  it("live() returns a stable reference and does not prune", () => {
+    const registry = new ThreatRegistry();
+    registry.track(arrow({ firedAt: 0 }));
+    expect(registry.live()).toBe(registry.live()); // same array, no per-call copy
+    expect(registry.live().length).toBe(1); // still there: only prune() removes
   });
 
   it("caps the registry, dropping oldest", () => {
@@ -63,7 +75,7 @@ describe("arrowTracker", () => {
     for (let i = 0; i < MAX_TRACKED_THREATS + 10; i++) {
       registry.track(arrow({ firedAt: 1000 + i })); // far future = never expires yet
     }
-    const live = registry.live(0);
+    const live = registry.live();
     expect(live.length).toBe(MAX_TRACKED_THREATS);
     expect(live[0].firedAt).toBe(1010); // first 10 dropped
   });

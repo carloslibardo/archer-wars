@@ -138,13 +138,27 @@ export class modifier_grapple_pull extends BaseModifier {
             ParticleManager.ReleaseParticleIndex(this.chainPfx);
             this.chainPfx = undefined;
         }
+        // OnDestroy also runs when the parent DIES mid-reel (a hooked archer can
+        // be finished off by someone else while being pulled). FindClearSpaceForUnit
+        // and AddNewModifier on a dead/removed entity are the classic
+        // "attempt to index a nil value" script errors, so gate on liveness.
         const me = this.GetParent();
+        if (me === undefined || me.IsNull() || !me.IsAlive()) return;
         FindClearSpaceForUnit(me, me.GetAbsOrigin(), true);
         if (this.arrived && this.stunDuration > 0) {
             me.AddNewModifier(this.GetCaster(), this.GetAbility(), "modifier_grapple_stun", {
                 duration: this.stunDuration,
             });
         }
+    }
+
+    // TRUE deliberately: the reel is a positional effect on a living unit. If
+    // the target dies mid-pull there is nothing left to reel or stun, and the
+    // modifier surviving onto the respawned hero would re-root it (CheckState
+    // ROOTED) at its fountain. Declared explicitly so the engine default is
+    // never in question.
+    RemoveOnDeath(): boolean {
+        return true;
     }
 
     IsHidden(): boolean {

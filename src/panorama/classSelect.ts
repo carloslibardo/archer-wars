@@ -9,6 +9,9 @@
     const panel = $("#ClassSelectPanel");
     if (!panel) return;
 
+    // Diagnostic logging is for the headless smoke / local tools runs only.
+    const DEBUG = Game.IsInToolsMode();
+
     let locked = false;
 
     // Card panel id -> internal custom-hero unit name
@@ -40,11 +43,23 @@
     // 2026-07-05 click investigation was installed. Card clicks go through
     // plain SetPanelEvent("onactivate") above, which needs no global hook.
 
-    // Tier-locked cards: heroName + panel-id of the progress label.
-    const TIER_CARDS: { [panelId: string]: { heroName: string; atKills: number; progressLabelId: string } } = {
-        ClassCardRanger: { heroName: "npc_dota_hero_hoodwink", atKills: 25, progressLabelId: "ClassCardRangerProgress" },
-        ClassCardTrapper: { heroName: "npc_dota_hero_medusa", atKills: 200, progressLabelId: "ClassCardTrapperProgress" },
-        ClassCardDeadeye: { heroName: "npc_dota_hero_sniper", atKills: 500, progressLabelId: "ClassCardDeadeyeProgress" },
+    // Tier-locked cards: heroName + panel-ids of the two lock labels.
+    //
+    // THRESHOLDS ARE MIRRORED, NOT IMPORTED. The authority is
+    // `src/vscripts/common/progression.ts` (TIERS + TIER_LOCKED_HEROES), but a
+    // panorama file CANNOT import it: these files are loaded by hud.xml's
+    // <scripts> block as PLAIN SCRIPTS, and a single `import` turns the tsc
+    // output into an ES module (bare `import`/`export` statements the panorama
+    // JS host cannot resolve); src/panorama/tsconfig.json's rootDir also
+    // excludes src/vscripts. `lib/__tests__/panoramaTierThresholds.test.ts`
+    // parses THIS table and fails if it drifts from progression.ts, so the
+    // duplication cannot rot silently. Keep both in sync.
+    const TIER_CARDS: {
+        [panelId: string]: { heroName: string; tierName: string; atKills: number; progressLabelId: string; lockLabelId: string };
+    } = {
+        ClassCardRanger: { heroName: "npc_dota_hero_hoodwink", tierName: "Bronze", atKills: 25, progressLabelId: "ClassCardRangerProgress", lockLabelId: "ClassCardRangerLock" },
+        ClassCardTrapper: { heroName: "npc_dota_hero_medusa", tierName: "Gold", atKills: 200, progressLabelId: "ClassCardTrapperProgress", lockLabelId: "ClassCardTrapperLock" },
+        ClassCardDeadeye: { heroName: "npc_dota_hero_sniper", tierName: "Diamond", atKills: 500, progressLabelId: "ClassCardDeadeyeProgress", lockLabelId: "ClassCardDeadeyeLock" },
     };
 
     function myProgress(): { lifetimeKills: number; unlocks: Record<string, 1> } | undefined {
@@ -64,6 +79,13 @@
             const label = $("#" + meta.progressLabelId) as LabelPanel | null;
             if (label) {
                 label.text = unlocked ? "" : `Your lifetime kills: ${progress ? progress.lifetimeKills : 0} / ${meta.atKills}`;
+            }
+            // The lock headline was hardcoded in hud.xml with its own copy of
+            // the threshold — rewrite it from TIER_CARDS so there is exactly
+            // one number to keep in sync per tier.
+            const lockLabel = $("#" + meta.lockLabelId) as LabelPanel | null;
+            if (lockLabel) {
+                lockLabel.text = `Unlock at ${meta.tierName} — ${meta.atKills} lifetime kills`;
             }
         }
     }
@@ -130,7 +152,8 @@
         updateVisibility();
         // Diagnostic heartbeat (~2s): every input to the visibility decision,
         // so a headless smoke log shows exactly why the overlay is shown/hidden.
-        if (pollTick % 8 === 0) {
+        // Tools-mode only — in a retail match this is pure console spam.
+        if (DEBUG && pollTick % 8 === 0) {
             const localId = Players.GetLocalPlayer();
             const entry = CustomNetTables.GetTableValue("archer_wars_class", String(localId));
             $.Msg(
@@ -140,7 +163,13 @@
             );
         }
         pollTick++;
-        if (!locked) $.Schedule(0.25, poll);
+        // Terminal conditions: the pick is locked (the race this poll exists to
+        // close is over) OR the match reached POST_GAME (no pick is possible
+        // any more). Previously only `locked` stopped it, so an unseated
+        // spectator client re-scheduled this 4x/second for the whole match and
+        // on past the end screen.
+        if (locked || Game.GetState() >= DOTA_GameState.DOTA_GAMERULES_STATE_POST_GAME) return;
+        $.Schedule(0.25, poll);
     }
     poll();
 })();

@@ -12,6 +12,9 @@ export class archer_fade extends BaseAbility {
         const caster = this.GetCaster();
         const duration = this.GetSpecialValueFor("duration");
         caster.AddNewModifier(caster, this, "modifier_archer_fade", { duration });
-        caster.EmitSound("Hero_Bounty_Hunter.Jinada.Activate");
+        // Stock soundevents use "BountyHunter" (no underscore) and there is no
+        // ".Activate" suffix on Jinada — the old name silently never played.
+        // TODO(vm): verify soundevent fires — no local validation possible
+        caster.EmitSound("Hero_BountyHunter.Jinada");
     }
 }
