@@ -2,6 +2,7 @@ import { BaseAbility, registerAbility } from "../lib/dota_ts_adapter";
 import { resolveArrowHit } from "../lib/arrowHitPipeline";
 import { arrowElementCharge } from "../lib/arrowElementCharge";
 import { arrowAimDirection, consumeArrowLaunchSpeed, fireArrow, resolveHitRadius } from "../lib/arrowLaunch";
+import { probeProjectileCallback } from "../lib/projectileCallbackProbe";
 import { rollArrowVisualFor } from "../lib/elementalVisuals";
 
 /**
@@ -43,6 +44,7 @@ export class archer_sniper_shot extends BaseAbility {
 
     /** See archer_arrow.ts — handle variant keys the elemental charge per projectile. */
     OnProjectileHitHandle(target: CDOTA_BaseNPC | undefined, _location: Vector, handle: ProjectileID): boolean {
+        probeProjectileCallback("handle", "archer_sniper_shot");
         if (!target) {
             arrowElementCharge.clearProjectile(handle);
             return true;
@@ -60,6 +62,7 @@ export class archer_sniper_shot extends BaseAbility {
     }
 
     OnProjectileHit(target: CDOTA_BaseNPC | undefined, _location: Vector): boolean {
+        probeProjectileCallback("plain", "archer_sniper_shot");
         if (!target) return true;
         resolveArrowHit({
             ability: this,

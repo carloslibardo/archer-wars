@@ -7,11 +7,21 @@
 // omitted is inherited from the base hero being overridden. That is why the
 // attribute block is repeated verbatim per class rather than stated once here.
 //
-// STILL INHERITED (not pinned, known gap): the base heroes' stock TALENT slots
-// (Ability10–Ability17 by Dota convention) point at stock spells that these
-// classes do not have. Blanking them needs the slot indices verified against a
-// stock npc_heroes.txt, which is only readable from a Dota install — not
-// present on the dev Mac. Verify in-VM and blank there.
+// STILL INHERITED — RESOLVED 2026-07-20, no KV change needed. A live ability-slot
+// dump on the VM (`archer_wars_vm_diag 1`, markers `[VMDIAG] slot`) settled what
+// the in-place override actually leaves behind, since stock npc_heroes.txt is
+// packed compressed inside pak01 and cannot be read directly:
+//   - TALENTS (special_bonus_*) are inherited but sit at LEVEL 0. This game has
+//     no talent UI and autoLevelPlan only reaches the six archer slots, so they
+//     can never be picked. Inert — blanking them in KV would be busywork.
+//   - Stock MAP abilities (ability_capture, abyssal_underlord_portal_warp,
+//     twin_gate_portal_warp, ability_lamp_use) come in at level 1 on every hero.
+//     Harmless here: this map has no outposts, portals, gates or lamps.
+//   - INNATES are the real leak — live at level 1 (windrunner_tailwind on
+//     Assault, clinkz_infernal_shred on Demolitionist) on classes the design
+//     says are skillshot-only. Removed at spawn by systems/autoLevel.ts using
+//     lib/inheritedAbilities.ts, written as a predicate rather than a denylist
+//     because the three tier-locked classes never spawned in that smoke.
 //
 // IMPORTANT (2026-07-05): each class OVERRIDES A BASE HERO IN PLACE — the KV
 // key IS the base hero name. A prior design used new `_custom` keys with

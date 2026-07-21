@@ -33,6 +33,12 @@ $args = @(
   "-novid","-tools","-addon",$Addon,"-condebug","-nominidumps","-nocrashdialog",
   "-windowed","-w","1280","-h","720",
   "+archer_wars_e2e","1","+archer_wars_e2e_kills","$Kills",
+  # VM-only introspection: dumps every ability slot of each spawned archer, the
+  # only way to see what the in-place base-hero override left behind (stock
+  # npc_heroes.txt is packed compressed inside pak01 and cannot be read). Always
+  # on for the smoke -- it is a diagnostic run by definition, and the markers
+  # are what the scan below reads.
+  "+archer_wars_vm_diag","1",
   "+archer_wars_e2e_engine_drive",$(if ($EngineDrive) { "1" } else { "0" }),
   "+dota_launch_custom_game","$Addon","$Addon"
 )
@@ -137,6 +143,31 @@ if (Test-Path $log) {
   "--- GAMERULES STATE ---" | Add-Content $result
   ($lines | Select-String -Pattern "entering state 'DOTA_GAMERULES" | ForEach-Object { $_.Line }) | Add-Content $result
 
+  # VM DIAG: the ability-slot dump is the only way to see what the in-place
+  # base-hero override left behind (stock npc_heroes.txt is packed compressed
+  # and unreadable). Read it against lib/inheritedAbilities.ts -- an entry that
+  # is neither ours, nor a talent, nor a stock map ability is a leak, and the
+  # strip below should have removed it before the hero was playable.
+  #
+  # There is deliberately NO soundevent check here. A red test on 2026-07-20
+  # pushed a bogus event name through a full run and the engine logged nothing
+  # at all, so no log-scan can tell a good name from a garbage one. Audibility
+  # needs a human with audio; the checklist is EMITTED_SOUNDEVENTS.
+  "--- VM DIAG: ABILITY SLOTS ---" | Add-Content $result
+  ($lines | Select-String -Pattern "\[VMDIAG\] slot" | ForEach-Object { $_.Line }) | Add-Content $result
+
+  # Which projectile-hit callback the engine dispatches. The four damaging arrow
+  # abilities implement both OnProjectileHitHandle and OnProjectileHit; only the
+  # Handle variant identifies the projectile, which is what keys the elemental
+  # charge per arrow. variant=handle is the expected answer; variant=plain means
+  # damage still lands but overlapping casts repaint in-flight arrows. No line at
+  # all, with arrows landing, means neither hook ran. See lib/projectileCallbackProbe.ts.
+  "--- VM DIAG: PROJECTILE CALLBACK ---" | Add-Content $result
+  ($lines | Select-String -Pattern "\[VMDIAG\] projectile-callback" | ForEach-Object { $_.Line } | Select-Object -Unique) | Add-Content $result
+
+  "--- VM DIAG: INHERITED ABILITY STRIP ---" | Add-Content $result
+  ($lines | Select-String -Pattern "\[AutoLevel\] stripping inherited" | ForEach-Object { $_.Line } | Select-Object -Unique) | Add-Content $result
+
   # Terrain layer: no modifier/zone script errors, and the e2e match still reaches a
   # winner (bots aren't stuck in water/ramps). $lines already holds the parsed
   # console.log; join it into one blob for substring checks. Consistent with the rest
@@ -174,11 +205,35 @@ if (Test-Path $log) {
     # Traversability: the e2e harness asks GridNav for a spawn-ring -> center
     # path. Geometry can be present yet impassable (gates missing from the
     # wall ring), invisible to the height probe -- this is the walkability proof.
-    elseif ($logText -match "\[E2E\]\[TERRAIN\] path field->center = false") {
-      $terrainFail = "GridNav cannot path spawn ring -> plateau center -- ramps not traversable"
+    # Traversability gates on GridNav again, but only because the harness now
+    # proves the API works before believing it: `path control 100u` asks for a
+    # trivially-connected 100-unit hop and read TRUE on 2026-07-20, while all
+    # four spawn-ring -> center spokes read FALSE in the same run. A working
+    # pathfinder saying "no route" is a real answer, so it gates.
+    elseif ($logText -notmatch "\[E2E\]\[TERRAIN\] path control 100u = true") {
+      $terrainFail = "GridNav control query failed -- pathfinder is not answering on this map, so no spoke result can be trusted"
     }
-    elseif ($logText -notmatch "\[E2E\]\[TERRAIN\] path field->center = true") {
-      $terrainFail = "path field->center probe line missing from console.log (e2e harness too old?)"
+    elseif ($logText -match "\[E2E\]\[TERRAIN\] path field->center = false") {
+      $terrainFail = "GridNav cannot path spawn ring -> center on at least one spoke (control query passed) -- see 'path spoke' lines"
+    }
+    # Effect-level corroboration, recorded either way. Note this is NOT a
+    # traversability gate: the e2e homing loop drives archers at each other,
+    # not at the shop, so a large closest approach is normal. Its value is the
+    # contrast -- 2026-07-20 archers stalled at 2290 from center, just outside
+    # the 1800 inner ruin ring, which is what pointed at the ruins as the
+    # blockage rather than the open field.
+    # The harness prints a new line every time the record improves, so take the
+    # MINIMUM across all of them -- -match alone would return the first, which
+    # is the worst approach rather than the best.
+    $approaches = $lines |
+      Select-String -Pattern "\[E2E\]\[TERRAIN\] closest-to-center=(\d+)" |
+      ForEach-Object { [int]$_.Matches[0].Groups[1].Value }
+    if (-not $approaches) {
+      "closest archer approach to center: no samples (harness too old?)" | Add-Content $result
+    }
+    else {
+      $closest = ($approaches | Measure-Object -Minimum).Minimum
+      "closest archer approach to center: $closest (spawn ring 3800, inner ruin ring 1800)" | Add-Content $result
     }
     # Per-ramp gate: field->center alone can detour through any one working
     # ramp; "ramps ok" is only true when EVERY entry->top path length stays

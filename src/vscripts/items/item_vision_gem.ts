@@ -18,7 +18,6 @@ export class item_vision_gem extends BaseItem {
 
         // "Hero_Bounty_Hunter.Track" is not a valid soundevent name — the stock
         // prefix has no underscore inside the hero token.
-        // TODO(vm): verify soundevent fires — no local validation possible
         caster.EmitSound("Hero_BountyHunter.Track");
     }
 }

@@ -8,6 +8,11 @@ The whole thing took **274 commits over ten days**, from 2026-07-04 to 2026-07-1
 follows is the shape of those ten days, twenty commits worth reading, the numbers, and a
 note about why this history was left exactly as it happened.
 
+Every number below is measured over that ten-day window and is not restated as `main` moves.
+Work has continued since — the elemental-visuals follow-ups, a CI determinism fix, an
+adversarial-review batch and the arrow-launch refactors — and it is called out where it
+changes the story rather than folded into the counts.
+
 Every commit hash below links to GitHub. You can check any claim here yourself.
 
 ---
@@ -170,8 +175,11 @@ effect actually rendered. "The test passed" stopped being good enough.
 
 ### Bonus: the arrows nobody could photograph
 
-The best sequence in the project isn't on `main` — it's on the `004-elemental-visuals`
-branch, where the automated recorder kept producing footage of invisible projectiles. The
+The best sequence in the project spent a week as branch-only history. It happened on
+`004-elemental-visuals`, which squash-merged into `main` on July 19 as
+[`bf52589`](https://github.com/carloslibardo/archer-wars/commit/bf52589) — so the work is in
+`main` today, but the individual commits below live on the branch rather than in `main`'s
+log. There, the automated recorder kept producing footage of invisible projectiles. The
 fix attempts read like a detective story: swap the particle, precache it, discover
 precaching wasn't the problem, adopt a "only use particles proven to render" rule — and
 then the final twist, that a leftover speed buff was making the demo arrows fly so fast
@@ -182,7 +190,8 @@ be seen.
 
 ## The numbers
 
-- **274 commits** on `main` over ten days, one author.
+- **274 commits** on `main` over ten days, one author. (`main` has grown since; this figure
+  is the ten-day window, not a running total.)
 - **372 files.**
 - **+48,586 / −4,170 lines**, excluding a generated 570,000-line map seed file. That single
   generated file accounts for more than 90% of the raw line count in this repo, so any

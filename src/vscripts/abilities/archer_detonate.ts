@@ -49,7 +49,6 @@ export class archer_detonate extends BaseAbility {
             ParticleManager.ReleaseParticleIndex(fx);
         }
 
-        // TODO(vm): verify soundevent fires — no local validation possible
         caster.EmitSound("Hero_Clinkz.Strafe");
     }
 }

@@ -2,6 +2,7 @@ import { BaseAbility, registerAbility } from "../lib/dota_ts_adapter";
 import { resolveArrowHit } from "../lib/arrowHitPipeline";
 import { arrowElementCharge } from "../lib/arrowElementCharge";
 import { arrowAimDirection, consumeArrowLaunchSpeed, fireArrow, resolveHitRadius } from "../lib/arrowLaunch";
+import { probeProjectileCallback } from "../lib/projectileCallbackProbe";
 import { explosiveChargeRegistry } from "../lib/explosiveChargeRegistrySingleton";
 import { rollArrowVisualFor } from "../lib/elementalVisuals";
 
@@ -39,6 +40,7 @@ export class archer_explosive_arrow extends BaseAbility {
 
     /** See archer_arrow.ts — handle variant keys the elemental charge per projectile. */
     OnProjectileHitHandle(target: CDOTA_BaseNPC | undefined, location: Vector, handle: ProjectileID): boolean {
+        probeProjectileCallback("handle", "archer_explosive_arrow");
         const caster = this.GetCaster();
         explosiveChargeRegistry.plant(caster.entindex(), { x: location.x, y: location.y, z: location.z });
 
@@ -59,6 +61,7 @@ export class archer_explosive_arrow extends BaseAbility {
     }
 
     OnProjectileHit(target: CDOTA_BaseNPC | undefined, location: Vector): boolean {
+        probeProjectileCallback("plain", "archer_explosive_arrow");
         const caster = this.GetCaster();
         explosiveChargeRegistry.plant(caster.entindex(), { x: location.x, y: location.y, z: location.z });
 

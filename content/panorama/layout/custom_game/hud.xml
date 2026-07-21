@@ -123,7 +123,10 @@
              the local player locks a class (no Dota hero grid in this mode). -->
         <Panel id="ClassSelectPanel" class="ClassSelect" visible="false" hittest="true">
             <Label class="ClassSelect__Title" text="CHOOSE YOUR ARCHER" hittest="false" />
-            <Label class="ClassSelect__Subtitle" text="First to 20 kills wins. Pick your class — the arena is already live." hittest="false" />
+            <!-- text= is the FALLBACK only; classSelect.ts rewrites it from the
+                 effective win threshold (archer_wars_rules). Pinned against
+                 GameMode.ts KILLS_TO_WIN by lib/__tests__/panoramaKillTarget.test.ts. -->
+            <Label id="ClassSelectSubtitle" class="ClassSelect__Subtitle" text="First to 20 kills wins. Pick your class — the arena is already live." hittest="false" />
             <Panel class="ClassSelect__Cards" hittest="false">
                 <Panel id="ClassCardAssault" class="ClassSelect__Card" hittest="true">
                     <DOTAHeroImage class="ClassSelect__Portrait" heroname="npc_dota_hero_windrunner" heroimagestyle="landscape" hittest="false" />
@@ -225,7 +228,9 @@
                 <Panel class="LoadingArrow LoadingArrow--5" />
             </Panel>
             <Label class="LoadingTitle" text="ARCHER WARS" />
-            <Label class="LoadingTagline" text="First to 20 kills wins" />
+            <!-- text= is the FALLBACK only; loadingScreen.ts rewrites it from the
+                 effective win threshold (archer_wars_rules). -->
+            <Label id="LoadingTagline" class="LoadingTagline" text="First to 20 kills wins" />
             <Panel class="LoadingClassStrip" hittest="false">
                 <Panel class="LoadingClassPip LoadingClassPip--assault" />
                 <Panel class="LoadingClassPip LoadingClassPip--sniper" />

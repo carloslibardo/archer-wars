@@ -2,6 +2,7 @@ import { BaseAbility, registerAbility } from "../lib/dota_ts_adapter";
 import { resolveArrowHit } from "../lib/arrowHitPipeline";
 import { arrowElementCharge } from "../lib/arrowElementCharge";
 import { arrowAimDirection, consumeArrowLaunchSpeed, fireArrow, resolveHitRadius } from "../lib/arrowLaunch";
+import { probeProjectileCallback } from "../lib/projectileCallbackProbe";
 import { rollArrowVisualFor } from "../lib/elementalVisuals";
 
 const DEFAULT_HIT_RADIUS = 70;
@@ -38,6 +39,7 @@ export class archer_arrow extends BaseAbility {
      * exactly one of the two, so `OnProjectileHit` below stays as a safety net.
      */
     OnProjectileHitHandle(target: CDOTA_BaseNPC | undefined, _location: Vector, handle: ProjectileID): boolean {
+        probeProjectileCallback("handle", "archer_arrow");
         if (!target) {
             arrowElementCharge.clearProjectile(handle); // max distance reached
             return true;
@@ -55,6 +57,7 @@ export class archer_arrow extends BaseAbility {
     }
 
     OnProjectileHit(target: CDOTA_BaseNPC | undefined, _location: Vector): boolean {
+        probeProjectileCallback("plain", "archer_arrow");
         if (!target) return true;
         resolveArrowHit({
             ability: this,

@@ -338,6 +338,40 @@ export class E2EBots {
             return this.think();
         });
         Timers.CreateTimer(3, () => this.logTerrainProfile());
+        Timers.CreateTimer(6, () => this.trackCenterApproach());
+    }
+
+    /**
+     * Effect-level traversability evidence: how close any driven archer has
+     * actually GOT to the arena center, sampled for the life of the run.
+     *
+     * This exists because `GridNav.CanFindPath` is not trustworthy on this map
+     * — it answered `false` for every spoke in the 2026-07-20 smoke that also
+     * logged nine driven archers and an `[E2E] WIN`, and the same run failed to
+     * load `scripts/nav_hulls.vdata_c`. "The engine's pathfinder declined the
+     * query" and "heroes cannot cross the field" are different claims, and only
+     * the second one matters. Heroes spawn on the ring at `spawnRadius` (3800),
+     * so a closest-approach far below that is heroes crossing open ground.
+     */
+    private trackCenterApproach(): void {
+        const center = Vector(ARENA.center[0], ARENA.center[1], 0);
+        let closest: number = ARENA.spawnRadius;
+
+        Timers.CreateTimer(2, () => {
+            for (const playerId of this.botsToDrive()) {
+                // heroForPlayer, NOT GetSelectedHeroEntity — fake clients get
+                // heroes ASSIGNED, so SelectedHeroEntity is nil for them.
+                const hero = heroForPlayer(playerId);
+                if (!hero || !hero.IsAlive()) continue;
+                const at = hero.GetAbsOrigin();
+                const dist = ((at.x - center.x) ** 2 + (at.y - center.y) ** 2) ** 0.5;
+                if (dist < closest) {
+                    closest = dist;
+                    print(`[E2E][TERRAIN] closest-to-center=${Math.floor(closest)}`);
+                }
+            }
+            return 2;
+        });
     }
 
     /**
@@ -364,11 +398,43 @@ export class E2EBots {
         // Traversability proof: GridNav must route from the spawn ring to the
         // center across the (now fully open) field — the "shop unreachable"
         // playtest regression this originally guarded against.
-        const canPath = GridNav.CanFindPath(
-            Vector(ARENA.spawnRadius, 0, 0),
-            Vector(ARENA.center[0], ARENA.center[1], 0),
-        );
-        print(`[E2E][TERRAIN] path field->center = ${canPath}`);
+        //
+        // Both endpoints are snapped to the ground plane. The original probe
+        // passed a literal z=0 while the field sits at z=128, and it reported
+        // `false` on a map the bots were visibly crossing (2026-07-20 smoke:
+        // `path field->center = false` in the same run that logged 9 driven
+        // archers and an [E2E] WIN). Off-surface endpoints are the likeliest
+        // reason GridNav refused the query, so give it real ground positions.
+        //
+        // It also probes all four cardinal spokes instead of only +X: spawns
+        // ring the whole arena, so one traversable spoke never proved the
+        // others. The aggregate line keeps the gate's original grep contract.
+        const center = GetGroundPosition(Vector(ARENA.center[0], ARENA.center[1], 0), undefined);
+        // Control query, to establish that CanFindPath can answer `true` AT ALL
+        // on this map before any `false` from it is believed. Two points 100
+        // units apart on open field are trivially connected; if even this reads
+        // false the API is not reporting traversability here (the run also logs
+        // `Failed loading resource "scripts/nav_hulls.vdata_c"`), and every
+        // other CanFindPath line in this dump is meaningless.
+        const nearA = GetGroundPosition(Vector(ARENA.center[0], ARENA.center[1], 0), undefined);
+        const nearB = GetGroundPosition(Vector(ARENA.center[0] + 100, ARENA.center[1], 0), undefined);
+        print(`[E2E][TERRAIN] path control 100u = ${GridNav.CanFindPath(nearA, nearB)}`);
+        let allSpokesPath = true;
+        for (const [dx, dy] of [
+            [1, 0],
+            [-1, 0],
+            [0, 1],
+            [0, -1],
+        ]) {
+            const from = GetGroundPosition(
+                Vector(ARENA.spawnRadius * dx, ARENA.spawnRadius * dy, 0),
+                undefined,
+            );
+            const ok = GridNav.CanFindPath(from, center);
+            print(`[E2E][TERRAIN] path spoke dx=${dx} dy=${dy} = ${ok}`);
+            if (!ok) allSpokesPath = false;
+        }
+        print(`[E2E][TERRAIN] path field->center = ${allSpokesPath}`);
     }
 
     /**

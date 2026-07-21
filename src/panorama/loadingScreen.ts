@@ -10,7 +10,23 @@
     const tierLabel = $("#LoadingTier") as LabelPanel;
     const killsLabel = $("#LoadingLifetimeKills") as LabelPanel;
     const winsLabel = $("#LoadingWins") as LabelPanel;
+    const taglineLabel = $("#LoadingTagline") as LabelPanel | null;
     if (!root || !statsPanel || !tierLabel || !killsLabel || !winsLabel) return;
+
+    // The tagline states the win condition, so it must not outlive a change to
+    // GameMode.ts's KILLS_TO_WIN (or an e2e run that lowers it via
+    // `archer_wars_e2e_kills`). Same plumbing killboard.ts/localHud.ts use: the
+    // server publishes the EFFECTIVE target on `archer_wars_rules`; the XML
+    // text= is only the fallback for "table not published yet".
+    const DEFAULT_KILLS_TO_WIN = 20;
+
+    function renderTagline(): void {
+        if (!taglineLabel) return;
+        const row = CustomNetTables.GetTableValue("archer_wars_rules", "match");
+        const value = row ? row.killsToWin : undefined;
+        const target = typeof value === "number" && value > 0 ? value : DEFAULT_KILLS_TO_WIN;
+        taglineLabel.text = `First to ${target} kills wins`;
+    }
 
     function renderStats(): void {
         const entry = CustomNetTables.GetTableValue(
@@ -31,8 +47,10 @@
     }
 
     renderStats();
+    renderTagline();
     updateVisibility();
 
     CustomNetTables.SubscribeNetTableListener("archer_wars_progress", () => renderStats());
+    CustomNetTables.SubscribeNetTableListener("archer_wars_rules", () => renderTagline());
     GameEvents.Subscribe("game_rules_state_change", () => updateVisibility());
 })();

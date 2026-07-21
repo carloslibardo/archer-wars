@@ -14,6 +14,7 @@ import { E2EBots, e2eEnabled, e2eKillTarget } from "./systems/e2eBots";
 import { DifficultyChat } from "./systems/difficultyChat";
 import { BotSelect } from "./systems/botSelect";
 import { SpawnPositions } from "./systems/spawnPositions";
+import { VmDiag } from "./systems/vmDiag";
 import { MapBounds } from "./systems/mapBounds";
 import { ARENA } from "./lib/arenaManifest";
 import { parseGoldCommand } from "./lib/goldCommand";
@@ -183,6 +184,7 @@ export class GameMode {
         Convars.RegisterConvar("archer_wars_bot_difficulty", "1", "Bot difficulty: 0 easy, 1 medium, 2 hard, 3 unfair", ConVarFlags.NONE);
         Convars.RegisterConvar("archer_wars_bot_count", "-1", "Host-chosen bot count (-1 = fill all empty FFA slots, 0 = none)", ConVarFlags.NONE);
         Convars.RegisterConvar("archer_wars_bot_diag", "0", "Verbose per-bot FSM transition logs (tools only, 0 = off)", ConVarFlags.NONE);
+        Convars.RegisterConvar("archer_wars_vm_diag", "0", "VM-only: dump every hero ability slot + probe all soundevents (tools only, 0 = off)", ConVarFlags.NONE);
         // When the addon activates, create a new instance of this GameMode class.
         GameRules.Addon = new GameMode();
     }
@@ -216,6 +218,11 @@ export class GameMode {
         // initial row now so a late-loading HUD still finds the current config.
         const botSelect = new BotSelect();
         botSelect.publishConfig();
+
+        // VM-only introspection (inert unless `archer_wars_vm_diag 1`): answers
+        // the two questions the dev Mac cannot — which stock talent slots each
+        // base hero still carries, and whether our soundevent names resolve.
+        new VmDiag();
     }
 
     private configure(): void {

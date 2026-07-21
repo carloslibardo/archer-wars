@@ -3,7 +3,10 @@
 // `Game.GetGameWinner()`) rather than a bespoke server->client event — Dota
 // already transitions to POST_GAME automatically when the server calls
 // `GameRules:SetGameWinner()` (which `GameMode.onEntityKilled` already does
-// at 20 kills), so no additional vscripts edit is needed for this panel.
+// once the effective kill target is reached — GameMode.ts's KILLS_TO_WIN, or
+// the lower `archer_wars_e2e_kills` override), so no additional vscripts edit
+// is needed for this panel. It shows the winner's own kill count, not the
+// target, so it needs no archer_wars_rules read.
 (function () {
     const panel = $("#EndScreenPanel");
     const winnerNameLabel = $("#EndScreenWinnerName") as LabelPanel;

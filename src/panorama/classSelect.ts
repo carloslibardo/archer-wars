@@ -172,4 +172,22 @@
         $.Schedule(0.25, poll);
     }
     poll();
+
+    // The subtitle states the win condition, so it must track GameMode.ts's
+    // effective KILLS_TO_WIN (an e2e run lowers it via `archer_wars_e2e_kills`)
+    // instead of the literal baked into hud.xml, which is only the fallback for
+    // "net table not published yet". Same plumbing killboard.ts/localHud.ts use.
+    const DEFAULT_KILLS_TO_WIN = 20;
+    const subtitleLabel = $("#ClassSelectSubtitle") as LabelPanel | null;
+
+    function renderSubtitle(): void {
+        if (!subtitleLabel) return;
+        const row = CustomNetTables.GetTableValue("archer_wars_rules", "match");
+        const value = row ? row.killsToWin : undefined;
+        const target = typeof value === "number" && value > 0 ? value : DEFAULT_KILLS_TO_WIN;
+        subtitleLabel.text = `First to ${target} kills wins. Pick your class — the arena is already live.`;
+    }
+
+    renderSubtitle();
+    CustomNetTables.SubscribeNetTableListener("archer_wars_rules", () => renderSubtitle());
 })();
