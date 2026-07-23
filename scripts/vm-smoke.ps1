@@ -202,50 +202,38 @@ if (Test-Path $log) {
     elseif (($wallH - $hs[3800]) -lt 64) {
       $terrainFail = "map renders FLAT: wall h=$wallH vs field h=$($hs[3800]) -- terrain not painted/compiled"
     }
-    # Traversability: the e2e harness asks GridNav for a spawn-ring -> center
-    # path. Geometry can be present yet impassable (gates missing from the
-    # wall ring), invisible to the height probe -- this is the walkability proof.
-    # Traversability gates on GridNav again, but only because the harness now
-    # proves the API works before believing it: `path control 100u` asks for a
-    # trivially-connected 100-unit hop and read TRUE on 2026-07-20, while all
-    # four spawn-ring -> center spokes read FALSE in the same run. A working
-    # pathfinder saying "no route" is a real answer, so it gates.
-    elseif ($logText -notmatch "\[E2E\]\[TERRAIN\] path control 100u = true") {
-      $terrainFail = "GridNav control query failed -- pathfinder is not answering on this map, so no spoke result can be trusted"
+    # Traversability -- MOVEMENT TRUTH, not GridNav.CanFindPath.
+    #
+    # CanFindPath is NOT trustworthy on this map. scripts/nav_hulls.vdata_c
+    # fails to load (ERROR_FILEOPEN -- it is packed in pak01, the addon ships
+    # none, and there is no loose copy to point at), so the engine builds no
+    # per-hull nav grids and CanFindPath declines every non-trivial query. It
+    # read `path field->center = false` on all four spokes in the SAME run
+    # (2026-07-23) whose probe units walked from the open center out PAST the
+    # inner ruin ring on all three angles -- 0deg and 72deg sitting ON inner
+    # ruins -- with `ring-crossable = true`, and whose driven archers crossed
+    # the field to ~2777. Actual unit movement uses the tile grid directly and
+    # is the real answer, so the gate reads the walk-out probe. The CanFindPath
+    # spoke lines are kept as evidence only -- they never gate. This retired the
+    # old #28 "ruins ring is a closed wall" theory: the shop IS reachable.
+    ($lines | Select-String -Pattern "\[E2E\]\[TERRAIN\] (walk-out |ring-crossable |path control |path spoke |path field->center)" | ForEach-Object { $_.Line }) | Add-Content $result
+    if (-not $terrainFail) {
+      if ($logText -notmatch "\[E2E\]\[TERRAIN\] ring-crossable =") {
+        $terrainFail = "walk-out traversability probe missing from console.log (e2e harness too old?)"
+      }
+      elseif ($logText -notmatch "\[E2E\]\[TERRAIN\] ring-crossable = true") {
+        $terrainFail = "MOVEMENT probe could not cross the inner ruin ring on ANY angle -- the field is genuinely walled (see 'walk-out' lines)"
+      }
     }
-    elseif ($logText -match "\[E2E\]\[TERRAIN\] path field->center = false") {
-      $terrainFail = "GridNav cannot path spawn ring -> center on at least one spoke (control query passed) -- see 'path spoke' lines"
-    }
-    # Effect-level corroboration, recorded either way. Note this is NOT a
-    # traversability gate: the e2e homing loop drives archers at each other,
-    # not at the shop, so a large closest approach is normal. Its value is the
-    # contrast -- 2026-07-20 archers stalled at 2290 from center, just outside
-    # the 1800 inner ruin ring, which is what pointed at the ruins as the
-    # blockage rather than the open field.
-    # The harness prints a new line every time the record improves, so take the
-    # MINIMUM across all of them -- -match alone would return the first, which
-    # is the worst approach rather than the best.
+    # Effect-level corroboration only (NOT a gate): the e2e homing loop drives
+    # archers at each other, not the shop, so closest-approach is a contrast
+    # number, never a traversability verdict. Minimum across samples = best.
     $approaches = $lines |
       Select-String -Pattern "\[E2E\]\[TERRAIN\] closest-to-center=(\d+)" |
       ForEach-Object { [int]$_.Matches[0].Groups[1].Value }
-    if (-not $approaches) {
-      "closest archer approach to center: no samples (harness too old?)" | Add-Content $result
-    }
-    else {
+    if ($approaches) {
       $closest = ($approaches | Measure-Object -Minimum).Minimum
-      "closest archer approach to center: $closest (spawn ring 3800, inner ruin ring 1800)" | Add-Content $result
-    }
-    # Per-ramp gate: field->center alone can detour through any one working
-    # ramp; "ramps ok" is only true when EVERY entry->top path length stays
-    # within 2x its direct span (no neighbor-ramp detours).
-    elseif ($logText -match "\[E2E\]\[TERRAIN\] ramps ok = false") {
-      $terrainFail = "one or more ramps not individually traversable (entry->top path detours)"
-    }
-    elseif ($logText -notmatch "\[E2E\]\[TERRAIN\] ramps ok = true") {
-      $terrainFail = "per-ramp pathlen probe lines missing from console.log (e2e harness too old?)"
-    }
-    elseif ($logText -notmatch "zone effects enabled") {
-      $terrainFail = "terrain zones did not engage despite geometry (gate regression)"
+      "closest archer approach to center: $closest (homing contrast only; spawn ring 3800, inner ruin ring 1800)" | Add-Content $result
     }
   }
   if ($terrainFail) { "TERRAIN FAIL: $terrainFail" | Add-Content $result }

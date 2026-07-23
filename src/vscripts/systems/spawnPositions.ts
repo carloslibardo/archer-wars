@@ -35,10 +35,28 @@ export class SpawnPositions {
         // sealed tree pocket: the hero could cast but never move — every order
         // no-oped for a whole match (star-POV run, 2026-07-14). A spawn the
         // hero can't leave is worse than a slightly inboard one.
+        //
+        // Endpoints are ground-snapped: a literal z=0 on this z=128 field made
+        // CanFindPath answer `false` on paths the engine could actually walk —
+        // proven by the e2e terrain probe (systems/e2eBots.ts), which read
+        // `path field->center = false` with z=0 endpoints on a map bots were
+        // visibly crossing and only reported true once snapped to ground. This
+        // fallback ran the same z=0 query, so it inherited the same false
+        // negatives; GetGroundPosition removes that source.
+        //
+        // NOTE: z was only ONE false-negative source. This map also fails to
+        // load `scripts/nav_hulls.vdata_c` (packed in pak01, none shipped), so
+        // CanFindPath still declines long cross-field queries — the 2026-07-23
+        // movement probe crossed the field while all four CanFindPath spokes
+        // read false. Until nav is fixed this loop can fall through with no
+        // radius validated, leaving the slot at the outer ring; the
+        // FindClearSpaceForUnit below still lifts a hero out of tree overlap,
+        // but a nav-independent sealed-pocket check is the real fix (follow-up).
+        const center = GetGroundPosition(Vector(ARENA.center[0], ARENA.center[1], 0), undefined);
         let [x, y] = ringPosition(ARENA.center, ARENA.spawnRadius, slot, this.ffaTeams.length);
         for (const radius of fallbackRadii(ARENA.spawnRadius, FALLBACK_STEP, FALLBACK_FLOOR)) {
             const [fx, fy] = ringPosition(ARENA.center, radius, slot, this.ffaTeams.length);
-            if (GridNav.CanFindPath(Vector(fx, fy, 0), Vector(ARENA.center[0], ARENA.center[1], 0))) {
+            if (GridNav.CanFindPath(GetGroundPosition(Vector(fx, fy, 0), undefined), center)) {
                 if (radius !== ARENA.spawnRadius) print(`[SPAWN] slot ${slot} fell back to radius ${radius} (outer ring unreachable)`);
                 [x, y] = [fx, fy];
                 break;

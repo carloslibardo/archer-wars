@@ -339,6 +339,108 @@ export class E2EBots {
         });
         Timers.CreateTimer(3, () => this.logTerrainProfile());
         Timers.CreateTimer(6, () => this.trackCenterApproach());
+        Timers.CreateTimer(7, () => this.probeWalkToCenter());
+    }
+
+    /**
+     * Ground-truth traversability probe (the definitive ring <-> shop test).
+     *
+     * This exists because the terrain gate's `GridNav.CanFindPath` verdict is
+     * NOT trustworthy on this map: the same smoke that logged nine driven
+     * archers crossing the field and an `[E2E] WIN` also read
+     * `path field->center = false` for every spoke, in a run that failed to
+     * load `scripts/nav_hulls.vdata_c` (confirmed ERROR_FILEOPEN). CanFindPath
+     * answering "no route" is a pathfinder-declines-the-query artifact, not
+     * proof the field is walled. Actual unit movement uses the GridNav tile
+     * grid directly and is the real answer.
+     *
+     * Method: spawn probe units AT THE CENTER (the open shop area — always
+     * clear, unlike the +X spawn ring which lands in a sealed tree pocket, the
+     * artifact that made the first version of this probe read a false stall)
+     * and drive each OUTWARD to a ring target. Connectivity is symmetric, so
+     * center->ring crossing proves ring->center. Three angles map the inner
+     * ruin ring: 0deg and 72deg sit on inner-ring ruins (worst case), 36deg is
+     * an open gap between them. Max radius reached per angle tells the story:
+     *   maxR past the inner ring (1800) and outer ring (~3400) => NOT a wall.
+     *   maxR stalling at ~1800 on every angle => a real closed ring.
+     *
+     * NEUTRALS team so the FFA archers (which target enemy heroes) ignore the
+     * probes. Emits `[E2E][TERRAIN] walk-out angle=<deg> maxR=<r>
+     * crossedInner=<bool> crossedOuter=<bool>` per angle, then a single
+     * `[E2E][TERRAIN] ring-crossable = <bool>` the smoke gate reads as truth.
+     */
+    private probeWalkToCenter(): void {
+        const INNER_RING = 1800;
+        // The claim under test is that the INNER ruin ring (r=1800) is a closed
+        // wall sealing the central shop. Heroes were already observed crossing
+        // the outer zone (spawn 3800 -> 2777 while homing), so the crux is
+        // whether a unit can get from the open center out PAST the inner ring.
+        // Target open mid-field between the rings (clear of the inner ring at
+        // 1800, the outer ruin ring ~3400, and the hillock band 3256-3650).
+        const targetR = 2600;
+        // "Crossed the inner ring" = reached well beyond 1800 with margin.
+        const CROSSED = INNER_RING + 300; // 2100
+        const angle: number[] = [0, 36, 72];
+        const results: Record<number, number> = {};
+        let done = 0;
+        const finish = (deg: number, maxR: number, suffix: string): void => {
+            print(`[E2E][TERRAIN] walk-out angle=${deg} maxR=${math.floor(maxR)} crossedInner=${maxR > CROSSED}${suffix}`);
+            results[deg] = maxR;
+            done++;
+            if (done >= angle.length) {
+                const crossable = angle.some(a => (results[a] ?? 0) > CROSSED);
+                print(`[E2E][TERRAIN] ring-crossable = ${crossable}`);
+            }
+        };
+        for (const deg of angle) {
+            const rad = (deg * math.pi) / 180;
+            const spawnAt = GetGroundPosition(Vector(math.cos(rad) * 300, math.sin(rad) * 300, 0), undefined);
+            const target = GetGroundPosition(
+                Vector(math.cos(rad) * targetR, math.sin(rad) * targetR, 0),
+                undefined,
+            );
+            const unit = CreateUnitByName(
+                "npc_dota_creep_goodguys_melee",
+                spawnAt,
+                true,
+                undefined,
+                undefined,
+                DotaTeam.NEUTRALS,
+            );
+            if (unit === undefined) {
+                finish(deg, -1, " (spawn failed)");
+                continue;
+            }
+            unit.SetControllableByPlayer(0 as PlayerID, true);
+            const order = () =>
+                ExecuteOrderFromTable({
+                    UnitIndex: unit.entindex(),
+                    OrderType: UnitOrder.MOVE_TO_POSITION,
+                    Position: target,
+                    Queue: false,
+                });
+            order();
+            let maxR = 300;
+            let ticks = 0;
+            const MAX_TICKS = 40; // 40 * 0.5s = 20s outward budget
+            Timers.CreateTimer(0.5, () => {
+                if (unit.IsNull() || !unit.IsAlive()) {
+                    finish(deg, maxR, " (unit gone)");
+                    return undefined;
+                }
+                const p = unit.GetAbsOrigin();
+                const r = (p.x ** 2 + p.y ** 2) ** 0.5;
+                if (r > maxR) maxR = r;
+                if (ticks % 4 === 3) order(); // keep nudging outward
+                ticks++;
+                if (maxR >= targetR - 100 || ticks >= MAX_TICKS) {
+                    if (!unit.IsNull()) unit.RemoveSelf();
+                    finish(deg, maxR, "");
+                    return undefined;
+                }
+                return 0.5;
+            });
+        }
     }
 
     /**
