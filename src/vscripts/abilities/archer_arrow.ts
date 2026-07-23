@@ -34,9 +34,21 @@ export class archer_arrow extends BaseAbility {
     }
 
     /**
-     * Preferred callback: it is the only projectile-hit hook that identifies the
-     * projectile, which is what keys the elemental charge. The engine calls
-     * exactly one of the two, so `OnProjectileHit` below stays as a safety net.
+     * The ONLY projectile-hit hook these abilities may define.
+     *
+     * This class used to declare `OnProjectileHit` alongside it as a "safety
+     * net", on the assumption that the engine calls exactly one of the two. It
+     * does not — a 2026-07-21 smoke run showed both firing for every single
+     * arrow, in strict plain→handle order at an identical game time, with the
+     * per-variant totals locked in lockstep. That made `resolveArrowHit` run
+     * twice per hit: double damage, double lifesteal, two Marksman's Luck crit
+     * rolls, two Mana Siphon rolls and every-Nth item counters advancing at
+     * twice the intended rate.
+     *
+     * The Handle variant is the one to keep: it is the only hook that receives
+     * the projectile id, which is what keys the per-projectile elemental charge.
+     * `__tests__/projectileCallbackProbe.test.ts` fails if `OnProjectileHit`
+     * ever comes back on one of these four classes.
      */
     OnProjectileHitHandle(target: CDOTA_BaseNPC | undefined, _location: Vector, handle: ProjectileID): boolean {
         probeProjectileCallback("handle", "archer_arrow");
@@ -56,15 +68,4 @@ export class archer_arrow extends BaseAbility {
         return true; // first hero hit consumes the arrow
     }
 
-    OnProjectileHit(target: CDOTA_BaseNPC | undefined, _location: Vector): boolean {
-        probeProjectileCallback("plain", "archer_arrow");
-        if (!target) return true;
-        resolveArrowHit({
-            ability: this,
-            caster: this.GetCaster(),
-            target,
-            baseDamage: this.GetSpecialValueFor("damage"),
-        });
-        return true;
-    }
 }

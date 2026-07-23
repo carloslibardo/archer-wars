@@ -58,7 +58,12 @@ export class archer_spread_shot extends BaseAbility {
         caster.EmitSound("Hero_WindRunner.Powershot");
     }
 
-    /** See archer_arrow.ts — handle variant keys the elemental charge per projectile. */
+    /**
+     * The ONLY projectile-hit hook this ability may define — see archer_arrow.ts.
+     * The engine fires BOTH hooks when both are declared (proven 2026-07-21), which
+     * resolved every arrow hit twice; the Handle variant is kept because it is the
+     * one that carries the projectile id.
+     */
     OnProjectileHitHandle(target: CDOTA_BaseNPC | undefined, _location: Vector, handle: ProjectileID): boolean {
         probeProjectileCallback("handle", "archer_spread_shot");
         if (!target) {
@@ -77,15 +82,4 @@ export class archer_spread_shot extends BaseAbility {
         return true;
     }
 
-    OnProjectileHit(target: CDOTA_BaseNPC | undefined, _location: Vector): boolean {
-        probeProjectileCallback("plain", "archer_spread_shot");
-        if (!target) return true;
-        resolveArrowHit({
-            ability: this,
-            caster: this.GetCaster(),
-            target,
-            baseDamage: this.GetSpecialValueFor("damage"),
-        });
-        return true;
-    }
 }

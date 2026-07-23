@@ -3,17 +3,21 @@
  * the engine actually dispatches.
  *
  * `CDOTA_Ability_Lua` exposes two hooks — `OnProjectileHit(target, location)`
- * and `OnProjectileHitHandle(target, location, handle)` — and the engine calls
- * exactly ONE of them per projectile. Only the Handle variant identifies the
- * projectile, which is what keys the per-projectile elemental charge
- * (`lib/arrowElementCharge.ts`). Both are implemented on all four damaging
- * arrow abilities so damage lands either way, but on the handle-less path the
- * elemental keying silently degrades to the old ability-entindex behavior: an
- * arrow still in flight when the same ability is recast gets repainted.
+ * and `OnProjectileHitHandle(target, location, handle)`. This probe was built
+ * on the widely-repeated assumption that the engine calls exactly ONE of them.
  *
- * Nothing on the dev Mac can settle which one fires — it is an engine dispatch
- * fact, like the ability-slot dump in `systems/vmDiag.ts`. So mark both paths
- * and read the answer off a smoke run.
+ * **It calls both.** The 2026-07-21 smoke run settled it: with both declared,
+ * every arrow produced a `plain` line and a `handle` line at an identical game
+ * time, in that order, with the per-variant totals locked in lockstep across a
+ * full match. That made `resolveArrowHit` run twice per hit — double damage and
+ * double item procs — for as long as both hooks were declared.
+ *
+ * The four damaging arrow abilities now declare ONLY `OnProjectileHitHandle`,
+ * the hook that carries the projectile id and therefore keys the elemental
+ * charge (`lib/arrowElementCharge.ts`). The probe stays wired because it is
+ * what proves that hook still fires: a future Dota patch that flipped dispatch
+ * to the handle-less hook would take arrow damage to zero, and the missing
+ * marker is the fastest way to see that.
  *
  * Gated on the same `archer_wars_vm_diag` convar the slot dump uses. That
  * convar is registered by `systems/vmDiag.ts`; if it is ever unregistered,
@@ -24,10 +28,13 @@
  *   `[VMDIAG] projectile-callback variant=handle ability=archer_arrow`
  *     → the Handle hook fired. Per-projectile keying is live. Expected result.
  *   `[VMDIAG] projectile-callback variant=plain ability=archer_arrow`
- *     → the handle-less hook fired. Damage is fine, but the per-projectile fix
- *       is inert and overlapping casts still repaint in-flight arrows.
+ *     → someone re-declared `OnProjectileHit` on that ability. Every hit is
+ *       now resolving twice. Delete the hook; see the regression test.
  *   No `projectile-callback` line at all, with arrows visibly landing
  *     → neither hook ran; damage is arriving some other way. Investigate.
+ *
+ * The `plain` variant is kept in the type purely so that re-declaring the hook
+ * is DETECTABLE rather than silent.
  */
 
 export type ProjectileCallbackVariant = "handle" | "plain";

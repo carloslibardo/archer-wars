@@ -53,14 +53,17 @@ describe("ProjectileCallbackProbe", () => {
 
 describe("probe wiring", () => {
     /**
-     * The probe only answers the dispatch question if EVERY path is marked:
-     * an unmarked callback that fires looks identical to a callback that never
-     * fires. Lock both calls into every damaging arrow ability.
+     * The probe answers the dispatch question only if the surviving hook is
+     * marked: an unmarked callback that fires looks identical to one that never
+     * fires.
+     *
+     * This used to assert BOTH `handle` and `plain` were wired, back when both
+     * callbacks were declared. They no longer are — see the double-dispatch
+     * regression guard below — so exactly one call site is correct now.
      */
-    it.each(ARROW_ABILITIES)("%s marks both projectile-hit callbacks", ability => {
+    it.each(ARROW_ABILITIES)("%s marks its projectile-hit callback", ability => {
         const source = readFileSync(join(ABILITY_DIR, `${ability}.ts`), "utf8");
         expect(source).toContain(`probeProjectileCallback("handle", "${ability}")`);
-        expect(source).toContain(`probeProjectileCallback("plain", "${ability}")`);
     });
 
     it.each(ARROW_ABILITIES)("%s labels the probe with its own ability name", ability => {
@@ -70,6 +73,36 @@ describe("probe wiring", () => {
         );
         // A copy-paste that left another ability's name here would silently
         // attribute the dispatch answer to the wrong ability.
-        expect(labels).toEqual([ability, ability]);
+        expect(labels).toEqual([ability]);
+    });
+});
+
+describe("double-dispatch regression", () => {
+    /**
+     * The engine calls BOTH `OnProjectileHit` and `OnProjectileHitHandle` when
+     * an ability declares both — measured on the VM 2026-07-21, strict
+     * plain→handle order at an identical game time, per-variant totals locked
+     * in lockstep over a full match.
+     *
+     * While both were declared, every arrow hit ran `resolveArrowHit` twice:
+     * double damage, double lifesteal, two crit rolls, two mana-steal rolls,
+     * and every-Nth item counters (Dual Arrows, Astral Compass) advancing at
+     * twice the intended rate. Re-adding the handle-less hook as a "safety net"
+     * reintroduces all of that silently — no crash, no error, just numbers that
+     * are quietly wrong.
+     */
+    it.each(ARROW_ABILITIES)("%s declares OnProjectileHitHandle and nothing else", ability => {
+        const source = readFileSync(join(ABILITY_DIR, `${ability}.ts`), "utf8");
+        expect(source).toContain("OnProjectileHitHandle(");
+        // Method DECLARATION, not the substring inside OnProjectileHitHandle.
+        expect(source).not.toMatch(/\n\s*OnProjectileHit\(/);
+    });
+
+    it.each(ARROW_ABILITIES)("%s resolves each hit exactly once", ability => {
+        const source = readFileSync(join(ABILITY_DIR, `${ability}.ts`), "utf8");
+        // Spread shot fires three projectiles per cast but each lands its own
+        // hit through the single callback, so one call site is right for all.
+        const calls = source.match(/resolveArrowHit\(\{/g) ?? [];
+        expect(calls).toHaveLength(1);
     });
 });
