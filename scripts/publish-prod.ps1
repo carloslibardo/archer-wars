@@ -10,7 +10,12 @@ param(
   [string]$Addon      = "archer_wars",
   [long]  $WorkshopId = 3768134773,
   [Parameter(Mandatory=$true)]
-  [string]$SteamUser
+  [string]$SteamUser,
+  # Full path: steamcmd is NOT on the VM PATH, so a bare `steamcmd` call
+  # silently no-ops (PowerShell errors under $ErrorActionPreference=Continue,
+  # $LASTEXITCODE stays 0 from the prior cook -> false "PUBLISH OK", nothing
+  # uploaded). Verified 2026-07-24. Invoke the resolved exe.
+  [string]$SteamCmd   = "C:\steamcmd\steamcmd.exe"
 )
 # Continue (not Stop): native tool stderr via 2>&1 wraps as a terminating
 # NativeCommandError under Stop and aborts before the $LASTEXITCODE gates.
@@ -82,8 +87,9 @@ Set-Content -Path $vdfPath -Value $vdf -Encoding ASCII
 Log "vdf written -> $vdfPath (visibility 0, preview preserved)"
 
 # 8) Upload. Cached Steam-Guard login for $SteamUser already approved on this VM.
+if (-not (Test-Path $SteamCmd)) { Log "FATAL steamcmd not found: $SteamCmd"; "PUBLISH FAIL: no steamcmd at $SteamCmd" | Add-Content $result; exit 8 }
 Log "== steamcmd workshop_build_item -> item $WorkshopId"
-& steamcmd +login $SteamUser +workshop_build_item $vdfPath +quit 2>&1 | ForEach-Object { Log $_ }
+& $SteamCmd +login $SteamUser +workshop_build_item $vdfPath +quit 2>&1 | ForEach-Object { Log $_ }
 $up = $LASTEXITCODE
 Log "steamcmd exit=$up"
 if ($up -ne 0) { "PUBLISH FAIL: steamcmd exit=$up" | Add-Content $result; exit 7 }
