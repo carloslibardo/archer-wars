@@ -134,7 +134,7 @@ Gotchas that have each cost a wasted VM spin — do not relearn them:
 
 - The change note is derived from the HEAD commit (`#35`):
   `build <sha> -- <commit subject>`.
-- steamcmd's cached, Steam-Guard-approved login for `<steam-user>` means no
+- steamcmd's cached, Steam-Guard-approved login for the owning account means no
   password is needed over SSH. Before any VM run, check the other concurrent
   session isn't mid-build (see `docs/runbooks/local-mac-sync.md`).
 
