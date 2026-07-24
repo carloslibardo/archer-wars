@@ -63,7 +63,8 @@ Log "cook exit=$LASTEXITCODE"
 
 # 7) Resolve the vdf: existing item, PUBLIC (0), preview UNCHANGED (empty path).
 $content = ($gameOut -replace '\\', '\\')
-$note    = "build $(git rev-parse --short HEAD) double-arrow-resolve fix (#29)"
+$subject = (git log -1 --pretty=%s).Trim()
+$note    = "build $(git rev-parse --short HEAD) -- $subject"
 $vdf = @"
 "workshopitem"
 {
