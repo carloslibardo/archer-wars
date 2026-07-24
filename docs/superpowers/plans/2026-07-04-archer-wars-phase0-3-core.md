@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- Repo: `~/carlos/projects/archer-wars`, git identity `<author-email>` / `Carlos Eduardo Libardo`, GitHub `carloslibardo/archer-wars` (private).
+- Repo: `~/carlos/projects/archer-wars`, git identity `Carlos Eduardo Libardo`, GitHub `carloslibardo/archer-wars`.
 - Package manager/runner: `bun` / `bunx` everywhere.
 - GCP project `<gcp-project-id>`, region `us-central1`, all VM resources labeled `app=archer-wars`.
 - Win condition constant: **20 kills**. Player count: **10 FFA** (each player on own team).

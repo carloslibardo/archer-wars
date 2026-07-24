@@ -22,4 +22,8 @@ panorama_debugger.cfg
 .superpowers/
 artifacts/
 
+# Third-party research archives (original .w3x, Workshop screenshots, archived
+# HTML) — kept locally, out of the public repo for copyright reasons.
+docs/research/raw/
+
 .env

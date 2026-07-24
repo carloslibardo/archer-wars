@@ -120,7 +120,7 @@ describe("data integrity", () => {
 
 - [ ] **Step 2: Run test to verify it fails**
 
-Run: `cd ~/carlos/projects/archer-wars && bun run test tests/progression.test.ts`
+Run: `cd <repo-root> && bun run test tests/progression.test.ts`
 Expected: FAIL — `Cannot find module '../src/common/progression'`
 
 - [ ] **Step 3: Write the implementation**

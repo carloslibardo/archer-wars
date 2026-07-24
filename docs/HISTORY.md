@@ -61,7 +61,7 @@ pretty, but it's the game.
 
 **4. The research wins its first argument.**
 [`cd9a0de`](https://github.com/carloslibardo/archer-wars/commit/cd9a0de5f07c7715dc5b993b79e757ca5e5d02c8)
-— "correct archer count 5→4 (leaked source)." The spec had guessed. Recovered source said
+— "correct archer count 5→4 (recovered public mirror)." The spec had guessed. Recovered source said
 otherwise. The dossier won, and kept winning.
 
 **5. The invented-API tax comes due.**

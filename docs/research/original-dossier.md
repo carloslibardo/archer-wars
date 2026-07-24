@@ -15,6 +15,12 @@ Recovered public data about the original Dota 2 custom game **"Archer Wars"** (S
 - `[comment]` — Steam Workshop item comments / discussion thread, captured in the 2025 Wayback snapshot
 - `[video]` — YouTube search result (title/date only; video content itself could not be fetched)
 
+> **Note on `docs/research/raw/`:** the raw third-party archives (the original
+> `.w3x`, Workshop screenshots, and archived HTML captures) are kept locally and
+> are intentionally **not** committed to the public repository for copyright
+> reasons. The cited facts above remain fully attributed to their sources; only
+> the raw captures themselves are omitted.
+
 ---
 
 ## Archers

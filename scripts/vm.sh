@@ -3,7 +3,7 @@
 # Usage: scripts/vm.sh {create|start|stop|ip|ssh|play|qgate|match|realmatch|showmatch|skills|showcase|buildmap}
 #   play = sync+build then leave the VM up with an interactive launcher for hand-testing.
 set -euo pipefail
-P=<gcp-project-id>; Z=us-central1-a; VM=archer-wars-dev
+P="${AW_GCP_PROJECT:?set AW_GCP_PROJECT to your GCP project id}"; Z="${AW_GCP_ZONE:-us-central1-a}"; VM=archer-wars-dev
 KEY="${AW_VM_KEY:-$HOME/.ssh/aw_vm_key}"
 
 case "${1:-}" in

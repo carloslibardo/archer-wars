@@ -5,7 +5,6 @@ gcloud creds expired. In the Claude session prompt type:
 ```
 ! gcloud auth login
 ```
-(account: <author-email>)
 
 ## 1. Local gates (Mac-allowed commands only)
 ```bash

@@ -31,7 +31,7 @@ consumes.
     (`GameMode.ts:275`); backend accrues `lifetimeKills`/`wins` and recomputes
     tier. Idempotent by `matchId`.
   - Fail-open everywhere: no backend ⇒ everyone is a zeroed Wood profile.
-- Backend: Convex at `frugal-anteater-674.convex.site`. `stats.ts` has
+- Backend: Convex at `<your-convex-deployment>.convex.site`. `stats.ts` has
   `getProfiles` (internalQuery) + `reportMatch` (internalMutation). Pure logic
   in `model/stats.ts` with unit tests in `model/stats.test.ts`.
 - Panorama UI is one shared `Hud` CustomUIElement

@@ -7,7 +7,7 @@ import { rollArrowVisualFor } from "../lib/elementalVisuals";
 
 /**
  * Assault's Spread Shot — dossier: "3-arrow frontal cone" (Ability3 in the
- * leaked source's per-archer table; the remake unifies it onto the shared
+ * recovered public mirror's per-archer table; the remake unifies it onto the shared
  * Ability2/"signature arrow" slot, see PLAN2-BUILD-TODO.md for the slot-layout
  * rationale). Damage numbers are WC3-lineage-directional (dossier: WC3 Assault
  * "Spread Shot, 150→350 dmg each") since the Dota-side numeric value wasn't

@@ -23,6 +23,9 @@
  * deployment exists.
  *
  * Empty STATS_BASE_URL disables all progression HTTP (fail-open to base game).
+ *
+ * This value was rotated at public release; the historical value is revoked
+ * server-side and no longer accepted.
  */
 export const STATS_BASE_URL: string = "https://frugal-anteater-674.convex.site";
-export const STATS_SHARED_SECRET: string = "REVOKED_ROTATED_SECRET";
+export const STATS_SHARED_SECRET: string = "bf75a826598772e6a394f4102cbb3e65";

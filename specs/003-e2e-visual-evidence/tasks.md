@@ -7,7 +7,7 @@
 
 ## Phase 1: Setup
 
-- [ ] T001 Confirm working tree on `002-skill-showcase-recording` @ `aca3f4d`, clean status; `git log --oneline -1` cited in commit trailer of first Phase A commit (repo: `~/carlos/projects/archer-wars`)
+- [ ] T001 Confirm working tree on `002-skill-showcase-recording` @ `aca3f4d`, clean status; `git log --oneline -1` cited in commit trailer of first Phase A commit (repo: `<repo-root>`)
 
 ## Phase 2: Foundational (blocking — log-marker contract)
 

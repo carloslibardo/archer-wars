@@ -1,6 +1,9 @@
 {
     "name": "archer_wars",
     "private": true,
+    "license": "MIT",
+    "author": "Carlos Eduardo Libardo",
+    "repository": "github:carloslibardo/archer-wars",
     "scripts": {
         "postinstall": "node scripts/install.js",
         "launch": "node scripts/launch.js",

@@ -71,7 +71,7 @@ export const UPGRADE_TIER_ITEMS: readonly ShopItem[] = [
 /** Everything a player can actually buy = catalog items + their upgrade tiers. */
 export const ALL_PURCHASABLE_ITEMS: readonly ShopItem[] = [...SHOP_ITEMS, ...UPGRADE_TIER_ITEMS];
 
-/** Items with full localization in the leaked source but never wired into the shop KV — must stay excluded. */
+/** Items with full localization in the recovered public mirror but never wired into the shop KV — must stay excluded. */
 export const CUT_ITEMS = ["item_health_amulet", "item_mana_talisman", "item_suduko_blade"] as const;
 
 export function findShopItem(internalName: string): ShopItem | undefined {

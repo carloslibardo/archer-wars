@@ -9,7 +9,8 @@ param(
   [string]$Repo       = "C:\aw\archer-wars",
   [string]$Addon      = "archer_wars",
   [long]  $WorkshopId = 3768134773,
-  [string]$SteamUser  = "<steam-user>"
+  [Parameter(Mandatory=$true)]
+  [string]$SteamUser
 )
 # Continue (not Stop): native tool stderr via 2>&1 wraps as a terminating
 # NativeCommandError under Stop and aborts before the $LASTEXITCODE gates.

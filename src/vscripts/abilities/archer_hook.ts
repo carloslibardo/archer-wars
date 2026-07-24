@@ -7,7 +7,7 @@ const DEFAULT_HIT_RADIUS = 50;
 
 /**
  * Shadow's Hook — dossier: "a point-target grapple/pull, not a damage nuke."
- * Clean-room note: the leaked source reused Pudge's Meat Hook asset/texture
+ * Clean-room note: the recovered public mirror reused Pudge's Meat Hook asset/texture
  * for this ability, but no assets or code from that are reused here — this is
  * an independent point-target grapple projectile that, on hitting the first
  * enemy hero, pulls them toward the caster via `modifier_grapple_pull`
