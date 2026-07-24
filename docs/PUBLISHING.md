@@ -92,6 +92,52 @@ The script: `bun run build` → compile maps via `resourcecompiler.exe` →
 > before trusting it in CI.** If it misbehaves, fall back to the GUI Publish
 > button; the build+cook steps the script runs are still useful on their own.
 
+### Prod republish on the GPU VM — `scripts/publish-prod.ps1`
+
+`publish.ps1` above is the generic script; the prod item is actually republished
+with **`scripts/publish-prod.ps1`**, which encodes the VM-specific facts
+`publish.ps1` gets wrong (Dota under `C:\steamcmd`, not Program Files; the broken
+`run-p` replaced by per-script `bun run build:vscripts` / `build:panorama` +
+`inject-modifier-globals`). It compiles TS→Lua + panorama, bakes terrain, cooks
+the whole addon, writes a resolved `.vdf` (`visibility 0`, **no `previewfile`
+line** so the preview is preserved), and uploads.
+
+Run it **foreground, as `builder`, over the tunnel** (build+cook is ~30s; a
+detached `Start-Process` has hung holding the result-file handle):
+
+```powershell
+# ssh builder@localhost -p 2222  (IAP tunnel up), then:
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File C:\aw\archer-wars\scripts\publish-prod.ps1 -SteamUser <steam-user>
+```
+
+Gotchas that have each cost a wasted VM spin — do not relearn them:
+
+- **`-SteamUser <steam-user>` is mandatory.** The `#34` identifier scrub removed
+  the hardcoded default, so the param is `[Parameter(Mandatory=$true)]`. Omit it
+  and the script dies at param-bind (`missing mandatory parameters: SteamUser`)
+  **before** it truncates `C:\aw-publish-result.txt` — the stale result file then
+  looks unchanged, which is misleading.
+- **steamcmd is not on the VM PATH.** The script (since `#37`) invokes the
+  resolved `C:\steamcmd\steamcmd.exe` via a `$SteamCmd` param with a `Test-Path`
+  guard. On any build **before** `#37`, a bare `& steamcmd` **silently no-ops** —
+  PowerShell logs a not-found error but `$LASTEXITCODE` stays `0` from the prior
+  cook, so the script prints a false `PUBLISH OK` and uploads nothing.
+- **Always verify from outside the script.** Its own `PUBLISH OK` cannot be
+  trusted (see above). Poll the Web API and confirm `time_updated` advanced and
+  `visibility` is still `0`:
+
+  ```bash
+  curl -s -X POST "https://api.steampowered.com/ISteamRemoteStorage/GetPublishedFileDetails/v1/" \
+    -d itemcount=1 -d 'publishedfileids[0]=3768134773'
+  ```
+
+- The change note is derived from the HEAD commit (`#35`):
+  `build <sha> -- <commit subject>`.
+- steamcmd's cached, Steam-Guard-approved login for `<steam-user>` means no
+  password is needed over SSH. Before any VM run, check the other concurrent
+  session isn't mid-build (see `docs/runbooks/local-mac-sync.md`).
+
 ## Tag → pipeline release (self-hosted runner only)
 
 `git push --tags` cannot publish from GitHub-hosted runners: they have no Dota
@@ -106,11 +152,11 @@ only after `scripts/publish.ps1` has succeeded manually at least once.
 | Step | Automated? | Where |
 |------|-----------|-------|
 | Build TS→Lua + panorama | ✅ | `bun run build`, CI on every push |
-| Unit tests (375) | ✅ | vitest, CI on every push |
-| Map cook + addon assembly | ⚠️ scriptable | `scripts/publish.ps1` (Windows) |
+| Unit tests | ✅ | vitest + mapgen pytest, CI on every push |
+| Map cook + addon assembly | ⚠️ scriptable | `scripts/publish.ps1` (generic) / `publish-prod.ps1` (VM) |
 | First Workshop publish | ⚠️ scriptable | `steamcmd +workshop_build_item` with `publishedfileid 0` |
 | Legal agreement + visibility flip | ❌ manual | steamcommunity.com, owning account |
-| Subsequent updates | ⚠️ self-hosted only | `publish.ps1` / `release.yml` |
+| Prod republish | ⚠️ VM only | `scripts/publish-prod.ps1 -SteamUser <steam-user>` (see above) |
 
 ## Rotating the stats key
 
