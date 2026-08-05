@@ -73,6 +73,41 @@ The GUI Publish flow (`bun run launch` → Tools → **Asset Publisher**) still
 works and remains a fine fallback. It is simply no longer the only way to create
 an item.
 
+## The "Custom Game" tag — required for Arcade visibility (2026-08-05)
+
+A public item **without the `Custom Game` workshop tag is invisible in the
+in-game Arcade list**, while web Workshop pages and search still show it — which
+makes the gap easy to miss. Every live custom game carries that tag (compare any
+item via `GetPublishedFileDetails`: live games show
+`tags: [{"tag": "Custom Game"}]`). The GUI Asset Publisher sets it
+automatically; a pure-steamcmd pipeline never does, so this item sat public but
+Arcade-invisible for two weeks.
+
+Paths that **cannot** set the tag (all tried and verified failing):
+
+- **steamcmd vdf** — a `"tags"` block or csv key in the `workshop_build_item`
+  vdf is silently ignored: the upload commits, the tags stay empty.
+- **steamcommunity.com owner controls** — no tag UI for app 570;
+  `/sharedfiles/edititem` redirects away, `itemedittext` is title/desc only.
+- **`IPublishedFileService/Update` Web API** — returns 401 for user access
+  tokens (both the chat `clientjstoken` and the community `webapi_token`); the
+  endpoint accepts publisher keys only.
+
+The non-GUI path that **works**: `ISteamUGC` through the Steamworks flat API
+against a logged-in Steam **client** — a metadata-only item update
+(`StartItemUpdate` → `SetItemTags` → `SubmitItemUpdate`, EResult 1). That is
+what `scripts/set-workshop-tags.py` does; it runs on a Mac with Steam open and
+logged in as the item owner, borrowing Dota's own `libsteam_api.dylib`, and
+touches nothing but the tags (content, preview, title, description all
+preserved). Tags persist across later steamcmd republishes, so it is a one-time
+fix per item.
+
+```bash
+# Steam client running + logged in as the owning account, then:
+python3 scripts/set-workshop-tags.py            # Archer Wars, "Custom Game"
+python3 scripts/set-workshop-tags.py <item_id> "Custom Game"
+```
+
 ## Updates after first publish (same command)
 
 Once the item ID exists, `scripts/publish.ps1` can rebuild + re-cook + re-upload
@@ -132,6 +167,10 @@ Gotchas that have each cost a wasted VM spin — do not relearn them:
     -d itemcount=1 -d 'publishedfileids[0]=3768134773'
   ```
 
+- **steamcmd's first run after a self-update discards its `+` commands.** The
+  updater relaunches, logs `CWorkThreadPool ... N items discarded`, and exits 0
+  having uploaded nothing — which reads as success. Rerun the exact same
+  command; the second run executes normally.
 - The change note is derived from the HEAD commit (`#35`):
   `build <sha> -- <commit subject>`.
 - steamcmd's cached, Steam-Guard-approved login for the owning account means no
@@ -156,6 +195,7 @@ only after `scripts/publish.ps1` has succeeded manually at least once.
 | Map cook + addon assembly | ⚠️ scriptable | `scripts/publish.ps1` (generic) / `publish-prod.ps1` (VM) |
 | First Workshop publish | ⚠️ scriptable | `steamcmd +workshop_build_item` with `publishedfileid 0` |
 | Legal agreement + visibility flip | ❌ manual | steamcommunity.com, owning account |
+| "Custom Game" tag (Arcade listing) | ⚠️ one-time, Mac + Steam client | `scripts/set-workshop-tags.py` (steamcmd/web/Web API all can't) |
 | Prod republish | ⚠️ VM only | `scripts/publish-prod.ps1 -SteamUser <steam-user>` (see above) |
 
 ## Rotating the stats key
